@@ -1,27 +1,27 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="dark scroll-smooth">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>AirScrobble — Sync Apple Music, YouTube Music, Tidal &amp; Any Last.fm Player to Spotify</title>
   <meta name="description" content="Self-hosted Docker bridge that syncs Apple Music and any music platform that scrobbles to Last.fm (YouTube Music, Tidal, Qobuz, Plex, Jellyfin, SoundCloud) to Spotify Free for Blends, Discord, Instagram, and Tunesimo—no Spotify Premium required.">
-  <meta name="keywords" content="AirScrobble, sync Apple Music to Spotify, YouTube Music to Spotify Blend, Tidal to Spotify Blend, Last.fm to Spotify Free, Plex to Spotify, Jellyfin to Spotify, update Spotify Blend without Premium, Discord Listening to Spotify Apple Music, Instagram Spotify status, Tunesimo, self-hosted Docker music sync">
+  <meta name="keywords" content="AirScrobble, sync Apple Music to Spotify, YouTube Music to Spotify Blend, Tidal to Spotify Blend, Last.fm to Spotify Free, Plex to Spotify, Jellyfin to Spotify, update Spotify Blend without Premium, Discord Listening to Spotify Apple Music, Instagram Spotify status, Tunesimo, self-hosted Docker music sync, Apple Music to Last.fm scrobbler, Spotify to Apple Music playlist sync">
   <meta name="robots" content="index, follow">
   <meta name="google-site-verification" content="mPP41fR0dl71wG2KoKNNR8BN9KoxFY9ZCNEyTinYhgI">
-  <meta name="theme-color" content="#F33809">
+  <meta name="theme-color" content="#000000">
   <link rel="canonical" href="https://airscrobble.pages.dev/">
   <link rel="icon" type="image/svg+xml" href="/logo.svg">
   <link rel="apple-touch-icon" href="/logo.svg">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="AirScrobble">
-  <meta property="og:title" content="AirScrobble — Sync Apple Music to Spotify Blends Without Premium">
-  <meta property="og:description" content="Self-hosted Docker app that syncs Apple Music cloud history and Last.fm to Spotify Free so your Spotify Blends stay updated without Spotify Premium or a 24/7 Mac.">
+  <meta property="og:title" content="AirScrobble — Sync Apple Music &amp; Any Last.fm Player to Spotify Without Premium">
+  <meta property="og:description" content="Self-hosted Docker bridge for Apple Music, Last.fm, ListenBrainz, and Spotify Free with built-in uBlock Origin Lite, full-song presence for Discord/Instagram/Tunesimo, and automatic playlist sync.">
   <meta property="og:url" content="https://airscrobble.pages.dev/">
-  <meta property="og:image" content="https://raw.githubusercontent.com/kashcotton/AirScrobble/main/docs/screenshots/dashboard.png">
+  <meta property="og:image" content="https://airscrobble.pages.dev/screenshots/dashboard.png">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="AirScrobble — Sync Apple Music to Spotify Blends Without Premium">
-  <meta name="twitter:description" content="Self-hosted Docker bridge for Apple Music, Last.fm, and Spotify Free with built-in uBlock Origin Lite and one-click MusicKit auth.">
-  <meta name="twitter:image" content="https://raw.githubusercontent.com/kashcotton/AirScrobble/main/docs/screenshots/dashboard.png">
+  <meta name="twitter:title" content="AirScrobble — Sync Apple Music &amp; Last.fm to Spotify Without Premium">
+  <meta name="twitter:description" content="Self-hosted Docker bridge with native Widevine Chrome on amd64 &amp; arm64, uBlock Origin Lite, one-click MusicKit auth, and automatic playlist sync.">
+  <meta name="twitter:image" content="https://airscrobble.pages.dev/screenshots/dashboard.png">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -31,7 +31,7 @@
     "operatingSystem": "Linux, macOS, Docker",
     "url": "https://airscrobble.pages.dev/",
     "codeRepository": "https://github.com/kashcotton/AirScrobble",
-    "description": "Self-hosted Docker bridge that mirrors Apple Music cloud listening history and Last.fm scrobbles to Spotify Free so Spotify Blends update automatically without Spotify Premium or a Mac running 24/7.",
+    "description": "Self-hosted Docker bridge that mirrors Apple Music cloud listening history and Last.fm scrobbles from any music platform to Spotify Free so Spotify Blends, Discord, Instagram, and Tunesimo stay in sync without Spotify Premium or a 24/7 Mac.",
     "offers": {
       "@type": "Offer",
       "price": "0",
@@ -49,193 +49,501 @@
         "name": "Can I update Spotify Blends from Apple Music without Spotify Premium?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Yes. AirScrobble runs a silent Spotify Free web player inside Docker with uBlock Origin Lite, matches your Apple Music tracks, and streams each song past Spotify's 30-second threshold so Spotify counts it toward daily Blend updates."
+          "text": "Yes. AirScrobble runs a silent Spotify Free web player inside Docker with native Google Chrome Widevine DRM and uBlock Origin Lite, matching your tracks and streaming them in full so Spotify counts them toward daily Blend updates, Discord, Instagram, and Tunesimo."
         }
       },
       {
         "@type": "Question",
-        "name": "Do I need to leave my Mac on 24/7 for Apple Music sync?",
+        "name": "Does it work with platforms other than Apple Music?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "No. AirScrobble polls Apple Music cloud history directly in Docker, capturing plays from iPhone, iPad, HomePod, Apple TV, Mac, Android, and Web without keeping a Mac running."
+          "text": "Yes. Any music platform or player that scrobbles to Last.fm—including YouTube Music, Tidal, Qobuz, SoundCloud, Plex, Jellyfin, Navidrome, Deezer, Bandcamp, and Amazon Music—works out of the box, plus a webhook API for iOS Shortcuts."
         }
       },
       {
         "@type": "Question",
-        "name": "Do I need an Apple Developer account to connect Apple Music?",
+        "name": "Do I need to leave my Mac on 24/7?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "No. You can sign in through the official MusicKit JS portal at airscrobble.pages.dev/connect in one click without paying for an Apple Developer account."
+          "text": "No. AirScrobble runs headless in Docker on amd64 and arm64 (including Raspberry Pi 5, VPS, and NAS) and polls Apple Music cloud history across all your devices."
         }
       },
       {
         "@type": "Question",
-        "name": "Does AirScrobble work with Last.fm and iOS Shortcuts?",
+        "name": "Can it scrobble Apple Music to Last.fm and ListenBrainz without duplicates?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Yes. AirScrobble supports Last.fm live Now Playing and recent-scrobble catch-up, plus a bearer-authenticated POST /api/scrobble webhook for iOS Shortcuts and scripts."
+          "text": "Yes. AirScrobble includes official Last.fm API 2.0 scrobbling and ListenBrainz support with three layers of duplicate and feedback-loop protection."
         }
       }
     ]
   }
   </script>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
+    :root {
+      color-scheme: dark;
+    }
     body {
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      background-color: #F7F7F5;
-      color: #141413;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+      background-color: #000000;
+      color: #F5F5F7;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
     }
-    ::selection { background-color: #141413; color: #FFFFFF; }
-    .panel {
-      background-color: #FFFFFF;
-      border: 1px solid #E4E4DE;
-      border-radius: 14px;
-    }
-    .btn-primary {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.5rem;
-      background-color: #141413;
+    ::selection {
+      background-color: #F33809;
       color: #FFFFFF;
-      font-size: 0.875rem;
-      font-weight: 600;
-      padding: 0.625rem 1.25rem;
-      border-radius: 10px;
-      transition: background-color 150ms ease;
     }
-    .btn-primary:hover { background-color: #2B2B28; }
-    .btn-secondary {
+    .surface {
+      background-color: #161618;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 20px;
+    }
+    .surface-subtle {
+      background-color: #111113;
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 16px;
+    }
+    .nav-bar {
+      background-color: rgba(0, 0, 0, 0.78);
+      backdrop-filter: saturate(180%) blur(20px);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .btn-apple-primary {
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 0.5rem;
-      background-color: #FFFFFF;
-      color: #141413;
-      border: 1px solid #E4E4DE;
-      font-size: 0.875rem;
-      font-weight: 500;
-      padding: 0.625rem 1.25rem;
-      border-radius: 10px;
-      transition: border-color 150ms ease, background-color 150ms ease;
+      background-color: #F5F5F7;
+      color: #000000;
+      font-size: 0.9375rem;
+      font-weight: 600;
+      padding: 0.75rem 1.5rem;
+      border-radius: 9999px;
+      transition: background-color 180ms ease, transform 180ms ease;
     }
-    .btn-secondary:hover { border-color: #CECEC6; background-color: #F0F0EC; }
+    .btn-apple-primary:hover {
+      background-color: #FFFFFF;
+    }
+    .btn-apple-accent {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      background-color: #F33809;
+      color: #FFFFFF;
+      font-size: 0.9375rem;
+      font-weight: 600;
+      padding: 0.75rem 1.5rem;
+      border-radius: 9999px;
+      transition: background-color 180ms ease;
+    }
+    .btn-apple-accent:hover {
+      background-color: #FF4A1C;
+    }
+    .btn-apple-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      background-color: rgba(255, 255, 255, 0.08);
+      color: #F5F5F7;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 0.9375rem;
+      font-weight: 500;
+      padding: 0.75rem 1.5rem;
+      border-radius: 9999px;
+      transition: background-color 180ms ease, border-color 180ms ease;
+    }
+    .btn-apple-secondary:hover {
+      background-color: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 255, 255, 0.22);
+    }
+    .tab-btn {
+      padding: 0.45rem 1rem;
+      border-radius: 9999px;
+      font-size: 0.8125rem;
+      font-weight: 500;
+      color: #A1A1A6;
+      transition: background-color 150ms ease, color 150ms ease;
+    }
+    .tab-btn[aria-selected="true"] {
+      background-color: #F5F5F7;
+      color: #000000;
+    }
+    .code-block {
+      background-color: #0A0A0C;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.8125rem;
+      color: #E5E5EA;
+      overflow-x: auto;
+    }
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+    a:focus-visible, button:focus-visible {
+      outline: 2px solid #F33809;
+      outline-offset: 2px;
+    }
   </style>
 </head>
-<body class="min-h-screen antialiased flex flex-col">
-  <header class="border-b border-[#E4E4DE] bg-white">
-    <div class="max-w-4xl mx-auto px-5 h-14 flex items-center justify-between">
-      <a href="/" class="flex items-center gap-2.5 text-[15px] font-semibold tracking-[-0.02em]">
-        <img src="/logo.svg" alt="AirScrobble" class="w-7 h-7 rounded-[7px]">
+<body class="min-h-screen flex flex-col">
+  <header class="nav-bar sticky top-0 z-50">
+    <div class="max-w-5xl mx-auto px-6 h-12 flex items-center justify-between gap-4">
+      <a href="/" class="flex items-center gap-2.5 text-[15px] font-semibold tracking-[-0.02em] text-[#F5F5F7]">
+        <img src="/logo.svg" alt="AirScrobble" class="w-6 h-6 rounded-[6px]">
         AirScrobble
       </a>
-      <nav class="flex items-center gap-5 text-[13px] font-medium text-[#575752]" aria-label="Main">
-        <a href="/connect" class="hover:text-[#141413] transition-colors">Connect Apple Music</a>
-        <a href="#faq" class="hover:text-[#141413] transition-colors">FAQ</a>
-        <a href="https://github.com/kashcotton/AirScrobble" target="_blank" rel="noopener" class="hover:text-[#141413] transition-colors">GitHub</a>
+      <nav class="hidden md:flex items-center gap-6 text-xs font-medium text-[#A1A1A6]" aria-label="Main">
+        <a href="#features" class="hover:text-[#F5F5F7] transition-colors">Features</a>
+        <a href="#deploy" class="hover:text-[#F5F5F7] transition-colors">Deploy</a>
+        <a href="#setup" class="hover:text-[#F5F5F7] transition-colors">Setup</a>
+        <a href="#env" class="hover:text-[#F5F5F7] transition-colors">Variables</a>
+        <a href="#faq" class="hover:text-[#F5F5F7] transition-colors">FAQ</a>
+        <a href="https://github.com/kashcotton/AirScrobble" target="_blank" rel="noopener" class="hover:text-[#F5F5F7] transition-colors">GitHub</a>
       </nav>
+      <a href="/connect" class="px-3.5 py-1.5 rounded-full bg-[#F33809] hover:bg-[#FF4A1C] text-white text-xs font-semibold transition-colors">Connect Apple Music</a>
     </div>
   </header>
 
-  <main class="max-w-4xl mx-auto px-5 py-16 flex-1 space-y-14">
-    <section class="max-w-2xl space-y-5">
-      <img src="/logo.svg" alt="AirScrobble" class="w-14 h-14 rounded-[14px]">
-      <h1 class="text-3xl sm:text-4xl font-bold tracking-[-0.03em] leading-tight">
-        Sync Apple Music — or any Last.fm player — to Spotify without Premium.
+  <main class="flex-1">
+    <section class="max-w-5xl mx-auto px-6 pt-20 pb-16 text-center">
+      <div class="flex justify-center mb-7">
+        <img src="/logo.svg" alt="AirScrobble" class="w-20 h-20 rounded-[20px]">
+      </div>
+      <h1 class="text-4xl sm:text-6xl font-bold tracking-[-0.035em] leading-[1.06] text-[#F5F5F7] max-w-4xl mx-auto">
+        Your music. Everywhere.<br>No Spotify Premium required.
       </h1>
-      <p class="text-base text-[#575752] leading-relaxed">
-        AirScrobble runs in a self-hosted Docker container and mirrors your listening from Apple Music, YouTube Music, Tidal, Qobuz, SoundCloud, Plex, Jellyfin, Navidrome, or any Last.fm scrobbler onto Spotify Free with uBlock Origin Lite built in — keeping Spotify Blends, Discord, Instagram, and Tunesimo live.
+      <p class="mt-6 text-lg sm:text-xl text-[#A1A1A6] max-w-2xl mx-auto leading-relaxed">
+        AirScrobble is a self-hosted Docker bridge that syncs Apple Music — or any player that scrobbles to Last.fm — onto Spotify Free, keeping Spotify Blends, Discord, Instagram, and Tunesimo live without leaving a Mac on 24/7.
       </p>
-      <div class="flex flex-wrap items-center gap-3 pt-2">
-        <a href="/connect" class="btn-primary">Connect Apple Music</a>
-        <a href="https://github.com/kashcotton/AirScrobble" target="_blank" rel="noopener" class="btn-secondary">Self-Host with Docker</a>
+      <div class="mt-9 flex flex-wrap items-center justify-center gap-3.5">
+        <a href="/connect" class="btn-apple-accent">Connect Apple Music</a>
+        <a href="#deploy" class="btn-apple-primary">Deploy with Docker</a>
+        <a href="https://github.com/kashcotton/AirScrobble" target="_blank" rel="noopener" class="btn-apple-secondary">View on GitHub</a>
+      </div>
+      <p class="mt-5 text-xs text-[#6E6E73]">
+        Runs natively on Linux amd64 &amp; arm64 (Raspberry Pi 5, VPS, NAS) · Docker Compose · Coolify · Portainer
+      </p>
+    </section>
+
+    <section class="max-w-5xl mx-auto px-6 pb-16">
+      <div class="rounded-2xl border border-amber-500/25 bg-amber-500/[0.07] px-5 py-4 flex items-start gap-3.5 text-left">
+        <svg class="w-5 h-5 text-amber-400 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+          <line x1="12" y1="9" x2="12" y2="13"></line>
+          <line x1="12" y1="17" x2="12.01" y2="17"></line>
+        </svg>
+        <p class="text-[13px] text-amber-100/90 leading-relaxed">
+          <strong class="font-semibold text-amber-200">Use at your own risk.</strong> AirScrobble is an independent open-source project provided for personal, self-hosted use. Maintainers and contributors are <strong class="font-semibold text-white">not responsible</strong> for your Spotify, Apple Music, Last.fm, ListenBrainz, Discord, Instagram, or any other connected platform accounts — including warnings, session revocations, rate limits, restrictions, suspensions, bans, or changes to listening history or playlists. Automated web playback and session-cookie usage may conflict with third-party Terms of Service.
+        </p>
       </div>
     </section>
 
-    <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
-      <article class="panel p-5 space-y-2">
-        <h2 class="text-[15px] font-semibold">One-click Apple Music auth</h2>
-        <p class="text-[13px] text-[#575752] leading-relaxed">
-          Authorize through official MusicKit JS right here. No Apple Developer account, no Mac awake 24/7, and no cookie hunting.
-        </p>
-      </article>
-      <article class="panel p-5 space-y-2">
-        <h2 class="text-[15px] font-semibold">Built for Spotify Free</h2>
-        <p class="text-[13px] text-[#575752] leading-relaxed">
-          Streams matched tracks directly on open.spotify.com past the 30-second mark so Spotify counts real listens for daily Blends.
-        </p>
-      </article>
-      <article class="panel p-5 space-y-2">
-        <h2 class="text-[15px] font-semibold">Private by design</h2>
-        <p class="text-[13px] text-[#575752] leading-relaxed">
-          This site only issues signed MusicKit tokens. Your listening queue, Spotify cookie, and playback stay on your own server.
-        </p>
-      </article>
+    <section class="max-w-5xl mx-auto px-6 pb-24">
+      <div class="surface p-2 sm:p-3 overflow-hidden">
+        <img src="/screenshots/dashboard.png" alt="AirScrobble Sync Monitor Dashboard" class="w-full rounded-[14px] block">
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5 mt-5">
+        <div class="surface p-2 sm:p-3 overflow-hidden">
+          <img src="/screenshots/blends.png" alt="AirScrobble Playlists and Blends" class="w-full rounded-[14px] block">
+        </div>
+        <div class="surface p-2 sm:p-3 overflow-hidden">
+          <img src="/screenshots/settings.png" alt="AirScrobble Settings" class="w-full rounded-[14px] block">
+        </div>
+      </div>
     </section>
 
-    <section class="panel p-6 space-y-3">
-      <div class="flex items-center justify-between gap-4">
-        <h2 class="text-[15px] font-semibold">Run on your server in 30 seconds</h2>
-        <button type="button" id="copy-cmd" class="text-xs font-medium text-[#575752] hover:text-[#141413]">Copy</button>
+    <section id="features" class="max-w-5xl mx-auto px-6 pb-24 space-y-10">
+      <div class="max-w-2xl">
+        <h2 class="text-3xl sm:text-4xl font-bold tracking-[-0.03em]">Engineered to stay out of your way.</h2>
+        <p class="mt-3 text-base text-[#A1A1A6] leading-relaxed">
+          Built from the ground up as a lightweight self-hosted hub that connects every service you listen on without paying for duplicate subscriptions.
+        </p>
       </div>
-      <pre id="cmd-block" class="p-4 rounded-xl bg-[#F7F7F5] border border-[#E4E4DE] text-xs font-mono text-[#141413] overflow-x-auto leading-relaxed">git clone https://github.com/kashcotton/AirScrobble.git
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <article class="surface p-6 space-y-2.5 md:col-span-2">
+          <h3 class="text-lg font-semibold tracking-[-0.02em]">Spotify Free playback with native Widevine &amp; uBlock Origin Lite</h3>
+          <p class="text-sm text-[#A1A1A6] leading-relaxed">
+            Instead of Spotify's Premium-only playback API, AirScrobble runs official Google Chrome with native Widevine DRM on both <code class="text-[#F5F5F7]">amd64</code> and <code class="text-[#F5F5F7]">arm64</code>, routed to a silent PulseAudio null-sink. uBlock Origin Lite (MV3) and network route filters block ads so tracks stream immediately.
+          </p>
+        </article>
+        <article class="surface p-6 space-y-2.5">
+          <h3 class="text-lg font-semibold tracking-[-0.02em]">Full-song presence</h3>
+          <p class="text-sm text-[#A1A1A6] leading-relaxed">
+            Streams full tracks by default so Discord ("Listening to Spotify"), Instagram, Tunesimo, and daily Spotify Blends stay live from start to finish.
+          </p>
+        </article>
+        <article class="surface p-6 space-y-2.5">
+          <h3 class="text-lg font-semibold tracking-[-0.02em]">Headless Apple Music</h3>
+          <p class="text-sm text-[#A1A1A6] leading-relaxed">
+            Polls Apple Music cloud history across iPhone, iPad, HomePod, Apple TV, Mac, Android, and Web — no Mac running 24/7. Authorize in one click with official MusicKit JS.
+          </p>
+        </article>
+        <article class="surface p-6 space-y-2.5">
+          <h3 class="text-lg font-semibold tracking-[-0.02em]">Works with any Last.fm player</h3>
+          <p class="text-sm text-[#A1A1A6] leading-relaxed">
+            Not just Apple Music — YouTube Music, Tidal, Qobuz, SoundCloud, Plex, Jellyfin, Navidrome, Deezer, Bandcamp, and Amazon Music all sync via Last.fm or webhooks.
+          </p>
+        </article>
+        <article class="surface p-6 space-y-2.5">
+          <h3 class="text-lg font-semibold tracking-[-0.02em]">Apple Music → Last.fm &amp; ListenBrainz</h3>
+          <p class="text-sm text-[#A1A1A6] leading-relaxed">
+            Official Last.fm API 2.0 and ListenBrainz scrobbling with three layers of duplicate and feedback-loop protection so external scrobblers never double-count.
+          </p>
+        </article>
+        <article class="surface p-6 space-y-2.5">
+          <h3 class="text-lg font-semibold tracking-[-0.02em]">Spotify → Apple Music Playlists</h3>
+          <p class="text-sm text-[#A1A1A6] leading-relaxed">
+            Auto-sync any Spotify playlist or Blend into Apple Music every 30 minutes with batched ISRC matching, description sync, and cover-art download.
+          </p>
+        </article>
+        <article class="surface p-6 space-y-2.5">
+          <h3 class="text-lg font-semibold tracking-[-0.02em]">Universal Link Converter</h3>
+          <p class="text-sm text-[#A1A1A6] leading-relaxed">
+            Paste any Spotify or Apple Music track URL in the dashboard (or call <code class="text-[#F5F5F7]">POST /api/convert</code> from an iOS Shortcut) for instant ISRC-matched links.
+          </p>
+        </article>
+        <article class="surface p-6 space-y-2.5">
+          <h3 class="text-lg font-semibold tracking-[-0.02em]">Insights, Filters &amp; Quiet Hours</h3>
+          <p class="text-sm text-[#A1A1A6] leading-relaxed">
+            Local 7d/30d/all-time analytics with CSV/JSON export, keyword blocklists for sleep audio, and quiet hours so background noise never pollutes your Blends.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <section class="max-w-5xl mx-auto px-6 pb-24">
+      <div class="surface p-7 sm:p-9 space-y-6">
+        <div>
+          <h2 class="text-2xl font-bold tracking-[-0.03em]">How it works</h2>
+          <p class="mt-2 text-sm text-[#A1A1A6]">Decoupled background workers keep polling and playback independent and reliable.</p>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
+          <div class="surface-subtle p-4 space-y-1.5">
+            <p class="font-semibold text-[#F5F5F7]">1. Detect plays</p>
+            <p class="text-xs text-[#A1A1A6] leading-relaxed">Polls Apple Music cloud history, Last.fm, or webhook pushes and skips ignored keywords.</p>
+          </div>
+          <div class="surface-subtle p-4 space-y-1.5">
+            <p class="font-semibold text-[#F5F5F7]">2. Queue &amp; scrobble</p>
+            <p class="text-xs text-[#A1A1A6] leading-relaxed">Deduplicates in SQLite and optionally scrobbles to Last.fm (after checking for duplicates) and ListenBrainz.</p>
+          </div>
+          <div class="surface-subtle p-4 space-y-1.5">
+            <p class="font-semibold text-[#F5F5F7]">3. Stream silently</p>
+            <p class="text-xs text-[#A1A1A6] leading-relaxed">Matches the exact Spotify track and plays it in headless Chrome + uBlock Origin Lite into a silent audio sink.</p>
+          </div>
+          <div class="surface-subtle p-4 space-y-1.5">
+            <p class="font-semibold text-[#F5F5F7]">4. Sync everywhere</p>
+            <p class="text-xs text-[#A1A1A6] leading-relaxed">Discord, Instagram, and Tunesimo update live; Spotify Blends refresh daily; linked playlists sync to Apple Music.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="deploy" class="max-w-5xl mx-auto px-6 pb-24 space-y-6">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h2 class="text-3xl font-bold tracking-[-0.03em]">Deploy in minutes.</h2>
+          <p class="mt-2 text-sm text-[#A1A1A6]">Choose Docker Compose, Coolify, or Portainer on any amd64 or arm64 server.</p>
+        </div>
+        <div class="inline-flex items-center p-1 rounded-full bg-[#161618] border border-white/10" role="tablist">
+          <button type="button" class="tab-btn" role="tab" aria-selected="true" data-tab="compose">Docker Compose</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="coolify">Coolify</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="portainer">Portainer</button>
+        </div>
+      </div>
+
+      <div id="tab-compose" class="surface p-6 sm:p-8 space-y-4">
+        <div class="flex items-center justify-between gap-4">
+          <p class="text-sm font-medium text-[#F5F5F7]">Clone, configure <code class="text-[#A1A1A6]">.env</code>, and start</p>
+          <button type="button" id="copy-compose" class="text-xs font-medium text-[#A1A1A6] hover:text-[#F5F5F7]">Copy</button>
+        </div>
+        <pre id="compose-code" class="code-block p-4 leading-relaxed">git clone https://github.com/kashcotton/AirScrobble.git
 cd AirScrobble
 cp .env.example .env
 docker compose up -d --build</pre>
+        <p class="text-xs text-[#A1A1A6]">Edit <code class="text-[#F5F5F7]">DASHBOARD_USERNAME</code>, <code class="text-[#F5F5F7]">DASHBOARD_PASSWORD</code>, and <code class="text-[#F5F5F7]">FLASK_SECRET_KEY</code> in <code class="text-[#F5F5F7]">.env</code>, then open <code class="text-[#F5F5F7]">http://&lt;your-server&gt;:5000</code>.</p>
+      </div>
+
+      <div id="tab-coolify" class="hidden surface p-6 sm:p-8 space-y-4">
+        <p class="text-sm font-medium text-[#F5F5F7]">Zero-config deployment with <code class="text-[#A1A1A6]">/coolify-compose.yml</code> and built-in <code class="text-[#A1A1A6]">ProxyFix</code></p>
+        <ol class="space-y-2.5 text-sm text-[#A1A1A6] list-decimal list-inside leading-relaxed">
+          <li>In Coolify, click <strong class="text-[#F5F5F7]">+ New Resource</strong> → <strong class="text-[#F5F5F7]">Public Git Repository</strong> (or GitHub App) and enter <code class="text-[#F5F5F7]">https://github.com/kashcotton/AirScrobble</code>.</li>
+          <li>Set <strong class="text-[#F5F5F7]">Build Pack</strong> to <strong class="text-[#F5F5F7]">Docker Compose</strong> and <strong class="text-[#F5F5F7]">Docker Compose Location</strong> to <code class="text-[#F5F5F7]">/coolify-compose.yml</code>.</li>
+          <li>Coolify auto-generates <code class="text-[#F5F5F7]">DASHBOARD_PASSWORD</code> and <code class="text-[#F5F5F7]">FLASK_SECRET_KEY</code>, attaches persistent volumes (<code class="text-[#F5F5F7]">/app/data</code>, <code class="text-[#F5F5F7]">/app/browser_data</code>), allocates <code class="text-[#F5F5F7]">shm_size: 1gb</code>, and routes HTTPS to port <code class="text-[#F5F5F7]">5000</code>.</li>
+          <li>Assign your domain and click <strong class="text-[#F5F5F7]">Deploy</strong>. For Raspberry Pi 5 behind a Tailscale/Headscale VPS proxy, leave Domains blank and set <code class="text-[#F5F5F7]">BIND_IP=&lt;PI_MESH_IP&gt;</code>.</li>
+        </ol>
+      </div>
+
+      <div id="tab-portainer" class="hidden surface p-6 sm:p-8 space-y-4">
+        <p class="text-sm font-medium text-[#F5F5F7]">Prebuilt multi-arch image (<code class="text-[#A1A1A6]">linux/amd64</code> &amp; <code class="text-[#A1A1A6]">linux/arm64</code>)</p>
+        <p class="text-sm text-[#A1A1A6] leading-relaxed">
+          Paste <a href="https://github.com/kashcotton/AirScrobble/blob/main/portainer-stack.yml" target="_blank" rel="noopener" class="text-[#F5F5F7] underline underline-offset-2">portainer-stack.yml</a> into Portainer → <strong class="text-[#F5F5F7]">Stacks → Add stack</strong>, replace the default credentials, and deploy <code class="text-[#F5F5F7]">ghcr.io/kashcotton/airscrobble:latest</code>.
+        </p>
+      </div>
     </section>
 
-    <section id="faq" class="space-y-4">
-      <h2 class="text-lg font-semibold tracking-[-0.02em]">Frequently asked questions</h2>
+    <section id="setup" class="max-w-5xl mx-auto px-6 pb-24 space-y-8">
+      <div>
+        <h2 class="text-3xl font-bold tracking-[-0.03em]">First-time setup.</h2>
+        <p class="mt-2 text-sm text-[#A1A1A6]">Connect your sources once in Settings and AirScrobble handles the rest.</p>
+      </div>
+
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div class="panel p-5 space-y-1.5">
-          <h3 class="text-sm font-semibold">How does it work without Spotify Premium?</h3>
-          <p class="text-[13px] text-[#575752] leading-relaxed">
-            Instead of calling Spotify's Premium-only playback API, AirScrobble drives a headless Spotify Free web player routed to a silent virtual audio sink with uBlock Origin Lite enabled.
+        <div class="surface p-6 space-y-3">
+          <h3 class="text-base font-semibold">1. Apple Music (1-Click or Own Key)</h3>
+          <p class="text-sm text-[#A1A1A6] leading-relaxed">
+            Leave Apple Music mode on <strong class="text-[#F5F5F7]">AirScrobble Auth Portal</strong>, click <strong class="text-[#F5F5F7]">Connect Apple Music</strong>, and sign in with Apple. Your Music User Token returns via URL fragment (<code class="text-[#F5F5F7]">#apple_user_token</code>) and is never stored on this site. You can also bring your own Apple Developer <code class="text-[#F5F5F7]">.p8</code> MusicKit key or use the Web Token fallback.
           </p>
         </div>
-        <div class="panel p-5 space-y-1.5">
-          <h3 class="text-sm font-semibold">Do I need a Mac running 24/7?</h3>
-          <p class="text-[13px] text-[#575752] leading-relaxed">
-            No. The Docker container polls Apple Music's cloud recently played history, capturing plays from iPhone, iPad, HomePod, Apple TV, Mac, Android, and Web.
+
+        <div class="surface p-6 space-y-3">
+          <h3 class="text-base font-semibold">2. Spotify (Free or Premium)</h3>
+          <p class="text-sm text-[#A1A1A6] leading-relaxed">
+            Sign in to <code class="text-[#F5F5F7]">open.spotify.com</code>, open DevTools → Application → Cookies, and paste your <code class="text-[#F5F5F7]">sp_dc</code> cookie into Settings. Keep playback mode on <strong class="text-[#F5F5F7]">Free Web Player</strong> (or switch to Premium Web API). Rotated cookies persist automatically while running.
           </p>
         </div>
-        <div class="panel p-5 space-y-1.5">
-          <h3 class="text-sm font-semibold">When do my Spotify Blends update?</h3>
-          <p class="text-[13px] text-[#575752] leading-relaxed">
-            Spotify recalculates official Blends once per day based on recent streams. AirScrobble plays each matched track for 42 seconds by default so every song counts.
+
+        <div class="surface p-6 space-y-3">
+          <h3 class="text-base font-semibold">3. Last.fm &amp; ListenBrainz</h3>
+          <p class="text-sm text-[#A1A1A6] leading-relaxed">
+            Use Last.fm as an <strong class="text-[#F5F5F7]">inbound source</strong> for YouTube Music, Tidal, Qobuz, SoundCloud, Plex, Jellyfin, Navidrome, Deezer, or Bandcamp — and optionally connect the <strong class="text-[#F5F5F7]">Last.fm Scrobbler</strong> or <strong class="text-[#F5F5F7]">ListenBrainz</strong> token to scrobble Apple Music plays automatically with zero duplicates.
           </p>
         </div>
-        <div class="panel p-5 space-y-1.5">
-          <h3 class="text-sm font-semibold">Does it only work with Apple Music?</h3>
-          <p class="text-[13px] text-[#575752] leading-relaxed">
-            No. Any music service or player that scrobbles to Last.fm — including YouTube Music, Tidal, Qobuz, SoundCloud, Plex, Jellyfin, Navidrome, Deezer, Bandcamp, and Amazon Music — works out of the box, plus custom webhooks for iOS Shortcuts.
+
+        <div class="surface p-6 space-y-3">
+          <h3 class="text-base font-semibold">4. Webhooks &amp; Playlists</h3>
+          <p class="text-sm text-[#A1A1A6] leading-relaxed">
+            Push tracks from iOS Shortcuts to <code class="text-[#F5F5F7]">POST /api/scrobble</code> or convert links via <code class="text-[#F5F5F7]">POST /api/convert</code> using your auto-generated bearer token. Paste any Spotify playlist URL under <strong class="text-[#F5F5F7]">Playlists &amp; Blends</strong> to auto-mirror it to Apple Music every 30 minutes.
           </p>
         </div>
+      </div>
+
+      <div class="surface p-6 space-y-3">
+        <p class="text-sm font-medium text-[#F5F5F7]">Webhook push example (iOS Shortcuts / scripts)</p>
+        <pre class="code-block p-4 leading-relaxed">curl -X POST https://your-airscrobble-url/api/scrobble \
+  -H "Authorization: Bearer YOUR_WEBHOOK_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"track": "Nights", "artist": "Frank Ocean", "source": "shortcut"}'</pre>
+      </div>
+    </section>
+
+    <section id="env" class="max-w-5xl mx-auto px-6 pb-24 space-y-5">
+      <div>
+        <h2 class="text-3xl font-bold tracking-[-0.03em]">Environment variables.</h2>
+        <p class="mt-2 text-sm text-[#A1A1A6]">Everything can be configured in the web UI or passed directly via environment variables.</p>
+      </div>
+      <div class="surface overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs sm:text-[13px]">
+            <thead class="border-b border-white/10 text-[#A1A1A6]">
+              <tr>
+                <th class="px-5 py-3.5 font-medium">Variable</th>
+                <th class="px-5 py-3.5 font-medium">Default</th>
+                <th class="px-5 py-3.5 font-medium">Description</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-white/[0.06] text-[#D1D1D6]">
+              <tr><td class="px-5 py-3 font-mono text-[#F5F5F7]">DASHBOARD_USERNAME</td><td class="px-5 py-3 font-mono text-[#A1A1A6]">admin</td><td class="px-5 py-3">Web dashboard login username</td></tr>
+              <tr><td class="px-5 py-3 font-mono text-[#F5F5F7]">DASHBOARD_PASSWORD</td><td class="px-5 py-3 font-mono text-[#A1A1A6]">airscrobble</td><td class="px-5 py-3">Web dashboard login password</td></tr>
+              <tr><td class="px-5 py-3 font-mono text-[#F5F5F7]">FLASK_SECRET_KEY</td><td class="px-5 py-3 font-mono text-[#A1A1A6]">—</td><td class="px-5 py-3">Random secret used to sign login sessions</td></tr>
+              <tr><td class="px-5 py-3 font-mono text-[#F5F5F7]">SOURCE_MODE</td><td class="px-5 py-3 font-mono text-[#A1A1A6]">apple_music</td><td class="px-5 py-3"><code class="text-[#F5F5F7]">apple_music</code>, <code class="text-[#F5F5F7]">lastfm</code>, or <code class="text-[#F5F5F7]">both</code></td></tr>
+              <tr><td class="px-5 py-3 font-mono text-[#F5F5F7]">APPLE_MODE</td><td class="px-5 py-3 font-mono text-[#A1A1A6]">portal</td><td class="px-5 py-3"><code class="text-[#F5F5F7]">portal</code> (1-click), <code class="text-[#F5F5F7]">musickit</code> (own .p8), or <code class="text-[#F5F5F7]">web</code></td></tr>
+              <tr><td class="px-5 py-3 font-mono text-[#F5F5F7]">SPOTIFY_MODE</td><td class="px-5 py-3 font-mono text-[#A1A1A6]">free_web</td><td class="px-5 py-3"><code class="text-[#F5F5F7]">free_web</code> (no Premium) or <code class="text-[#F5F5F7]">premium_api</code></td></tr>
+              <tr><td class="px-5 py-3 font-mono text-[#F5F5F7]">PLAYBACK_LENGTH</td><td class="px-5 py-3 font-mono text-[#A1A1A6]">full</td><td class="px-5 py-3"><code class="text-[#F5F5F7]">full</code> (Discord/Instagram/Tunesimo/Blends) or <code class="text-[#F5F5F7]">fast</code></td></tr>
+              <tr><td class="px-5 py-3 font-mono text-[#F5F5F7]">MIN_STREAM_SECONDS</td><td class="px-5 py-3 font-mono text-[#A1A1A6]">42</td><td class="px-5 py-3">Minimum stream threshold before switching tracks (30–180)</td></tr>
+              <tr><td class="px-5 py-3 font-mono text-[#F5F5F7]">IGNORE_KEYWORDS</td><td class="px-5 py-3 font-mono text-[#A1A1A6]">—</td><td class="px-5 py-3">Comma-separated artists or keywords to exclude</td></tr>
+              <tr><td class="px-5 py-3 font-mono text-[#F5F5F7]">QUIET_HOURS_START / END</td><td class="px-5 py-3 font-mono text-[#A1A1A6]">—</td><td class="px-5 py-3">24h window (e.g. <code class="text-[#F5F5F7]">23:00</code> to <code class="text-[#F5F5F7]">07:00</code>) to pause playback</td></tr>
+              <tr><td class="px-5 py-3 font-mono text-[#F5F5F7]">NOTIFY_WEBHOOK_URL</td><td class="px-5 py-3 font-mono text-[#A1A1A6]">—</td><td class="px-5 py-3">Optional ntfy.sh, Discord, or JSON token-expiry alert URL</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq" class="max-w-5xl mx-auto px-6 pb-24 space-y-6">
+      <h2 class="text-3xl font-bold tracking-[-0.03em]">Questions &amp; answers.</h2>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="surface p-6 space-y-2">
+          <h3 class="text-sm font-semibold text-[#F5F5F7]">How does it work without Spotify Premium?</h3>
+          <p class="text-sm text-[#A1A1A6] leading-relaxed">
+            AirScrobble drives native Google Chrome on <code class="text-[#F5F5F7]">open.spotify.com</code> with Widevine DRM and uBlock Origin Lite, routed to a silent virtual audio sink — no Premium playback API required.
+          </p>
+        </div>
+        <div class="surface p-6 space-y-2">
+          <h3 class="text-sm font-semibold text-[#F5F5F7]">Does it work on Raspberry Pi 5 (arm64)?</h3>
+          <p class="text-sm text-[#A1A1A6] leading-relaxed">
+            Yes. The Dockerfile installs official Google Chrome for both <code class="text-[#F5F5F7]">arm64</code> and <code class="text-[#F5F5F7]">amd64</code> with native Widevine DRM, and GHCR publishes multi-arch images automatically.
+          </p>
+        </div>
+        <div class="surface p-6 space-y-2">
+          <h3 class="text-sm font-semibold text-[#F5F5F7]">How are dual scrobbles prevented on Last.fm?</h3>
+          <p class="text-sm text-[#A1A1A6] leading-relaxed">
+            Before scrobbling an Apple Music track, AirScrobble checks its local scrobble log and your last 5 tracks on Last.fm. Outbound scrobbles are also suppressed from inbound Last.fm polling for 15 minutes.
+          </p>
+        </div>
+        <div class="surface p-6 space-y-2">
+          <h3 class="text-sm font-semibold text-[#F5F5F7]">When do my Spotify Blends update?</h3>
+          <p class="text-sm text-[#A1A1A6] leading-relaxed">
+            Spotify recalculates official Blends once per day on their servers based on recent streams. Discord, Instagram, and Tunesimo update live while each song streams.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="max-w-5xl mx-auto px-6 pb-20">
+      <div class="surface-subtle p-6 sm:p-8 space-y-3 text-xs text-[#86868B] leading-relaxed">
+        <h2 class="text-sm font-semibold text-[#F5F5F7]">Legal &amp; Disclaimers</h2>
+        <p>
+          AirScrobble is an independent, community-maintained open-source project developed by individual contributors, not a commercial entity or incorporated company. It is <strong class="text-[#D1D1D6]">not affiliated with, endorsed by, sponsored by, or officially connected with</strong> Apple Inc. (Apple Music, MusicKit), Spotify AB (Spotify, Spotify Blend), Last.fm Ltd., MetaBrainz Foundation (ListenBrainz), Discord Inc., Meta Platforms, Inc. (Instagram), Tunesimo, Google LLC (YouTube Music), Tidal, Qobuz, SoundCloud, Plex, Jellyfin, Navidrome, Deezer, Bandcamp, Amazon Music, Cloudflare, Inc., or uBlock Origin. All trademarks belong to their respective owners.
+        </p>
+        <p>
+          This software is provided "AS IS" without warranty of any kind. Maintainers and contributors accept no liability for account restrictions, suspensions, bans, data loss, or third-party Terms of Service issues. All listening history, queues, and credentials remain on your own self-hosted hardware; this site only mints signed MusicKit Developer JWTs.
+        </p>
       </div>
     </section>
   </main>
 
-  <footer class="border-t border-[#E4E4DE] py-6">
-    <div class="max-w-4xl mx-auto px-5 flex flex-wrap items-center justify-between gap-4 text-xs text-[#73736D]">
-      <span>AirScrobble</span>
-      <div class="flex items-center gap-4">
-        <a href="/llms.txt" class="hover:text-[#141413]">llms.txt</a>
-        <a href="/sitemap.xml" class="hover:text-[#141413]">Sitemap</a>
-        <a href="https://github.com/kashcotton/AirScrobble" target="_blank" rel="noopener" class="hover:text-[#141413]">GitHub</a>
+  <footer class="border-t border-white/[0.08] py-7">
+    <div class="max-w-5xl mx-auto px-6 flex flex-wrap items-center justify-between gap-4 text-xs text-[#6E6E73]">
+      <div class="flex items-center gap-2">
+        <img src="/logo.svg" alt="AirScrobble" class="w-4 h-4 rounded-[4px]">
+        <span>AirScrobble</span>
+      </div>
+      <div class="flex items-center gap-5">
+        <a href="/connect" class="hover:text-[#F5F5F7] transition-colors">Connect Apple Music</a>
+        <a href="/llms.txt" class="hover:text-[#F5F5F7] transition-colors">llms.txt</a>
+        <a href="/sitemap.xml" class="hover:text-[#F5F5F7] transition-colors">Sitemap</a>
+        <a href="https://github.com/kashcotton/AirScrobble" target="_blank" rel="noopener" class="hover:text-[#F5F5F7] transition-colors">GitHub</a>
       </div>
     </div>
   </footer>
 
   <script>
-    document.getElementById('copy-cmd').addEventListener('click', async () => {
-      await navigator.clipboard.writeText(document.getElementById('cmd-block').textContent);
-      const btn = document.getElementById('copy-cmd');
-      btn.textContent = 'Copied';
-      setTimeout(() => btn.textContent = 'Copy', 1500);
+    const tabs = document.querySelectorAll('[role="tab"]');
+    const panels = {
+      compose: document.getElementById('tab-compose'),
+      coolify: document.getElementById('tab-coolify'),
+      portainer: document.getElementById('tab-portainer'),
+    };
+    tabs.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.tab;
+        tabs.forEach(t => t.setAttribute('aria-selected', t === btn ? 'true' : 'false'));
+        Object.entries(panels).forEach(([k, el]) => el.classList.toggle('hidden', k !== key));
+      });
+    });
+
+    document.getElementById('copy-compose').addEventListener('click', async () => {
+      await navigator.clipboard.writeText(document.getElementById('compose-code').textContent);
+      const b = document.getElementById('copy-compose');
+      b.textContent = 'Copied';
+      setTimeout(() => b.textContent = 'Copy', 1500);
     });
   </script>
 </body>
