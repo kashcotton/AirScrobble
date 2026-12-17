@@ -238,6 +238,37 @@ class AirScrobbleTests(unittest.TestCase):
         updated = client.sync_spotify_playlist(cfg, playlist, existing_apple_id="p.abc")
         self.assertEqual(updated["added_count"], 1)
 
+    def test_filters_quiet_hours_parsers_and_insights(self):
+        self.assertTrue(sources.is_ignored_track("Rain Sounds", "Gentle Thunder", "white noise, rain sounds"))
+        self.assertFalse(sources.is_ignored_track("Frank Ocean", "Nights", "white noise, rain sounds"))
+
+        self.assertTrue(sources.in_quiet_hours("23:00", "07:00", current_hour=2))
+        self.assertFalse(sources.in_quiet_hours("23:00", "07:00", current_hour=14))
+        self.assertTrue(sources.in_quiet_hours("01:00", "06:00", current_hour=3))
+
+        self.assertEqual(
+            sources.parse_apple_song_url("https://music.apple.com/us/album/blonde/1146195596?i=1146195717"),
+            ("us", "1146195717"),
+        )
+        self.assertEqual(
+            spotify_worker.parse_track_id("https://open.spotify.com/track/7eqoqGkKwgOaWNNHx90uEZ?si=abc"),
+            "7eqoqGkKwgOaWNNHx90uEZ",
+        )
+
+        item_id = storage.enqueue_track("apple_music", "Nights", "Frank Ocean", dedupe_key="am:ins1")
+        storage.finish_queue_item(item_id, "synced", spotify_uri="spotify:track:7eqoqGkKwgOaWNNHx90uEZ")
+        insights = storage.get_insights(days=30)
+        self.assertEqual(insights["total_synced"], 1)
+        self.assertEqual(insights["top_artists"][0]["artist"], "Frank Ocean")
+
+        http = Mock()
+        res = Mock()
+        res.status_code = 200
+        http.post.return_value = res
+        lb = sources.ListenBrainzClient(http=http)
+        ok, _ = lb.submit_listen("tok_123", "Frank Ocean", "Nights", "Blonde")
+        self.assertTrue(ok)
+
     def test_spotify_scoring_and_parsers(self):
         good = {"name": "Nights", "artists": [{"name": "Frank Ocean"}]}
         bad = {"name": "Nights (Karaoke Tribute)", "artists": [{"name": "Cover Band"}]}

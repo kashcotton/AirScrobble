@@ -163,7 +163,23 @@
     </section>
 
     <section class="panel p-6 space-y-4">
-      <h2 class="text-[15px] font-semibold">Playback Timing &amp; Alerts</h2>
+      <h2 class="text-[15px] font-semibold">ListenBrainz (Open-Source Scrobbling)</h2>
+      <div>
+        <label class="block text-[13px] font-medium text-[#575752] mb-1.5">ListenBrainz User Token</label>
+        <input type="password" name="listenbrainz_token" placeholder="{{ 'Saved — leave blank to keep' if has_listenbrainz_token else 'Paste token from listenbrainz.org/settings' }}" class="field font-mono text-xs">
+      </div>
+      <label class="flex items-center gap-2 text-[13px] text-[#141413] font-medium">
+        <input type="checkbox" id="apple-to-listenbrainz" {% if config.apple_to_listenbrainz == '1' %}checked{% endif %}>
+        <span>Submit Apple Music plays to ListenBrainz automatically</span>
+      </label>
+      <div class="flex items-center gap-3">
+        <button type="button" id="test-lb-btn" class="btn-secondary">Test ListenBrainz</button>
+        <span id="test-lb-msg" class="text-xs font-medium"></span>
+      </div>
+    </section>
+
+    <section class="panel p-6 space-y-4">
+      <h2 class="text-[15px] font-semibold">Playback Timing, Filters &amp; Alerts</h2>
       <div>
         <label class="block text-[13px] font-medium text-[#575752] mb-1.5">Playback Length</label>
         <select name="playback_length" class="field">
@@ -181,6 +197,21 @@
         <div>
           <label class="block text-[13px] font-medium text-[#575752] mb-1.5">Poll interval seconds (5–300)</label>
           <input type="number" name="poll_interval" value="{{ config.poll_interval or 15 }}" min="5" max="300" class="field tabular">
+        </div>
+      </div>
+      <div>
+        <label class="block text-[13px] font-medium text-[#575752] mb-1.5">Ignore Filters (Comma-Separated Artists or Keywords)</label>
+        <input type="text" name="ignore_keywords" value="{{ config.ignore_keywords }}" placeholder="White Noise, Rain Sounds, Sleep, Brown Noise" class="field">
+        <p class="text-xs text-[#73736D] mt-1">Matching tracks are skipped from Spotify, Last.fm, and ListenBrainz so ambient or sleep audio never pollutes your Blends.</p>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-[13px] font-medium text-[#575752] mb-1.5">Quiet Hours Start (24h, Optional)</label>
+          <input type="text" name="quiet_hours_start" value="{{ config.quiet_hours_start }}" placeholder="23:00" class="field font-mono text-xs">
+        </div>
+        <div>
+          <label class="block text-[13px] font-medium text-[#575752] mb-1.5">Quiet Hours End (24h, Optional)</label>
+          <input type="text" name="quiet_hours_end" value="{{ config.quiet_hours_end }}" placeholder="07:00" class="field font-mono text-xs">
         </div>
       </div>
       <div>
@@ -244,9 +275,11 @@ form.addEventListener('submit', async e => {
   const payload = Object.fromEntries(new FormData(form));
   payload.lastfm_catchup = $('lastfm-catchup').checked ? '1' : '0';
   payload.apple_to_lastfm = $('apple-to-lastfm').checked ? '1' : '0';
+  payload.apple_to_listenbrainz = $('apple-to-listenbrainz').checked ? '1' : '0';
   if (!payload.apple_private_key) delete payload.apple_private_key;
   if (!payload.spotify_client_secret) delete payload.spotify_client_secret;
   if (!payload.lastfm_api_secret) delete payload.lastfm_api_secret;
+  if (!payload.listenbrainz_token) delete payload.listenbrainz_token;
 
   try {
     const r = await fetch('/api/settings', {
@@ -375,6 +408,20 @@ $('test-lastfm-btn').addEventListener('click', async () => {
   });
   const j = await r.json();
   msg.textContent = j.ok ? 'Connected' : (j.error || 'Failed');
+  msg.className = 'text-xs font-medium ' + (j.ok ? 'text-[#15803D]' : 'text-red-700');
+});
+
+$('test-lb-btn').addEventListener('click', async () => {
+  const msg = $('test-lb-msg');
+  msg.textContent = 'Testing...';
+  msg.className = 'text-xs font-medium text-[#575752]';
+  const r = await fetch('/api/test-listenbrainz', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ listenbrainz_token: form.listenbrainz_token.value.trim() }),
+  });
+  const j = await r.json();
+  msg.textContent = j.ok ? ('Connected: ' + j.username) : (j.error || 'Failed');
   msg.className = 'text-xs font-medium ' + (j.ok ? 'text-[#15803D]' : 'text-red-700');
 });
 

@@ -795,6 +795,143 @@ class LastFmClient:
             return {"ok": False, "error": str(exc)}
 
 
+def is_ignored_track(artist: str, track: str, keywords_csv: str) -> bool:
+    raw = (keywords_csv or "").strip()
+    if not raw:
+        return False
+    haystack = f"{artist} {track}".lower()
+    for part in raw.split(","):
+        kw = part.strip().lower()
+        if kw and kw in haystack:
+            return True
+    return False
+
+
+def in_quiet_hours(start_str: str, end_str: str, current_hour: Optional[int] = None) -> bool:
+    s = (start_str or "").strip()
+    e = (end_str or "").strip()
+    if not s or not e:
+        return False
+    try:
+        start_h = int(s.split(":")[0]) % 24
+        end_h = int(e.split(":")[0]) % 24
+    except ValueError:
+        return False
+    if start_h == end_h:
+        return False
+    now_h = current_hour if current_hour is not None else time.localtime().tm_hour
+    if start_h < end_h:
+        return start_h <= now_h < end_h
+    return now_h >= start_h or now_h < end_h
+
+
+def parse_apple_song_url(url: str) -> Optional[tuple[str, str]]:
+    parsed = urllib.parse.urlparse((url or "").strip())
+    if "music.apple.com" not in (parsed.netloc or "").lower():
+        return None
+    parts = [p for p in parsed.path.split("/") if p]
+    storefront = parts[0].lower() if parts and len(parts[0]) == 2 else "us"
+    qs = urllib.parse.parse_qs(parsed.query)
+    if "i" in qs and qs["i"] and qs["i"][0].isdigit():
+        return storefront, qs["i"][0]
+    if parts and parts[-1].isdigit():
+        return storefront, parts[-1]
+    return None
+
+
+def fetch_apple_song_by_id(
+    apple_client: AppleMusicClient,
+    cfg: dict[str, str],
+    storefront: str,
+    song_id: str,
+) -> Optional[dict[str, str]]:
+    dev_token = apple_client.get_developer_token(cfg)
+    r = apple_client._http.get(
+        f"{APPLE_API_BASE}/catalog/{storefront}/songs/{song_id}",
+        headers={
+            "Authorization": f"Bearer {dev_token}",
+            "Origin": APPLE_WEB_BASE,
+            "Referer": f"{APPLE_WEB_BASE}/",
+        },
+        timeout=12,
+    )
+    if r.status_code != 200:
+        return None
+    items = r.json().get("data", [])
+    if not items:
+        return None
+    attrs = items[0].get("attributes") or {}
+    return {
+        "apple_id": str(items[0].get("id") or song_id),
+        "track": (attrs.get("name") or "").strip(),
+        "artist": (attrs.get("artistName") or "").strip(),
+        "album": (attrs.get("albumName") or "").strip(),
+        "isrc": (attrs.get("isrc") or "").strip().upper(),
+        "artwork": _format_apple_artwork(attrs.get("artwork")),
+        "apple_url": attrs.get("url") or f"https://music.apple.com/{storefront}/song/{song_id}",
+    }
+
+
+class ListenBrainzClient:
+    BASE = "https://api.listenbrainz.org/1"
+
+    def __init__(self, http: Optional[requests.Session] = None) -> None:
+        self._http = http or requests.Session()
+
+    def submit_listen(
+        self,
+        token: str,
+        artist: str,
+        track: str,
+        album: str = "",
+        timestamp: Optional[int] = None,
+    ) -> tuple[bool, str]:
+        tok = (token or "").strip()
+        if not tok:
+            return False, "ListenBrainz token is required"
+        ts = timestamp if timestamp is not None else int(time.time())
+        meta: dict[str, Any] = {
+            "artist_name": artist.strip(),
+            "track_name": track.strip(),
+        }
+        if album.strip():
+            meta["release_name"] = album.strip()
+        payload = {
+            "listen_type": "single",
+            "payload": [{"listened_at": ts, "track_metadata": meta}],
+        }
+        try:
+            r = self._http.post(
+                f"{self.BASE}/submit-listens",
+                headers={"Authorization": f"Token {tok}"},
+                json=payload,
+                timeout=10,
+            )
+            if r.status_code == 200:
+                return True, "Submitted"
+            return False, f"HTTP {r.status_code}"
+        except Exception as exc:
+            return False, str(exc)
+
+    def test_token(self, token: str) -> dict[str, Any]:
+        tok = (token or "").strip()
+        if not tok:
+            return {"ok": False, "error": "ListenBrainz user token is required."}
+        try:
+            r = self._http.get(
+                f"{self.BASE}/validate-token",
+                headers={"Authorization": f"Token {tok}"},
+                timeout=10,
+            )
+            r.raise_for_status()
+            body = r.json()
+            if body.get("valid"):
+                return {"ok": True, "username": body.get("user_name", "")}
+            return {"ok": False, "error": body.get("message", "Invalid ListenBrainz token.")}
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+
+
 def send_expiry_alert(webhook_url: str, service: str, message: str) -> None:
     url = (webhook_url or "").strip()
     if not url:

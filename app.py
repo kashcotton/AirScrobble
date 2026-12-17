@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import csv
 import hmac
+import io
 import logging
 import os
 import secrets
@@ -12,6 +14,7 @@ from typing import Optional
 from dotenv import load_dotenv
 from flask import (
     Flask,
+    Response,
     jsonify,
     redirect,
     render_template,
@@ -47,6 +50,7 @@ _restart_event = threading.Event()
 _queue_wakeup = threading.Event()
 _apple_client = sources.AppleMusicClient()
 _lastfm_client = sources.LastFmClient()
+_listenbrainz_client = sources.ListenBrainzClient()
 _spotify_player = spotify_worker.SpotifyPlayer()
 
 
@@ -101,6 +105,12 @@ def blends_page():
     return render_template("blends.html", active_nav="blends")
 
 
+@app.route("/insights")
+@login_required
+def insights_page():
+    return render_template("insights.html", active_nav="insights")
+
+
 @app.route("/settings")
 @login_required
 def settings_page():
@@ -113,6 +123,7 @@ def settings_page():
         has_spotify_secret=bool(cfg.get("spotify_client_secret")),
         has_lastfm_secret=bool(cfg.get("lastfm_api_secret")),
         has_lastfm_session=bool(cfg.get("lastfm_session_key")),
+        has_listenbrainz_token=bool(cfg.get("listenbrainz_token")),
     )
 
 
@@ -187,6 +198,10 @@ def api_save_settings():
         "lastfm_username",
         "lastfm_catchup",
         "apple_to_lastfm",
+        "apple_to_listenbrainz",
+        "ignore_keywords",
+        "quiet_hours_start",
+        "quiet_hours_end",
         "spotify_sp_dc",
         "spotify_mode",
         "spotify_client_id",
@@ -205,6 +220,8 @@ def api_save_settings():
         storage.set_config("spotify_client_secret", str(data["spotify_client_secret"]).strip())
     if data.get("lastfm_api_secret"):
         storage.set_config("lastfm_api_secret", str(data["lastfm_api_secret"]).strip())
+    if data.get("listenbrainz_token"):
+        storage.set_config("listenbrainz_token", str(data["listenbrainz_token"]).strip())
     if data.get("regenerate_webhook_token"):
         storage.set_config("webhook_token", secrets.token_hex(20))
 
@@ -294,6 +311,127 @@ def api_lastfm_disconnect():
     storage.set_config("apple_to_lastfm", "0")
     signal_restart()
     return jsonify({"ok": True})
+
+
+@app.route("/api/test-listenbrainz", methods=["POST"])
+@login_required
+def api_test_listenbrainz():
+    data = request.json or {}
+    tok = str(data.get("listenbrainz_token", "")).strip() or storage.get_config("listenbrainz_token")
+    return jsonify(_listenbrainz_client.test_token(tok))
+
+
+@app.route("/api/insights")
+@login_required
+def api_insights():
+    try:
+        days = int(request.args.get("days", "30"))
+    except ValueError:
+        days = 30
+    return jsonify(storage.get_insights(days=days))
+
+
+@app.route("/api/export")
+@login_required
+def api_export():
+    fmt = request.args.get("format", "json").lower()
+    rows = storage.export_history(limit=5000)
+    if fmt == "csv":
+        buf = io.StringIO()
+        fields = ["id", "source", "track", "artist", "album", "status", "spotify_uri", "created_at"]
+        writer = csv.DictWriter(buf, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(rows)
+        return Response(
+            buf.getvalue(),
+            mimetype="text/csv",
+            headers={"Content-Disposition": "attachment; filename=airscrobble-history.csv"},
+        )
+    return jsonify({"count": len(rows), "items": rows})
+
+
+@app.route("/api/convert", methods=["POST"])
+def api_convert():
+    if not session.get("authed"):
+        expected = storage.get_config("webhook_token")
+        auth_header = request.headers.get("Authorization", "")
+        provided = auth_header.removeprefix("Bearer ").strip() if auth_header.startswith("Bearer ") else ""
+        if not expected or not hmac.compare_digest(provided, expected):
+            return jsonify({"error": "unauthorized"}), 401
+
+    data = request.json or {}
+    raw_url = str(data.get("url", "")).strip()
+    if not raw_url:
+        return jsonify({"ok": False, "error": "Paste a Spotify or Apple Music track URL."}), 400
+
+    cfg = storage.get_all_config()
+    sp_track_id = spotify_worker.parse_track_id(raw_url)
+    if sp_track_id:
+        sp = _spotify_player.fetch_track_by_id(sp_track_id)
+        if not sp:
+            return jsonify({"ok": False, "error": "Could not load track from Spotify."}), 404
+        storefront = _apple_client.get_storefront(cfg)
+        apple_id = None
+        if sp.get("isrc"):
+            try:
+                isrc_res = _apple_client.lookup_isrc_batch(cfg, storefront, [sp["isrc"]])
+                apple_id = isrc_res.get(sp["isrc"])
+            except Exception:
+                apple_id = None
+        if not apple_id:
+            try:
+                apple_id = _apple_client.search_catalog_song(cfg, storefront, sp["track"], sp["artist"])
+            except Exception:
+                apple_id = None
+        apple_url = (
+            f"https://music.apple.com/{storefront}/song/{apple_id}"
+            if apple_id
+            else f"https://music.apple.com/search?term={sp['artist']} {sp['track']}"
+        )
+        return jsonify(
+            {
+                "ok": True,
+                "from": "spotify",
+                "track": sp["track"],
+                "artist": sp["artist"],
+                "album": sp["album"],
+                "artwork": sp["artwork"],
+                "spotify_url": sp["spotify_url"],
+                "apple_url": apple_url,
+                "exact": bool(apple_id),
+            }
+        )
+
+    apple_parsed = sources.parse_apple_song_url(raw_url)
+    if apple_parsed:
+        storefront, song_id = apple_parsed
+        try:
+            am = sources.fetch_apple_song_by_id(_apple_client, cfg, storefront, song_id)
+        except Exception as exc:
+            return jsonify({"ok": False, "error": str(exc)}), 400
+        if not am:
+            return jsonify({"ok": False, "error": "Could not load track from Apple Music."}), 404
+        match = None
+        if am.get("isrc"):
+            match = _spotify_player.search_by_isrc(am["isrc"])
+        if not match:
+            match = _spotify_player.search_track(am["track"], am["artist"])
+        spotify_url = f"https://open.spotify.com/track/{match[0]}" if match else ""
+        return jsonify(
+            {
+                "ok": True,
+                "from": "apple_music",
+                "track": am["track"],
+                "artist": am["artist"],
+                "album": am["album"],
+                "artwork": am["artwork"],
+                "apple_url": am["apple_url"],
+                "spotify_url": spotify_url,
+                "exact": bool(match),
+            }
+        )
+
+    return jsonify({"ok": False, "error": "Unsupported link. Paste a Spotify or Apple Music track URL."}), 400
 
 
 @app.route("/api/test-spotify", methods=["POST"])
@@ -512,19 +650,27 @@ def source_poller_loop() -> None:
 
         mode = cfg.get("source_mode", "apple_music")
         notify_url = cfg.get("notify_webhook_url", "")
+        ignore_keywords = cfg.get("ignore_keywords", "")
         added = 0
 
         if mode in ("apple_music", "both") and storage.has_apple_configured(cfg):
             try:
                 tracks = _apple_client.poll_new_tracks(cfg)
                 storage.set_token_health("apple_music", True, "Connected")
-                can_scrobble = (
+                can_scrobble_lfm = (
                     cfg.get("apple_to_lastfm") == "1"
                     and bool(cfg.get("lastfm_api_key"))
                     and bool(cfg.get("lastfm_api_secret"))
                     and bool(cfg.get("lastfm_session_key"))
                 )
+                can_scrobble_lb = (
+                    cfg.get("apple_to_listenbrainz") == "1"
+                    and bool(cfg.get("listenbrainz_token"))
+                )
                 for idx, t in enumerate(tracks):
+                    if sources.is_ignored_track(t.artist, t.track, ignore_keywords):
+                        log.info("Ignored track by filter: %s — %s", t.track, t.artist)
+                        continue
                     if storage.enqueue_track(
                         source=t.source,
                         track=t.track,
@@ -534,8 +680,8 @@ def source_poller_loop() -> None:
                         dedupe_key=t.dedupe_key,
                     ):
                         added += 1
-                    if can_scrobble:
-                        ts = int(time.time()) - max(0, (len(tracks) - 1 - idx) * 60)
+                    ts = int(time.time()) - max(0, (len(tracks) - 1 - idx) * 60)
+                    if can_scrobble_lfm:
                         ok_scr, scr_msg = _lastfm_client.scrobble_track(
                             api_key=cfg["lastfm_api_key"],
                             api_secret=cfg["lastfm_api_secret"],
@@ -551,6 +697,18 @@ def source_poller_loop() -> None:
                             log.info("Scrobbled to Last.fm: %s — %s", t.track, t.artist)
                         else:
                             log.info("Skipped Last.fm scrobble (%s): %s — %s", scr_msg, t.track, t.artist)
+                    if can_scrobble_lb:
+                        ok_lb, lb_msg = _listenbrainz_client.submit_listen(
+                            token=cfg["listenbrainz_token"],
+                            artist=t.artist,
+                            track=t.track,
+                            album=t.album,
+                            timestamp=ts,
+                        )
+                        if ok_lb:
+                            log.info("Submitted to ListenBrainz: %s — %s", t.track, t.artist)
+                        else:
+                            log.warning("ListenBrainz submit failed (%s): %s — %s", lb_msg, t.track, t.artist)
             except sources.TokenExpiredError as exc:
                 log.warning("Apple Music auth error: %s", exc)
                 storage.set_token_health("apple_music", False, str(exc))
@@ -568,6 +726,8 @@ def source_poller_loop() -> None:
                 )
                 storage.set_token_health("lastfm", True, "Connected")
                 for t in tracks:
+                    if sources.is_ignored_track(t.artist, t.track, ignore_keywords):
+                        continue
                     if storage.enqueue_track(
                         source=t.source,
                         track=t.track,
@@ -623,6 +783,12 @@ def playback_worker_loop() -> None:
                 if not _spotify_player.is_alive():
                     storage.db_set_status("error", error="Spotify browser session closed. Restarting...")
                     break
+
+                if sources.in_quiet_hours(cfg.get("quiet_hours_start", ""), cfg.get("quiet_hours_end", "")):
+                    _spotify_player.pause()
+                    storage.db_set_status("idle", detail="Paused during quiet hours", target=target_sec)
+                    _restart_event.wait(timeout=30)
+                    continue
 
                 item = storage.claim_next_pending()
                 if not item:

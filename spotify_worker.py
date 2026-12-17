@@ -103,6 +103,22 @@ def score_track_candidate(title: str, artist: str, candidate: dict[str, Any]) ->
     return title_score * 0.62 + artist_score * 0.38
 
 
+def parse_track_id(raw: str) -> Optional[str]:
+    value = (raw or "").strip()
+    if value.startswith("spotify:track:"):
+        value = value.split("spotify:track:", 1)[1]
+    elif "open.spotify.com" in value:
+        parsed = urllib.parse.urlparse(value)
+        parts = [p for p in parsed.path.split("/") if p]
+        if "track" in parts:
+            idx = parts.index("track")
+            if idx + 1 < len(parts):
+                value = parts[idx + 1]
+    if re.fullmatch(r"[A-Za-z0-9]{22}", value):
+        return value
+    return None
+
+
 def parse_playlist_id(raw: str) -> Optional[str]:
     value = (raw or "").strip()
     if value.startswith("spotify:playlist:"):
@@ -598,6 +614,53 @@ class SpotifyPlayer:
                     btn.click(timeout=2000)
             except Exception:
                 pass
+
+    def fetch_track_by_id(self, track_id: str) -> Optional[dict[str, str]]:
+        token = self.get_search_token()
+        if not token:
+            return None
+        try:
+            r = self._http.get(
+                f"https://api.spotify.com/v1/tracks/{track_id}",
+                headers={"Authorization": token},
+                timeout=10,
+            )
+            if r.status_code != 200:
+                return None
+            tr = r.json()
+            artists = tr.get("artists") or []
+            artist_name = ", ".join(a.get("name", "") for a in artists if a.get("name"))
+            imgs = (tr.get("album") or {}).get("images") or []
+            return {
+                "spotify_id": tr.get("id") or track_id,
+                "spotify_url": f"https://open.spotify.com/track/{tr.get('id') or track_id}",
+                "track": tr.get("name") or "",
+                "artist": artist_name,
+                "album": (tr.get("album") or {}).get("name") or "",
+                "isrc": ((tr.get("external_ids") or {}).get("isrc") or "").strip().upper(),
+                "artwork": imgs[0]["url"] if imgs else "",
+            }
+        except Exception:
+            return None
+
+    def search_by_isrc(self, isrc: str) -> Optional[tuple[str, str]]:
+        token = self.get_search_token()
+        if not token or not isrc:
+            return None
+        try:
+            r = self._http.get(
+                "https://api.spotify.com/v1/search",
+                headers={"Authorization": token},
+                params={"q": f"isrc:{isrc}", "type": "track", "limit": 1},
+                timeout=10,
+            )
+            if r.status_code == 200:
+                items = r.json().get("tracks", {}).get("items", [])
+                if items and items[0].get("id"):
+                    return items[0]["id"], items[0].get("uri", f"spotify:track:{items[0]['id']}")
+        except Exception:
+            pass
+        return None
 
     def fetch_playlist_snapshot(self, playlist_id: str) -> dict[str, str]:
         token = self.get_search_token()

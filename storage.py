@@ -26,6 +26,11 @@ ENV_MAP = {
     "lastfm_username": "LASTFM_USERNAME",
     "lastfm_catchup": "LASTFM_CATCHUP",
     "apple_to_lastfm": "APPLE_TO_LASTFM",
+    "listenbrainz_token": "LISTENBRAINZ_TOKEN",
+    "apple_to_listenbrainz": "APPLE_TO_LISTENBRAINZ",
+    "ignore_keywords": "IGNORE_KEYWORDS",
+    "quiet_hours_start": "QUIET_HOURS_START",
+    "quiet_hours_end": "QUIET_HOURS_END",
     "spotify_sp_dc": "SPOTIFY_SP_DC",
     "spotify_mode": "SPOTIFY_MODE",
     "spotify_client_id": "SPOTIFY_CLIENT_ID",
@@ -43,6 +48,7 @@ DEFAULTS = {
     "apple_auth_server": "https://airscrobble.pages.dev",
     "lastfm_catchup": "1",
     "apple_to_lastfm": "0",
+    "apple_to_listenbrainz": "0",
     "spotify_mode": "free_web",
     "playback_length": "full",
     "min_stream_seconds": "42",
@@ -750,3 +756,89 @@ def save_cached_apple_ids(mapping: dict[str, str]) -> None:
             "ON CONFLICT(spotify_id) DO UPDATE SET apple_id = excluded.apple_id, updated_at = excluded.updated_at",
             [(k, v, now) for k, v in mapping.items() if k and v],
         )
+
+
+def get_insights(days: int = 30) -> dict[str, Any]:
+    with connect_db() as conn:
+        if days > 0:
+            cutoff = datetime.fromtimestamp(
+                datetime.now(timezone.utc).timestamp() - days * 86400, tz=timezone.utc
+            ).isoformat()
+            where = "WHERE status = 'synced' AND created_at >= ?"
+            params: tuple[Any, ...] = (cutoff,)
+            all_where = "WHERE created_at >= ?"
+        else:
+            where = "WHERE status = 'synced'"
+            params = ()
+            all_where = ""
+
+        total_synced = conn.execute(f"SELECT COUNT(*) AS c FROM queue {where}", params).fetchone()["c"]
+        total_attempted = conn.execute(
+            f"SELECT COUNT(*) AS c FROM queue {all_where}" + (" AND" if all_where else " WHERE") + " status IN ('synced', 'skipped', 'failed')",
+            params,
+        ).fetchone()["c"]
+
+        top_artists = [
+            {"artist": r["artist"], "plays": r["plays"]}
+            for r in conn.execute(
+                f"SELECT artist, COUNT(*) AS plays FROM queue {where} GROUP BY artist ORDER BY plays DESC LIMIT 10",
+                params,
+            ).fetchall()
+        ]
+        top_tracks = [
+            {"track": r["track"], "artist": r["artist"], "plays": r["plays"]}
+            for r in conn.execute(
+                f"SELECT track, artist, COUNT(*) AS plays FROM queue {where} GROUP BY track, artist ORDER BY plays DESC LIMIT 10",
+                params,
+            ).fetchall()
+        ]
+        by_source = {
+            r["source"]: r["cnt"]
+            for r in conn.execute(
+                f"SELECT source, COUNT(*) AS cnt FROM queue {where} GROUP BY source",
+                params,
+            ).fetchall()
+        }
+        day_rows = conn.execute(
+            "SELECT DISTINCT substr(created_at, 1, 10) AS d FROM queue WHERE status = 'synced' ORDER BY d DESC LIMIT 90"
+        ).fetchall()
+
+    streak = 0
+    if day_rows:
+        today = datetime.now(timezone.utc).date()
+        dates = []
+        for r in day_rows:
+            try:
+                dates.append(datetime.fromisoformat(r["d"]).date())
+            except ValueError:
+                continue
+        if dates and (today - dates[0]).days <= 1:
+            cursor = dates[0]
+            date_set = set(dates)
+            while cursor in date_set:
+                streak += 1
+                cursor = datetime.fromtimestamp(
+                    datetime(cursor.year, cursor.month, cursor.day, tzinfo=timezone.utc).timestamp() - 86400,
+                    tz=timezone.utc,
+                ).date()
+
+    match_rate = round((total_synced / total_attempted) * 100, 1) if total_attempted else 100.0
+    return {
+        "days": days,
+        "total_synced": int(total_synced),
+        "match_rate": match_rate,
+        "streak_days": streak,
+        "scrobbled_lastfm": scrobble_count(),
+        "by_source": by_source,
+        "top_artists": top_artists,
+        "top_tracks": top_tracks,
+    }
+
+
+def export_history(limit: int = 5000) -> list[dict[str, Any]]:
+    with connect_db() as conn:
+        rows = conn.execute(
+            "SELECT id, source, track, artist, album, status, spotify_uri, created_at FROM queue ORDER BY id DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+    return [dict(r) for r in rows]

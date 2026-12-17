@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+{% block title %}Insights &amp; Link Converter — AirScrobble{% endblock %}
+
+{% block content %}
+<div class="space-y-8">
+  <section class="space-y-4">
+    <div>
+      <h1 class="text-xl font-semibold tracking-[-0.02em]">Universal Link Converter</h1>
+      <p class="text-[13px] text-[#575752] mt-1">Paste any Spotify or Apple Music track link to get the exact ISRC-matched link on the other platform.</p>
+    </div>
+
+    <form id="convert-form" class="panel p-4 flex flex-col sm:flex-row gap-3">
+      <input id="convert-url" type="url" placeholder="https://open.spotify.com/track/... or https://music.apple.com/..." class="field flex-1" required>
+      <button type="submit" id="convert-btn" class="btn-primary shrink-0">Convert Link</button>
+    </form>
+    <p id="convert-err" class="text-[13px] font-medium text-red-700 hidden"></p>
+
+    <div id="convert-result" class="hidden panel p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div class="flex items-center gap-4 min-w-0">
+        <img id="conv-art" src="" alt="" class="w-14 h-14 rounded-xl bg-[#F0F0EC] border border-[#E4E4DE] object-cover shrink-0">
+        <div class="min-w-0">
+          <p id="conv-track" class="text-[15px] font-semibold truncate"></p>
+          <p id="conv-artist" class="text-xs text-[#575752] truncate"></p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <a id="conv-apple" href="#" target="_blank" rel="noopener" class="btn-secondary">Apple Music</a>
+        <a id="conv-spotify" href="#" target="_blank" rel="noopener" class="btn-secondary">Spotify</a>
+        <button type="button" id="conv-copy" class="btn-primary">Copy Match</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="space-y-5 pt-2 border-t border-[#E4E4DE]">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h2 class="text-lg font-semibold tracking-[-0.02em]">Listening Insights</h2>
+        <p class="text-[13px] text-[#575752] mt-0.5">Private local analytics computed from your own AirScrobble database.</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <select id="range-select" class="field !w-auto text-xs py-1.5">
+          <option value="7">Last 7 days</option>
+          <option value="30" selected>Last 30 days</option>
+          <option value="0">All time</option>
+        </select>
+        <a href="/api/export?format=csv" class="btn-secondary">Export CSV</a>
+        <a href="/api/export?format=json" class="btn-secondary">Export JSON</a>
+      </div>
+    </div>
+
+    <div class="panel p-5 grid grid-cols-2 sm:grid-cols-4 gap-4 tabular">
+      <div>
+        <p class="text-xs text-[#575752]">Synced tracks</p>
+        <p id="m-synced" class="text-2xl font-semibold mt-0.5">0</p>
+      </div>
+      <div>
+        <p class="text-xs text-[#575752]">Active streak</p>
+        <p id="m-streak" class="text-2xl font-semibold mt-0.5">0d</p>
+      </div>
+      <div>
+        <p class="text-xs text-[#575752]">Match accuracy</p>
+        <p id="m-rate" class="text-2xl font-semibold mt-0.5">100%</p>
+      </div>
+      <div>
+        <p class="text-xs text-[#575752]">Last.fm scrobbles</p>
+        <p id="m-lfm" class="text-2xl font-semibold mt-0.5">0</p>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+      <div class="panel overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-[#E4E4DE]">
+          <h3 class="text-sm font-semibold">Top Artists</h3>
+        </div>
+        <div id="top-artists" class="divide-y divide-[#E4E4DE]">
+          <div class="px-5 py-8 text-center text-[13px] text-[#575752]">No listening data yet.</div>
+        </div>
+      </div>
+
+      <div class="panel overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-[#E4E4DE]">
+          <h3 class="text-sm font-semibold">Top Tracks</h3>
+        </div>
+        <div id="top-tracks" class="divide-y divide-[#E4E4DE]">
+          <div class="px-5 py-8 text-center text-[13px] text-[#575752]">No listening data yet.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let lastConvertedUrl = '';
+
+function escapeHtml(s) {
+  return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+$('convert-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = $('convert-btn');
+  const err = $('convert-err');
+  const box = $('convert-result');
+  btn.disabled = true;
+  btn.textContent = 'Matching...';
+  err.classList.add('hidden');
+  box.classList.add('hidden');
+  try {
+    const res = await fetch('/api/convert', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ url: $('convert-url').value.trim() }),
+    });
+    const j = await res.json();
+    if (!res.ok || !j.ok) {
+      err.textContent = j.error || 'Could not convert link.';
+      err.classList.remove('hidden');
+      return;
+    }
+    $('conv-track').textContent = j.track || '';
+    $('conv-artist').textContent = j.artist || '';
+    const art = $('conv-art');
+    if (j.artwork) { art.src = j.artwork; art.classList.remove('hidden'); }
+    else { art.classList.add('hidden'); }
+    $('conv-apple').href = j.apple_url || '#';
+    $('conv-apple').classList.toggle('hidden', !j.apple_url);
+    $('conv-spotify').href = j.spotify_url || '#';
+    $('conv-spotify').classList.toggle('hidden', !j.spotify_url);
+    lastConvertedUrl = j.from === 'spotify' ? (j.apple_url || '') : (j.spotify_url || '');
+    box.classList.remove('hidden');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Convert Link';
+  }
+});
+
+$('conv-copy').addEventListener('click', async () => {
+  if (!lastConvertedUrl) return;
+  await navigator.clipboard.writeText(lastConvertedUrl);
+  $('conv-copy').textContent = 'Copied';
+  setTimeout(() => $('conv-copy').textContent = 'Copy Match', 1500);
+});
+
+async function loadInsights() {
+  const days = $('range-select').value;
+  const res = await fetch('/api/insights?days=' + encodeURIComponent(days));
+  if (res.status === 401) { location.href = '/login'; return; }
+  const d = await res.json();
+
+  $('m-synced').textContent = d.total_synced || 0;
+  $('m-streak').textContent = (d.streak_days || 0) + 'd';
+  $('m-rate').textContent = (d.match_rate ?? 100) + '%';
+  $('m-lfm').textContent = d.scrobbled_lastfm || 0;
+
+  const artists = d.top_artists || [];
+  const maxArtist = artists.length ? artists[0].plays : 1;
+  $('top-artists').innerHTML = artists.length ? artists.map(a => `
+    <div class="px-5 py-3 space-y-1.5">
+      <div class="flex items-center justify-between text-[13px]">
+        <span class="font-medium truncate">${escapeHtml(a.artist)}</span>
+        <span class="text-xs text-[#575752] tabular shrink-0">${a.plays}</span>
+      </div>
+      <div class="h-1.5 bg-[#F0F0EC] rounded-full overflow-hidden">
+        <div class="h-full bg-[#141413] rounded-full" style="width: ${Math.max(6, Math.round((a.plays / maxArtist) * 100))}%"></div>
+      </div>
+    </div>
+  `).join('') : '<div class="px-5 py-8 text-center text-[13px] text-[#575752]">No listening data for this window yet.</div>';
+
+  const tracks = d.top_tracks || [];
+  const maxTrack = tracks.length ? tracks[0].plays : 1;
+  $('top-tracks').innerHTML = tracks.length ? tracks.map(t => `
+    <div class="px-5 py-3 space-y-1.5">
+      <div class="flex items-center justify-between gap-3 text-[13px]">
+        <div class="min-w-0">
+          <p class="font-medium truncate">${escapeHtml(t.track)}</p>
+          <p class="text-xs text-[#575752] truncate">${escapeHtml(t.artist)}</p>
+        </div>
+        <span class="text-xs text-[#575752] tabular shrink-0">${t.plays}</span>
+      </div>
+      <div class="h-1.5 bg-[#F0F0EC] rounded-full overflow-hidden">
+        <div class="h-full bg-[#15803D] rounded-full" style="width: ${Math.max(6, Math.round((t.plays / maxTrack) * 100))}%"></div>
+      </div>
+    </div>
+  `).join('') : '<div class="px-5 py-8 text-center text-[13px] text-[#575752]">No listening data for this window yet.</div>';
+}
+
+$('range-select').addEventListener('change', loadInsights);
+loadInsights();
+</script>
+{% endblock %}
