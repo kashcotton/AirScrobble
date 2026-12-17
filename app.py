@@ -687,16 +687,52 @@ def api_delete_playlist(playlist_id: str):
 def api_library():
     flt = request.args.get("filter", "all")
     q = request.args.get("q", "")
+    sort = request.args.get("sort", "recent")
     try:
-        limit = min(500, max(10, int(request.args.get("limit", "200"))))
+        limit = min(1000, max(10, int(request.args.get("limit", "300"))))
     except ValueError:
-        limit = 200
+        limit = 300
     return jsonify(
         {
             "stats": storage.library_stats(),
-            "items": storage.list_library_tracks(platform_filter=flt, query=q, limit=limit),
+            "items": storage.list_library_tracks(platform_filter=flt, query=q, sort=sort, limit=limit),
         }
     )
+
+
+@app.route("/api/library/queue", methods=["POST"])
+@login_required
+def api_library_queue():
+    data = request.json or {}
+    nkey = str(data.get("norm_key", "")).strip()
+    row = storage.get_library_track(nkey)
+    if not row:
+        return jsonify({"ok": False, "error": "Track not found."}), 404
+    item_id = storage.enqueue_track(
+        source="apple_music" if row["in_apple"] else "webhook",
+        track=row["track"],
+        artist=row["artist"],
+        album=row["album"],
+        artwork=row["artwork"],
+        dedupe_key=f"lib:{int(time.time() // 30)}:{nkey}",
+    )
+    if item_id:
+        _queue_wakeup.set()
+    return jsonify({"ok": True, "queued": bool(item_id)})
+
+
+@app.route("/api/library/enrich-art", methods=["POST"])
+@login_required
+def api_library_enrich_art():
+    rows = storage.list_library_tracks(platform_filter="all", limit=500)
+    missing = [r for r in rows if not r.get("artwork")][:25]
+    updated = 0
+    for r in missing:
+        art = sources.lookup_itunes_artwork(r["artist"], r["track"])
+        if art:
+            storage.update_library_artwork(r["norm_key"], art)
+            updated += 1
+    return jsonify({"ok": True, "updated": updated})
 
 
 @app.route("/api/library/import", methods=["POST"])

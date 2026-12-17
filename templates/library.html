@@ -1,89 +1,79 @@
 {% extends "base.html" %}
-{% block title %}Unified Library — AirScrobble{% endblock %}
+{% block title %}Library — AirScrobble{% endblock %}
 
 {% block content %}
 <div class="space-y-6">
   <div class="flex flex-wrap items-end justify-between gap-4">
     <div>
-      <h1 class="text-2xl font-bold tracking-[-0.03em]">Unified Music Library</h1>
-      <p class="text-[13px] text-[#A1A1A6] mt-1">Keep your saved songs across Apple Music, Spotify, YouTube Music, and SoundCloud in one place.</p>
+      <h1 class="text-3xl font-bold tracking-[-0.035em]">Library</h1>
+      <p id="lib-subtitle" class="text-[13px] text-[#A1A1A6] mt-1 tabular">Loading your cross-platform catalog...</p>
     </div>
     <div class="flex flex-wrap items-center gap-2">
-      <button type="button" id="import-main-btn" class="btn-accent">Import Apple &amp; Spotify</button>
+      <button type="button" id="import-main-btn" class="btn-accent">Import Library</button>
+      <button type="button" id="toggle-ext-btn" class="btn-secondary">Add YT / SoundCloud</button>
+      <button type="button" id="enrich-art-btn" class="btn-secondary">Fetch Covers</button>
       <a href="/api/library/export?format=csv" class="btn-secondary">Export CSV</a>
-      <a href="/api/library/export?format=json" class="btn-secondary">Export JSON</a>
     </div>
   </div>
 
   <p id="lib-msg" class="text-[13px] font-medium hidden"></p>
 
-  <div class="panel p-5 grid grid-cols-2 sm:grid-cols-6 gap-4 tabular">
-    <div>
-      <p class="text-xs text-[#A1A1A6]">Total tracks</p>
-      <p id="st-total" class="text-2xl font-semibold mt-0.5">0</p>
-    </div>
-    <div>
-      <p class="text-xs text-[#A1A1A6]">On Both</p>
-      <p id="st-both" class="text-2xl font-semibold text-[#30D158] mt-0.5">0</p>
-    </div>
-    <div>
-      <p class="text-xs text-[#A1A1A6]">Spotify only</p>
-      <p id="st-sp" class="text-2xl font-semibold mt-0.5">0</p>
-    </div>
-    <div>
-      <p class="text-xs text-[#A1A1A6]">Apple only</p>
-      <p id="st-am" class="text-2xl font-semibold mt-0.5">0</p>
-    </div>
-    <div>
-      <p class="text-xs text-[#A1A1A6]">YouTube Music</p>
-      <p id="st-yt" class="text-2xl font-semibold mt-0.5">0</p>
-    </div>
-    <div>
-      <p class="text-xs text-[#A1A1A6]">SoundCloud</p>
-      <p id="st-sc" class="text-2xl font-semibold mt-0.5">0</p>
-    </div>
-  </div>
-
-  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-    <form id="yt-import-form" class="panel p-4 flex items-center gap-2.5">
-      <input id="yt-url" type="url" placeholder="Import YouTube Music playlist URL" class="field flex-1 text-xs" required>
-      <button type="submit" id="yt-btn" class="btn-secondary shrink-0">Import YT</button>
+  <div id="ext-drawer" class="hidden grid grid-cols-1 md:grid-cols-2 gap-3.5">
+    <form id="yt-import-form" class="panel p-3.5 flex items-center gap-2.5">
+      <input id="yt-url" type="url" placeholder="Paste YouTube Music playlist URL" class="field flex-1 text-xs !py-2" required>
+      <button type="submit" id="yt-btn" class="btn-primary !py-2 !px-4 !text-xs shrink-0">Import YT</button>
     </form>
-    <form id="sc-import-form" class="panel p-4 flex items-center gap-2.5">
-      <input id="sc-user" type="text" placeholder="Import SoundCloud likes (username or profile URL)" class="field flex-1 text-xs" required>
-      <button type="submit" id="sc-btn" class="btn-secondary shrink-0">Import SC</button>
+    <form id="sc-import-form" class="panel p-3.5 flex items-center gap-2.5">
+      <input id="sc-user" type="text" placeholder="SoundCloud username or profile URL" class="field flex-1 text-xs !py-2" required>
+      <button type="submit" id="sc-btn" class="btn-primary !py-2 !px-4 !text-xs shrink-0">Import SC</button>
     </form>
   </div>
 
-  <div class="panel p-4 flex flex-wrap items-center justify-between gap-3">
-    <div class="flex flex-wrap items-center gap-1.5" id="filter-tabs">
-      <button type="button" data-filter="all" class="btn-primary !py-1.5 !px-3.5 !text-xs">All</button>
-      <button type="button" data-filter="both" class="btn-secondary !py-1.5 !px-3.5 !text-xs">Synced</button>
-      <button type="button" data-filter="spotify_only" class="btn-secondary !py-1.5 !px-3.5 !text-xs">Spotify Only</button>
-      <button type="button" data-filter="apple_only" class="btn-secondary !py-1.5 !px-3.5 !text-xs">Apple Only</button>
-      <button type="button" data-filter="ytmusic" class="btn-secondary !py-1.5 !px-3.5 !text-xs">YouTube Music</button>
-      <button type="button" data-filter="soundcloud" class="btn-secondary !py-1.5 !px-3.5 !text-xs">SoundCloud</button>
+  <div id="sync-gap-bar" class="hidden panel px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex flex-wrap items-center gap-4 text-xs text-[#A1A1A6] tabular">
+      <span><strong id="gap-sp" class="text-[#F5F5F7] font-semibold">0</strong> only on Spotify</span>
+      <span><strong id="gap-am" class="text-[#F5F5F7] font-semibold">0</strong> only on Apple Music</span>
     </div>
     <div class="flex flex-wrap items-center gap-2">
-      <button type="button" id="sync-to-apple-btn" class="btn-secondary !text-xs">Sync Missing → Apple</button>
-      <button type="button" id="sync-to-spotify-btn" class="btn-secondary !text-xs">Sync Missing → Spotify</button>
+      <button type="button" id="sync-to-apple-btn" class="btn-secondary !py-1.5 !px-3.5 !text-xs">Sync Missing → Apple</button>
+      <button type="button" id="sync-to-spotify-btn" class="btn-secondary !py-1.5 !px-3.5 !text-xs">Sync Missing → Spotify</button>
     </div>
   </div>
 
-  <div class="panel overflow-hidden">
-    <div class="px-5 py-3.5 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
-      <input id="lib-search" type="search" placeholder="Search tracks, artists, or albums..." class="field max-w-sm !py-1.5 text-xs">
-      <span id="lib-count" class="text-xs text-[#6E6E73] tabular"></span>
+  <div class="panel p-3 flex flex-wrap items-center justify-between gap-3">
+    <div class="inline-flex items-center p-1 rounded-full bg-[#0D0D0F] border border-white/[0.08]" id="view-tabs" role="tablist">
+      <button type="button" data-view="grid" class="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#F5F5F7] text-black transition-colors">Songs</button>
+      <button type="button" data-view="albums" class="px-3.5 py-1.5 rounded-full text-xs font-medium text-[#A1A1A6] hover:text-[#F5F5F7] transition-colors">Albums</button>
+      <button type="button" data-view="artists" class="px-3.5 py-1.5 rounded-full text-xs font-medium text-[#A1A1A6] hover:text-[#F5F5F7] transition-colors">Artists</button>
+      <button type="button" data-view="list" class="px-3.5 py-1.5 rounded-full text-xs font-medium text-[#A1A1A6] hover:text-[#F5F5F7] transition-colors">List</button>
     </div>
-    <div id="lib-list" class="divide-y divide-white/[0.06]">
-      <div class="px-5 py-10 text-center text-[13px] text-[#A1A1A6]">Click Import Apple &amp; Spotify (or import YouTube Music / SoundCloud) to build your unified library.</div>
+
+    <div class="flex flex-wrap items-center gap-2 flex-1 justify-end">
+      <input id="lib-search" type="search" placeholder="Filter by title, artist, or album" class="field !w-full sm:!w-56 !py-1.5 text-xs">
+      <select id="platform-select" class="field !w-auto !py-1.5 text-xs">
+        <option value="all">All Platforms</option>
+        <option value="both">Synced (Both)</option>
+        <option value="spotify_only">Spotify Only</option>
+        <option value="apple_only">Apple Only</option>
+        <option value="ytmusic">YouTube Music</option>
+        <option value="soundcloud">SoundCloud</option>
+      </select>
+      <select id="sort-select" class="field !w-auto !py-1.5 text-xs">
+        <option value="recent">Recently Added</option>
+        <option value="artist">Artist A–Z</option>
+        <option value="title">Title A–Z</option>
+        <option value="album">Album A–Z</option>
+      </select>
     </div>
   </div>
+
+  <div id="catalog-root"></div>
 </div>
 
 <script>
 const $ = id => document.getElementById(id);
-let activeFilter = 'all';
+let activeView = 'grid';
+let cachedItems = [];
 let searchTimer = null;
 
 function escapeHtml(s) {
@@ -96,67 +86,182 @@ function showMsg(text, isErr) {
   el.className = 'text-[13px] font-medium ' + (isErr ? 'text-red-400' : 'text-[#30D158]');
 }
 
-async function loadLibrary() {
-  const q = $('lib-search').value.trim();
-  const res = await fetch('/api/library?filter=' + encodeURIComponent(activeFilter) + '&q=' + encodeURIComponent(q));
-  if (res.status === 401) { location.href = '/login'; return; }
-  const data = await res.json();
-  const st = data.stats || {};
-  $('st-total').textContent = st.total || 0;
-  $('st-both').textContent = st.both || 0;
-  $('st-sp').textContent = st.spotify_only || 0;
-  $('st-am').textContent = st.apple_only || 0;
-  $('st-yt').textContent = st.ytmusic || 0;
-  $('st-sc').textContent = st.soundcloud || 0;
+function placeholderArt(label) {
+  const ch = (label || 'A').trim().charAt(0).toUpperCase();
+  return `<div class="w-full h-full bg-[#1C1C1F] flex items-center justify-center text-3xl font-bold text-white/20 select-none">${escapeHtml(ch)}</div>`;
+}
 
-  const items = data.items || [];
-  $('lib-count').textContent = items.length + ' shown';
-  const el = $('lib-list');
-  if (!items.length) {
-    el.innerHTML = '<div class="px-5 py-10 text-center text-[13px] text-[#A1A1A6]">No matching tracks in your unified library yet.</div>';
+function platformDots(t) {
+  const dots = [];
+  if (t.in_apple) dots.push('<span title="Apple Music" class="w-2 h-2 rounded-full bg-[#F33809]"></span>');
+  if (t.in_spotify) dots.push('<span title="Spotify" class="w-2 h-2 rounded-full bg-[#30D158]"></span>');
+  if (t.in_ytmusic) dots.push('<span title="YouTube Music" class="w-2 h-2 rounded-full bg-red-400"></span>');
+  if (t.in_soundcloud) dots.push('<span title="SoundCloud" class="w-2 h-2 rounded-full bg-orange-400"></span>');
+  return dots.join('');
+}
+
+function platformPills(t) {
+  const pills = [];
+  if (t.in_apple) pills.push('<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F33809]/15 text-[#FF6B47]">Apple</span>');
+  if (t.in_spotify) pills.push('<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#30D158]/15 text-[#30D158]">Spotify</span>');
+  if (t.in_ytmusic) pills.push('<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-red-500/15 text-red-300">YT Music</span>');
+  if (t.in_soundcloud) pills.push('<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-orange-500/15 text-orange-300">SoundCloud</span>');
+  return pills.join('');
+}
+
+function renderCatalog() {
+  const root = $('catalog-root');
+  if (!cachedItems.length) {
+    root.innerHTML = '<div class="panel p-14 text-center space-y-2"><p class="text-[15px] font-semibold">Your unified library is empty</p><p class="text-xs text-[#A1A1A6]">Click Import Library above to pull your Apple Music and Spotify libraries, or add YouTube Music and SoundCloud.</p></div>';
     return;
   }
 
-  el.innerHTML = items.map(t => {
-    const badges = [];
-    if (t.in_apple) badges.push('<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F33809]/15 text-[#FF6B47]">Apple</span>');
-    if (t.in_spotify) badges.push('<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#30D158]/15 text-[#30D158]">Spotify</span>');
-    if (t.in_ytmusic) badges.push('<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-red-500/15 text-red-300">YT Music</span>');
-    if (t.in_soundcloud) badges.push('<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-orange-500/15 text-orange-300">SoundCloud</span>');
-    const actions = [];
-    if (!t.in_apple) actions.push(`<button type="button" onclick="syncSingle('${escapeHtml(t.norm_key)}','to_apple')" class="text-xs font-medium text-[#A1A1A6] hover:text-[#F5F5F7]">+ Apple</button>`);
-    if (!t.in_spotify) actions.push(`<button type="button" onclick="syncSingle('${escapeHtml(t.norm_key)}','to_spotify')" class="text-xs font-medium text-[#A1A1A6] hover:text-[#F5F5F7]">+ Spotify</button>`);
-    return `
-      <div class="px-5 py-3 flex items-center justify-between gap-3">
-        <div class="flex items-center gap-3.5 min-w-0">
-          ${t.artwork ? `<img src="${escapeHtml(t.artwork)}" alt="" class="w-10 h-10 rounded-lg object-cover bg-white/[0.05] shrink-0">` : '<div class="w-10 h-10 rounded-lg bg-white/[0.05] shrink-0"></div>'}
-          <div class="min-w-0">
-            <p class="text-[13px] font-medium text-[#F5F5F7] truncate">${escapeHtml(t.track)}</p>
-            <p class="text-xs text-[#A1A1A6] truncate">${escapeHtml(t.artist)}${t.album ? ' · ' + escapeHtml(t.album) : ''}</p>
+  if (activeView === 'grid') {
+    root.innerHTML = `<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5">${cachedItems.map(t => `
+      <article class="group space-y-2.5 min-w-0">
+        <div class="relative aspect-square rounded-2xl overflow-hidden bg-[#161618] border border-white/[0.08]">
+          ${t.artwork ? `<img src="${escapeHtml(t.artwork)}" alt="" loading="lazy" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.04]">` : placeholderArt(t.artist)}
+          <div class="absolute top-2.5 right-2.5 px-2 py-1 rounded-full bg-black/70 backdrop-blur-md flex items-center gap-1.5 border border-white/10">
+            ${platformDots(t)}
+          </div>
+          <div class="absolute inset-x-0 bottom-0 p-2.5 bg-gradient-to-t from-black/85 via-black/45 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-between gap-1.5">
+            <button type="button" onclick="queueTrack('${escapeHtml(t.norm_key)}')" class="px-2.5 py-1 rounded-full bg-[#F5F5F7] text-black text-[11px] font-semibold hover:bg-white">Queue</button>
+            <div class="flex items-center gap-1">
+              ${!t.in_apple ? `<button type="button" onclick="syncSingle('${escapeHtml(t.norm_key)}','to_apple')" class="px-2 py-1 rounded-full bg-black/75 text-[#F5F5F7] border border-white/20 text-[11px] font-medium hover:bg-black">+ Apple</button>` : ''}
+              ${!t.in_spotify ? `<button type="button" onclick="syncSingle('${escapeHtml(t.norm_key)}','to_spotify')" class="px-2 py-1 rounded-full bg-black/75 text-[#F5F5F7] border border-white/20 text-[11px] font-medium hover:bg-black">+ Spotify</button>` : ''}
+            </div>
           </div>
         </div>
-        <div class="flex items-center gap-3 shrink-0">
-          <div class="hidden sm:flex items-center gap-1.5">${badges.join('')}</div>
-          <div class="flex items-center gap-2.5">${actions.join('')}</div>
+        <div class="px-0.5 min-w-0">
+          <p class="text-[13px] font-semibold text-[#F5F5F7] truncate leading-snug">${escapeHtml(t.track)}</p>
+          <p class="text-xs text-[#A1A1A6] truncate mt-0.5">${escapeHtml(t.artist)}</p>
+        </div>
+      </article>
+    `).join('')}</div>`;
+    return;
+  }
+
+  if (activeView === 'albums') {
+    const map = new Map();
+    cachedItems.forEach(t => {
+      const alb = t.album || 'Singles & Loose Tracks';
+      const key = alb.toLowerCase() + '::' + t.artist.toLowerCase();
+      if (!map.has(key)) map.set(key, { album: alb, artist: t.artist, artwork: t.artwork, count: 0 });
+      const entry = map.get(key);
+      entry.count += 1;
+      if (!entry.artwork && t.artwork) entry.artwork = t.artwork;
+    });
+    const albums = Array.from(map.values()).sort((a, b) => b.count - a.count);
+    root.innerHTML = `<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5">${albums.map(a => `
+      <button type="button" onclick="filterByText('${escapeHtml(a.album)}')" class="group text-left space-y-2.5 min-w-0">
+        <div class="aspect-square rounded-2xl overflow-hidden bg-[#161618] border border-white/[0.08]">
+          ${a.artwork ? `<img src="${escapeHtml(a.artwork)}" alt="" loading="lazy" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.04]">` : placeholderArt(a.album)}
+        </div>
+        <div class="px-0.5 min-w-0">
+          <p class="text-[13px] font-semibold text-[#F5F5F7] truncate">${escapeHtml(a.album)}</p>
+          <p class="text-xs text-[#A1A1A6] truncate mt-0.5">${escapeHtml(a.artist)} · ${a.count}</p>
+        </div>
+      </button>
+    `).join('')}</div>`;
+    return;
+  }
+
+  if (activeView === 'artists') {
+    const map = new Map();
+    cachedItems.forEach(t => {
+      const key = t.artist.toLowerCase();
+      if (!map.has(key)) map.set(key, { artist: t.artist, artwork: t.artwork, count: 0 });
+      const entry = map.get(key);
+      entry.count += 1;
+      if (!entry.artwork && t.artwork) entry.artwork = t.artwork;
+    });
+    const artists = Array.from(map.values()).sort((a, b) => b.count - a.count);
+    root.innerHTML = `<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6">${artists.map(a => `
+      <button type="button" onclick="filterByText('${escapeHtml(a.artist)}')" class="group text-center space-y-3 min-w-0">
+        <div class="aspect-square rounded-full overflow-hidden bg-[#161618] border border-white/[0.08] mx-auto">
+          ${a.artwork ? `<img src="${escapeHtml(a.artwork)}" alt="" loading="lazy" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.04]">` : placeholderArt(a.artist)}
+        </div>
+        <div class="min-w-0">
+          <p class="text-[13px] font-semibold text-[#F5F5F7] truncate">${escapeHtml(a.artist)}</p>
+          <p class="text-xs text-[#A1A1A6] tabular">${a.count} ${a.count === 1 ? 'track' : 'tracks'}</p>
+        </div>
+      </button>
+    `).join('')}</div>`;
+    return;
+  }
+
+  root.innerHTML = `<div class="panel overflow-hidden"><div class="divide-y divide-white/[0.06]">${cachedItems.map(t => `
+    <div class="px-5 py-3 flex items-center justify-between gap-4 hover:bg-white/[0.03] transition-colors">
+      <div class="flex items-center gap-3.5 min-w-0 flex-1">
+        <div class="w-11 h-11 rounded-lg overflow-hidden bg-[#1C1C1F] border border-white/[0.08] shrink-0">
+          ${t.artwork ? `<img src="${escapeHtml(t.artwork)}" alt="" loading="lazy" class="w-full h-full object-cover">` : placeholderArt(t.artist)}
+        </div>
+        <div class="min-w-0">
+          <p class="text-[13px] font-semibold text-[#F5F5F7] truncate">${escapeHtml(t.track)}</p>
+          <p class="text-xs text-[#A1A1A6] truncate">${escapeHtml(t.artist)}${t.album ? ' · ' + escapeHtml(t.album) : ''}</p>
         </div>
       </div>
-    `;
-  }).join('');
+      <div class="flex items-center gap-3 shrink-0">
+        <div class="hidden sm:flex items-center gap-1.5">${platformPills(t)}</div>
+        <button type="button" onclick="queueTrack('${escapeHtml(t.norm_key)}')" class="text-xs font-medium text-[#A1A1A6] hover:text-[#F5F5F7]">Queue</button>
+        ${!t.in_apple ? `<button type="button" onclick="syncSingle('${escapeHtml(t.norm_key)}','to_apple')" class="text-xs font-medium text-[#FF6B47] hover:underline">+ Apple</button>` : ''}
+        ${!t.in_spotify ? `<button type="button" onclick="syncSingle('${escapeHtml(t.norm_key)}','to_spotify')" class="text-xs font-medium text-[#30D158] hover:underline">+ Spotify</button>` : ''}
+      </div>
+    </div>
+  `).join('')}</div></div>`;
 }
 
-document.querySelectorAll('#filter-tabs button').forEach(btn => {
+function filterByText(text) {
+  $('lib-search').value = text;
+  activeView = 'grid';
+  document.querySelectorAll('#view-tabs button').forEach(b => {
+    const on = b.dataset.view === 'grid';
+    b.className = 'px-3.5 py-1.5 rounded-full text-xs transition-colors ' + (on ? 'font-semibold bg-[#F5F5F7] text-black' : 'font-medium text-[#A1A1A6] hover:text-[#F5F5F7]');
+  });
+  loadLibrary();
+}
+
+async function loadLibrary() {
+  const flt = $('platform-select').value;
+  const sort = $('sort-select').value;
+  const q = $('lib-search').value.trim();
+  const res = await fetch('/api/library?filter=' + encodeURIComponent(flt) + '&sort=' + encodeURIComponent(sort) + '&q=' + encodeURIComponent(q));
+  if (res.status === 401) { location.href = '/login'; return; }
+  const data = await res.json();
+  const st = data.stats || {};
+  const parts = [(st.total || 0) + ' tracks', (st.both || 0) + ' synced'];
+  if (st.ytmusic) parts.push(st.ytmusic + ' YT Music');
+  if (st.soundcloud) parts.push(st.soundcloud + ' SoundCloud');
+  $('lib-subtitle').textContent = parts.join(' · ');
+
+  const hasGaps = (st.spotify_only || 0) > 0 || (st.apple_only || 0) > 0;
+  $('sync-gap-bar').classList.toggle('hidden', !hasGaps);
+  $('gap-sp').textContent = st.spotify_only || 0;
+  $('gap-am').textContent = st.apple_only || 0;
+
+  cachedItems = data.items || [];
+  renderCatalog();
+}
+
+document.querySelectorAll('#view-tabs button').forEach(btn => {
   btn.addEventListener('click', () => {
-    activeFilter = btn.dataset.filter;
-    document.querySelectorAll('#filter-tabs button').forEach(b => {
-      b.className = (b === btn ? 'btn-primary' : 'btn-secondary') + ' !py-1.5 !px-3.5 !text-xs';
+    activeView = btn.dataset.view;
+    document.querySelectorAll('#view-tabs button').forEach(b => {
+      const on = b === btn;
+      b.className = 'px-3.5 py-1.5 rounded-full text-xs transition-colors ' + (on ? 'font-semibold bg-[#F5F5F7] text-black' : 'font-medium text-[#A1A1A6] hover:text-[#F5F5F7]');
     });
-    loadLibrary();
+    renderCatalog();
   });
 });
 
+$('platform-select').addEventListener('change', loadLibrary);
+$('sort-select').addEventListener('change', loadLibrary);
 $('lib-search').addEventListener('input', () => {
   clearTimeout(searchTimer);
-  searchTimer = setTimeout(loadLibrary, 220);
+  searchTimer = setTimeout(loadLibrary, 200);
+});
+$('toggle-ext-btn').addEventListener('click', () => {
+  $('ext-drawer').classList.toggle('hidden');
 });
 
 $('import-main-btn').addEventListener('click', async () => {
@@ -171,7 +276,22 @@ $('import-main-btn').addEventListener('click', async () => {
     loadLibrary();
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Import Apple & Spotify';
+    btn.textContent = 'Import Library';
+  }
+});
+
+$('enrich-art-btn').addEventListener('click', async () => {
+  const btn = $('enrich-art-btn');
+  btn.disabled = true;
+  btn.textContent = 'Fetching...';
+  try {
+    const r = await fetch('/api/library/enrich-art', { method: 'POST' });
+    const j = await r.json();
+    showMsg('Updated ' + (j.updated || 0) + ' album covers.', false);
+    loadLibrary();
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Fetch Covers';
   }
 });
 
@@ -179,7 +299,6 @@ $('yt-import-form').addEventListener('submit', async e => {
   e.preventDefault();
   const btn = $('yt-btn');
   btn.disabled = true;
-  btn.textContent = 'Importing...';
   try {
     const r = await fetch('/api/library/import-external', {
       method: 'POST',
@@ -192,7 +311,6 @@ $('yt-import-form').addEventListener('submit', async e => {
     loadLibrary();
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Import YT';
   }
 });
 
@@ -200,7 +318,6 @@ $('sc-import-form').addEventListener('submit', async e => {
   e.preventDefault();
   const btn = $('sc-btn');
   btn.disabled = true;
-  btn.textContent = 'Importing...';
   try {
     const r = await fetch('/api/library/import-external', {
       method: 'POST',
@@ -213,7 +330,6 @@ $('sc-import-form').addEventListener('submit', async e => {
     loadLibrary();
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Import SC';
   }
 });
 
@@ -248,6 +364,16 @@ async function syncSingle(normKey, direction) {
   const j = await r.json();
   showMsg(j.ok ? 'Track synced.' : (j.error || 'Could not match track.'), !j.ok);
   loadLibrary();
+}
+
+async function queueTrack(normKey) {
+  const r = await fetch('/api/library/queue', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ norm_key: normKey }),
+  });
+  const j = await r.json();
+  showMsg(j.ok ? 'Queued for Spotify playback.' : (j.error || 'Failed to queue.'), !j.ok);
 }
 
 loadLibrary();

@@ -961,7 +961,8 @@ def mark_library_track_platform(norm_key: str, platform: str, platform_id: str) 
 def list_library_tracks(
     platform_filter: str = "all",
     query: str = "",
-    limit: int = 200,
+    sort: str = "recent",
+    limit: int = 300,
 ) -> list[dict[str, Any]]:
     clauses: list[str] = []
     params: list[Any] = []
@@ -982,11 +983,19 @@ def list_library_tracks(
         like = f"%{q}%"
         params.extend([like, like, like])
 
+    order_map = {
+        "artist": "lower(artist) ASC, lower(album) ASC, lower(track) ASC",
+        "title": "lower(track) ASC, lower(artist) ASC",
+        "album": "lower(album) ASC, lower(artist) ASC, lower(track) ASC",
+        "recent": "updated_at DESC, lower(artist) ASC, lower(track) ASC",
+    }
+    order_by = order_map.get(sort, order_map["recent"])
+
     where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
     params.append(limit)
     with connect_db() as conn:
         rows = conn.execute(
-            f"SELECT * FROM library_tracks {where} ORDER BY updated_at DESC, artist ASC, track ASC LIMIT ?",
+            f"SELECT * FROM library_tracks {where} ORDER BY {order_by} LIMIT ?",
             params,
         ).fetchall()
     out: list[dict[str, Any]] = []
@@ -998,6 +1007,16 @@ def list_library_tracks(
         d["in_soundcloud"] = bool(d.get("in_soundcloud"))
         out.append(d)
     return out
+
+
+def update_library_artwork(norm_key: str, artwork_url: str) -> None:
+    if not norm_key or not artwork_url:
+        return
+    with connect_db() as conn:
+        conn.execute(
+            "UPDATE library_tracks SET artwork = ? WHERE norm_key = ? AND artwork = ''",
+            (artwork_url, norm_key),
+        )
 
 
 def library_stats() -> dict[str, int]:

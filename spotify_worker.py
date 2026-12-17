@@ -783,7 +783,7 @@ class SpotifyPlayer:
                     continue
                 artist_name = ", ".join(a.get("name", "") for a in artists if a.get("name"))
                 imgs = (tr.get("album") or {}).get("images") or []
-                art = imgs[-1]["url"] if imgs else ""
+                art = imgs[0]["url"] if imgs else ""
                 isrc = ((tr.get("external_ids") or {}).get("isrc") or "").strip().upper()
                 out.append(
                     {

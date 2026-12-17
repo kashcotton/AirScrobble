@@ -566,7 +566,7 @@ class AppleMusicClient:
                         "track": name,
                         "artist": artist,
                         "album": (attrs.get("albumName") or "").strip(),
-                        "artwork": _format_apple_artwork(attrs.get("artwork")),
+                        "artwork": _format_apple_artwork(attrs.get("artwork"), size=600),
                         "isrc": (attrs.get("isrc") or "").strip().upper(),
                         "apple_id": catalog_id,
                     }
@@ -1319,6 +1319,23 @@ class YouTubeMusicClient:
 
         walk(data)
         return out
+
+
+def lookup_itunes_artwork(artist: str, track: str) -> str:
+    try:
+        r = requests.get(
+            "https://itunes.apple.com/search",
+            params={"media": "music", "entity": "song", "limit": 1, "term": f"{artist} {track}"},
+            timeout=6,
+        )
+        if r.status_code != 200:
+            return ""
+        results = r.json().get("results") or []
+        if results and results[0].get("artworkUrl100"):
+            return str(results[0]["artworkUrl100"]).replace("100x100bb", "600x600bb")
+    except Exception:
+        pass
+    return ""
 
 
 def send_expiry_alert(webhook_url: str, service: str, message: str) -> None:
