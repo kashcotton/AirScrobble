@@ -200,9 +200,9 @@
         </div>
       </div>
       <div>
-        <label class="block text-[13px] font-medium text-[#575752] mb-1.5">Ignore Filters (Comma-Separated Artists or Keywords)</label>
-        <input type="text" name="ignore_keywords" value="{{ config.ignore_keywords }}" placeholder="White Noise, Rain Sounds, Sleep, Brown Noise" class="field">
-        <p class="text-xs text-[#73736D] mt-1">Matching tracks are skipped from Spotify, Last.fm, and ListenBrainz so ambient or sleep audio never pollutes your Blends.</p>
+        <label class="block text-[13px] font-medium text-[#575752] mb-1.5">Ignore Filters (Optional — Comma-Separated Artists or Keywords)</label>
+        <input type="text" name="ignore_keywords" value="{{ config.ignore_keywords }}" placeholder="Leave blank to sync everything, e.g. White Noise, Rain Sounds" class="field">
+        <p class="text-xs text-[#73736D] mt-1">Completely optional. Leave blank to sync every track; add keywords only if you want to skip ambient or sleep audio.</p>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
