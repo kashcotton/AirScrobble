@@ -53,6 +53,10 @@ Spotify does not offer an API for importing external listening history, its play
 | **Ignore Filters & Quiet Hours** | Exclude ambient/sleep artists or keywords (e.g. *White Noise, Rain Sounds*) and pause Spotify syncing during quiet hours so background audio never pollutes your Blends or Discord status. |
 
 <p align="center">
+  <img src="docs/screenshots/library.png" alt="AirScrobble Unified Music Library" width="100%">
+</p>
+
+<p align="center">
   <img src="docs/screenshots/blends.png" alt="AirScrobble Spotify Blends Tracker" width="100%">
 </p>
 
