@@ -107,6 +107,9 @@ class DiscordIPCClient:
         self._last_sig: str = ""
 
     def _find_ipc_paths(self) -> list[str]:
+        custom = os.environ.get("DISCORD_IPC_PATH", "").strip()
+        if custom:
+            return [custom]
         if sys.platform == "win32":
             return [rf"\\.\pipe\discord-ipc-{i}" for i in range(10)]
         bases = []
