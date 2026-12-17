@@ -67,25 +67,31 @@ Spotify does not offer an API for importing external listening history, its play
 ## Architecture
 
 ```
-Apple Music Cloud / Last.fm / Webhook
-                │
-                ▼
-     SQLite Queue (deduped)
-                │
-                ▼
-   Spotify Track Matcher (title + artist scoring)
-                │
-                ▼
-Headless Google Chrome (amd64 & arm64 + Widevine + uBOL)
-   └─► Silent PulseAudio Null-Sink (volume 100%, 0 audio on host)
-                │
-                ▼
-   Spotify Blends · Discord · Instagram · Tunesimo
+Sources: Apple Music · Plex · Jellyfin · Navidrome/Subsonic
+         WebScrobbler · Last.fm · ListenBrainz/Koito · iOS Shortcuts
+                                │
+                                ▼
+             Metadata Transformers (Presets + Custom Regex)
+                   & Optional Ignore Filters / Quiet Hours
+                                │
+                                ▼
+                   SQLite Queue & Fan-Out Dispatcher
+          ┌─────────────────────┴─────────────────────┐
+          ▼                                           ▼
+  Spotify Free Engine                        Scrobble Clients
+  (ISRC-First Matcher + Override)            · Last.fm (API 2.0)
+  Headless Chrome (amd64/arm64 +             · ListenBrainz / Koito
+   Widevine DRM + uBlock Origin Lite)        · Maloja
+  Silent PulseAudio Null-Sink                └─► Dead Letter Queue
+          │                                      (auto-retry backoff)
+          ▼
+  Spotify Blends · Discord · Instagram · Tunesimo
 ```
 
-- **Decoupled workers:** Source polling and Spotify playback run on separate background threads so polling never stalls playback and playback never delays detection.
+- **Decoupled low-RAM workers:** Source polling, Spotify playback, playlist sync, and Dead Letter Queue recovery run on separate background threads. Idle Chrome Sleep mode automatically shuts down the browser when inactive (~45 MB idle RAM on Raspberry Pi 5).
+- **Encrypted at rest:** Every stored token, cookie, API key, and private key is encrypted in SQLite using **AES-256-GCM** (`AIRSCROBBLE_ENCRYPTION_KEY` or an auto-generated `0600` master key).
 - **Session resilience:** Short-lived Spotify access tokens refresh automatically inside the browser session, rotated `sp_dc` cookies are persisted back to SQLite, and optional webhook alerts notify you if a session ever requires re-authentication.
-- **Reverse-proxy ready:** Built-in Werkzeug `ProxyFix` middleware works cleanly behind Traefik, Caddy, Nginx, or Cloudflare Tunnel.
+- **Reverse-proxy ready:** Built-in Werkzeug `ProxyFix` middleware, strict security headers, and CSRF protection work cleanly behind Traefik, Caddy, Nginx, or Cloudflare Tunnel.
 
 ---
 
@@ -171,9 +177,26 @@ If you listen on **YouTube Music, Tidal, Qobuz, SoundCloud, Plex / Plexamp, Jell
 1. If you have a Last.fm Pro API key, set **Listening Source** to **Last.fm** (or **All Enabled**), enter your **Last.fm Pro API Key** and **Username**, click **Save Settings**, and run **Test Last.fm**.
 2. **Scrobbling Apple Music plays to Last.fm (zero dual scrobbles):** Enter your Last.fm **API Key** and **Shared Secret**, save, then click **Connect Last.fm Scrobbler**. Built-in duplicate and loop protection checks both AirScrobble's local scrobble log and your last 5 tracks on Last.fm before scrobbling, so external scrobblers never create duplicates and outbound scrobbles never loop back into your Spotify queue.
 
-### 4. Webhook Push (iOS Shortcuts / Scripts)
+### 4. Multi-Scrobble Pipeline (Plex, Jellyfin, Navidrome, WebScrobbler & Maloja)
 
-Use the generated bearer token under **Settings → Playback Timing & Alerts**:
+Open **Pipeline** (`/pipeline`) in the dashboard to configure additional self-hosted sources, outbound scrobble destinations, metadata transformers, and failure recovery:
+
+- **Direct Polling & Webhooks:** Connect **Plex** (`X-Plex-Token` or `POST /api/webhook/plex`), **Jellyfin** (API key or `POST /api/webhook/jellyfin`), **Navidrome / Subsonic** (`getNowPlaying.view`), and **WebScrobbler** (`POST /api/webhook/webscrobbler` — supports SoundCloud, YouTube, Bandcamp, Tidal Web, Deezer, Mixcloud, and 300+ web players).
+- **Multi-Client Fan-Out:** Enable any combination of **Spotify (Free & Blends)**, **Last.fm**, **ListenBrainz / Koito**, and **Maloja** (`/apis/mlj_1/newscrobble`). Same-source loop protection ensures plays never bounce back to their originating service.
+- **Metadata Transformers:** Toggle built-in cleaners (strip YouTube/video tags, Remaster/Deluxe tags, or featuring credits) or add custom regex rules targeting `track`, `artist`, `album`, or `all`, and preview changes live in the **Transformer Playground**.
+- **Dead Letter Queue (DLQ):** Any failed scrobble delivery due to network drops or server downtime is preserved in SQLite and automatically retried with exponential backoff (`60s` up to `1h`, 10 attempts), with 1-click **Retry**, **Retry All**, and **Dismiss** controls.
+
+### 5. Security & Multi-User Accounts
+
+Open **Account** (`/account`) after signing in as admin:
+
+- **Credential Management:** Update your admin username and password at any time (changing a password immediately invalidates all other active sessions via `session_version`).
+- **Multi-User & Roles:** Admins can create additional users, assign `admin` or `user` roles, reset passwords, and remove accounts (with built-in protection against removing or demoting the last admin).
+- **Encryption & Hardening:** Passwords are stored with salted **scrypt**, all third-party credentials are encrypted at rest with **AES-256-GCM**, logins are protected by a sliding-window IP rate limiter (5 attempts / 15 min), and all mutating routes enforce CSRF validation and strict HTTP security headers.
+
+### 6. Webhook Push (iOS Shortcuts / Scripts)
+
+Use the generated bearer token under **Settings → Playback Timing & Alerts** or copy your pre-authenticated webhook URLs from **Pipeline**:
 
 ```sh
 curl -X POST https://your-airscrobble-url/api/scrobble \
@@ -182,7 +205,7 @@ curl -X POST https://your-airscrobble-url/api/scrobble \
   -d '{"track": "Nights", "artist": "Frank Ocean", "source": "shortcut"}'
 ```
 
-### 5. Expiry Alerts (Optional)
+### 7. Expiry Alerts (Optional)
 
 Enter an [ntfy.sh](https://ntfy.sh) topic URL, a Discord webhook URL, or any JSON endpoint in **Expiry Alert Webhook** to receive rate-limited notifications (at most once every 12 hours per service) if a session expires.
 
@@ -195,19 +218,22 @@ Enter an [ntfy.sh](https://ntfy.sh) topic URL, a Discord webhook URL, or any JSO
 | `DASHBOARD_USERNAME` | `admin` | Web dashboard login username |
 | `DASHBOARD_PASSWORD` | `airscrobble` | Web dashboard login password |
 | `FLASK_SECRET_KEY` | — | Random secret used to sign login sessions |
-| `SOURCE_MODE` | `apple_music` | `apple_music`, `lastfm`, or `both` |
+| `AIRSCROBBLE_ENCRYPTION_KEY` | *(auto-generated)* | Optional master passphrase/key for AES-256-GCM credential encryption (defaults to `data/.master.key` with `0600` permissions) |
+| `SOURCE_MODE` | `apple_music` | `apple_music`, `lastfm`, `listenbrainz`, `both`, or `all` |
 | `APPLE_MODE` | `portal` | `portal` (1-click), `musickit` (own `.p8`), or `web` |
 | `APPLE_AUTH_SERVER` | `https://airscrobble.pages.dev` | MusicKit auth portal URL for `portal` mode |
+| `LISTENBRAINZ_URL` | `https://api.listenbrainz.org/1` | Custom ListenBrainz-compatible base URL (e.g. Koito) |
 | `SPOTIFY_MODE` | `free_web` | `free_web` (no Premium needed) or `premium_api` |
 | `PLAYBACK_LENGTH` | `full` | `full` (Discord, Instagram, Tunesimo & Blends) or `fast` (minimum seconds only) |
 | `MIN_STREAM_SECONDS` | `42` | Minimum stream duration before switching or in `fast` mode (30–180) |
 | `POLL_INTERVAL_SECONDS` | `15` | Source polling interval in seconds (5–300) |
+| `IDLE_SLEEP_MINUTES` | `20` | Minutes of inactivity before sleeping Chrome to save RAM (`0` disables) |
 | `BIND_IP` | `0.0.0.0` | Host interface binding in `coolify-compose.yml` |
 | `HOST_PORT` | `5000` | Published host port in `coolify-compose.yml` |
-| `WEBHOOK_TOKEN` | *(auto-generated)* | Bearer token for `POST /api/scrobble` |
+| `WEBHOOK_TOKEN` | *(auto-generated)* | Bearer/query token for `/api/scrobble` and `/api/webhook/*` |
 | `NOTIFY_WEBHOOK_URL` | — | Optional ntfy / Discord / JSON alert endpoint |
 
-Optional credential overrides: `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `APPLE_USER_TOKEN`, `LASTFM_API_KEY`, `LASTFM_API_SECRET`, `LASTFM_SESSION_KEY`, `LASTFM_USERNAME`, `APPLE_TO_LASTFM`, `SPOTIFY_SP_DC`, `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`.
+Optional credential overrides: `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `APPLE_USER_TOKEN`, `LASTFM_API_KEY`, `LASTFM_API_SECRET`, `LASTFM_SESSION_KEY`, `LASTFM_USERNAME`, `APPLE_TO_LASTFM`, `LISTENBRAINZ_USERNAME`, `LISTENBRAINZ_TOKEN`, `APPLE_TO_LISTENBRAINZ`, `SPOTIFY_SP_DC`, `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `PLEX_URL`, `PLEX_TOKEN`, `PLEX_USER`, `PLEX_ENABLED`, `JELLYFIN_URL`, `JELLYFIN_API_KEY`, `JELLYFIN_USER`, `JELLYFIN_ENABLED`, `SUBSONIC_URL`, `SUBSONIC_USER`, `SUBSONIC_PASSWORD`, `SUBSONIC_ENABLED`, `MALOJA_URL`, `MALOJA_API_KEY`, `MALOJA_ENABLED`.
 
 ---
 
@@ -250,7 +276,7 @@ If you like AirScrobble, please consider donating on [Ko-fi](https://ko-fi.com/k
 ## Legal & Disclaimers
 
 - **Independent Open-Source Project:** AirScrobble is an independent, community-maintained open-source software project developed by individual contributors, not a commercial entity or incorporated company.
-- **No Affiliation & Trademarks:** AirScrobble is **not affiliated with, endorsed by, sponsored by, or officially connected with** Apple Inc. (Apple Music, MusicKit), Spotify AB (Spotify, Spotify Blend), Last.fm Ltd., MetaBrainz Foundation (ListenBrainz), Discord Inc., Meta Platforms, Inc. (Instagram), Tunesimo, Google LLC (YouTube Music), Tidal, Qobuz, SoundCloud, Plex, Jellyfin, Navidrome, Deezer, Bandcamp, Amazon Music, Cloudflare, Inc., or uBlock Origin. All product names, trademarks, service marks, and logos are the property of their respective owners and are referenced strictly for identification and interoperability purposes.
-- **Third-Party Terms & User Responsibility:** AirScrobble interacts with third-party platforms and web interfaces using credentials that you supply. You are solely responsible for how you deploy and operate this software, for safeguarding your own credentials (`sp_dc`, `Music-User-Token`, `.p8` keys, and API keys), and for ensuring your usage complies with the applicable Terms of Service and Acceptable Use Policies of each connected service.
-- **Privacy:** AirScrobble is self-hosted by design. All listening history, queues, and session cookies remain on your own hardware. The optional public auth portal at `airscrobble.pages.dev` only serves signed MusicKit Developer JWTs and passes your Music User Token back to your browser via a client-side URL fragment (`#apple_user_token=...`); it does not log, store, or transmit your listening history or Spotify credentials.
+- **No Affiliation & Trademarks:** AirScrobble is **not affiliated with, endorsed by, sponsored by, or officially connected with** Apple Inc. (Apple Music, MusicKit), Spotify AB (Spotify, Spotify Blend), Last.fm Ltd., MetaBrainz Foundation (ListenBrainz), Discord Inc., Meta Platforms, Inc. (Instagram), Tunesimo, Google LLC (YouTube Music, Chrome, Widevine), Tidal, Qobuz, SoundCloud, Plex Inc. (Plex, Plexamp), Jellyfin, Navidrome, Subsonic, Maloja, Koito, WebScrobbler, Deezer, Bandcamp, Amazon Music, Cloudflare, Inc., or uBlock Origin. All product names, trademarks, service marks, and logos are the property of their respective owners and are referenced strictly for identification and interoperability purposes.
+- **Third-Party Terms & User Responsibility:** AirScrobble interacts with third-party platforms, media servers, and web interfaces using credentials that you supply. You are solely responsible for how you deploy and operate this software, for safeguarding your own credentials and encryption keys (`AIRSCROBBLE_ENCRYPTION_KEY`, `sp_dc`, `Music-User-Token`, `.p8` keys, media server tokens, and API keys), and for ensuring your usage complies with the applicable Terms of Service and Acceptable Use Policies of each connected service.
+- **Privacy & Local Storage:** AirScrobble is self-hosted by design. All listening history, queues, metadata rules, user accounts, and encrypted credentials remain exclusively on your own hardware. The optional public auth portal at `airscrobble.pages.dev` only serves signed MusicKit Developer JWTs and passes your Music User Token back to your browser via a client-side URL fragment (`#apple_user_token=...`); it does not log, store, or transmit your listening history, Spotify cookies, or media server tokens.
 - **No Warranty:** This software is provided **"AS IS"**, without warranty of any kind, express or implied, as detailed in the [LICENSE](LICENSE).

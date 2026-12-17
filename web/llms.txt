@@ -1,30 +1,27 @@
 # AirScrobble
 
-> Self-hosted open-source bridge that syncs Apple Music — or any music platform that scrobbles to Last.fm (YouTube Music, Tidal, Qobuz, SoundCloud, Plex, Jellyfin, Navidrome, Deezer, Bandcamp, Amazon Music) — to Spotify without Spotify Premium and without leaving a Mac running 24/7, keeping Spotify Blends, Discord, Instagram, and Tunesimo updated automatically.
+> Self-hosted open-source multi-scrobble hub and music bridge that connects Apple Music, Plex, Jellyfin, Navidrome / Subsonic, WebScrobbler, ListenBrainz / Koito, Last.fm, and iOS Shortcuts to Spotify Free, Last.fm, ListenBrainz / Koito, and Maloja — without Spotify Premium or a 24/7 Mac.
 
 ## Overview
 
-AirScrobble solves a common gap for Apple Music listeners whose friends use Spotify Blends, Discord "Listening to Spotify" Rich Presence, Instagram live music status, or Tunesimo. Spotify does not offer an API to import external listening history, and its official playback API requires Spotify Premium. AirScrobble runs in a self-hosted Docker container, polls Apple Music cloud history (or Last.fm / webhook pushes), matches each song to its exact Spotify track, and streams it silently in full on a persistent Spotify Free web session with uBlock Origin Lite (MV3) built in—keeping Discord, Instagram, Tunesimo, and daily Spotify Blends in sync automatically.
+AirScrobble runs in a low-RAM Docker container (`linux/amd64` and `linux/arm64`, ~45 MB idle RAM on Raspberry Pi 5 via Idle Chrome Sleep) and combines a full multi-source to multi-client scrobble pipeline with a headless Spotify Free playback engine, a Unified Cross-Platform Library, and automatic Spotify → Apple Music playlist syncing.
 
 ## Key Capabilities
 
-- **No Spotify Premium required:** Uses a persistent Playwright Chromium session on `open.spotify.com` routed to a silent PulseAudio null-sink instead of Premium-only Web API playback endpoints.
-- **Built-in ad blocking:** Bundles uBlock Origin Lite (MV3) directly into the Docker image alongside Spotify network-level ad blocking.
-- **Headless Apple Music cloud sync (no Mac needed):** Polls `api.music.apple.com/v1/me/recent/played/tracks` across iPhone, iPad, HomePod, Apple TV, Mac, Android, and Web.
-- **One-click Apple Music authorization:** Uses official Apple MusicKit JS via `https://airscrobble.pages.dev/connect` so self-hosters do not need an Apple Developer account or manual cookie extraction.
-- **ListenBrainz, Last.fm, and webhook support:** Polls live Now Playing and recent listens from ListenBrainz (recommended — username-only, 100% free, zero API key needed) or Last.fm (requires an active Last.fm Pro API key due to Last.fm's API policy), and exposes `POST /api/scrobble` for iOS Shortcuts and custom scripts.
-- **Persistent SQLite queue:** Queues tracks sequentially so back-to-back or offline listens are never dropped.
-- **Spotify Blends viewer:** Track saved Blend links from the web dashboard and open any Blend track directly in Apple Music.
-- **Multi-architecture Docker:** Runs on `amd64` and `arm64` servers via Docker Compose or Portainer.
+- **Multi-Scrobble Pipeline (`/pipeline`):** Polls or receives webhooks from **Apple Music**, **Plex** (`/api/webhook/plex`), **Jellyfin** (`/api/webhook/jellyfin`), **Navidrome / Subsonic**, **WebScrobbler** (`/api/webhook/webscrobbler`), **ListenBrainz / Koito**, **Last.fm**, and **iOS Shortcuts** (`/api/scrobble`), and fans out simultaneously to **Spotify**, **Last.fm**, **ListenBrainz / Koito**, and **Maloja** with automatic loop protection.
+- **Metadata Transformers & Dead Letter Queue:** Built-in cleaners (YouTube/video tags, Remaster/Deluxe tags, featuring credits) plus custom SQLite regex rules with a live test playground. Failed scrobble deliveries are stored in the Dead Letter Queue and retried automatically with exponential backoff.
+- **Spotify Free Playback (No Premium Required):** Runs native Google Chrome with Widevine DRM (`amd64` and `arm64`) and uBlock Origin Lite (MV3) routed to a silent PulseAudio null-sink, keeping **Spotify Blends**, **Discord**, **Instagram**, and **Tunesimo** updated live.
+- **ISRC-First Matching & Overrides:** Persistent SQLite match cache → exact Spotify ISRC lookup → scored fallback, plus 1-click custom Spotify URL overrides for unreleased or alternate-titled tracks.
+- **Unified Music Library (`/library`) & Playlist Sync (`/blends`):** Centralize saved tracks across Apple Music, Spotify, YouTube Music, and SoundCloud, and auto-mirror Spotify playlists & Blends into Apple Music every 30 minutes.
+- **Security & Multi-User (`/account`):** AES-256-GCM at-rest encryption for all stored tokens and keys (`AIRSCROBBLE_ENCRYPTION_KEY` or `0600` master key), salted `scrypt` password hashing, admin/user role-based access control, brute-force IP rate limiting, CSRF protection, and strict HTTP security headers.
+- **One-Click Apple Music Authorization:** Uses official Apple MusicKit JS via `https://airscrobble.pages.dev/connect` so self-hosters do not need an Apple Developer account.
 
 ## Links
 
-- [Homepage](https://airscrobble.pages.dev/): Product overview and Docker quick start
+- [Homepage](https://airscrobble.pages.dev/): Product overview, deployment guides, and documentation
 - [Connect Apple Music](https://airscrobble.pages.dev/connect): One-click official MusicKit JS authorization portal for self-hosted AirScrobble instances
-- [GitHub Repository](https://github.com/kashcotton/AirScrobble): Full source code, Dockerfile, docker-compose.yml, Portainer stack, and native macOS Swift app
+- [GitHub Repository](https://github.com/kashcotton/AirScrobble): Full source code, Dockerfile, docker-compose.yml, coolify-compose.yml, portainer-stack.yml, and native macOS Swift app
 
-## Common Questions
+## Legal & Privacy
 
-- **Does AirScrobble work without Spotify Premium?** Yes. Free Web Player mode is the default and streams matched tracks directly on `open.spotify.com` for 42 seconds so Spotify counts them toward daily Blends.
-- **Do I need to keep a Mac on 24/7 for Apple Music?** No. The Docker container polls Apple Music's cloud recently played history across all your Apple devices.
-- **Is my Spotify cookie or listening history stored on airscrobble.pages.dev?** No. `airscrobble.pages.dev` only serves signed MusicKit Developer JWTs and runs Apple's client-side MusicKit JS sign-in. All credentials, queues, and playback stay on your own self-hosted server.
+AirScrobble is an independent open-source project provided "AS IS" with no affiliation with Apple, Spotify, Last.fm, ListenBrainz, Plex, Jellyfin, Navidrome, Maloja, Koito, WebScrobbler, Discord, Instagram, or any other third-party platform. All listening history, queues, user accounts, and encrypted credentials remain on the user's own self-hosted hardware; `airscrobble.pages.dev` only serves signed MusicKit Developer JWTs and returns the Music User Token via a client-side URL fragment.

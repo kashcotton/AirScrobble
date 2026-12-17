@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AirScrobble — Sync Apple Music, YouTube Music, Tidal &amp; Any Last.fm Player to Spotify</title>
-  <meta name="description" content="Self-hosted Docker bridge that syncs Apple Music and any music platform that scrobbles to Last.fm (YouTube Music, Tidal, Qobuz, Plex, Jellyfin, SoundCloud) to Spotify Free for Blends, Discord, Instagram, and Tunesimo—no Spotify Premium required.">
-  <meta name="keywords" content="AirScrobble, sync Apple Music to Spotify, YouTube Music to Spotify Blend, Tidal to Spotify Blend, Last.fm to Spotify Free, Plex to Spotify, Jellyfin to Spotify, update Spotify Blend without Premium, Discord Listening to Spotify Apple Music, Instagram Spotify status, Tunesimo, self-hosted Docker music sync, Apple Music to Last.fm scrobbler, Spotify to Apple Music playlist sync">
+  <title>AirScrobble — Self-Hosted Multi-Scrobble Hub for Apple Music, Plex, Jellyfin, Navidrome &amp; Spotify Free</title>
+  <meta name="description" content="Self-hosted Docker multi-scrobble hub and music bridge. Sync Apple Music, Plex, Jellyfin, Navidrome, WebScrobbler, ListenBrainz, and Last.fm to Spotify Free, Last.fm, ListenBrainz, Koito, and Maloja with regex transformers, Dead Letter Queue, and AES-256-GCM encryption.">
+  <meta name="keywords" content="AirScrobble, multi-scrobbler alternative, sync Apple Music to Spotify, Plex scrobbler, Jellyfin scrobbler, Navidrome Subsonic scrobbler, WebScrobbler webhook, Maloja scrobbler, Koito ListenBrainz, YouTube Music to Spotify Blend, update Spotify Blend without Premium, Discord Listening to Spotify Apple Music, Instagram Spotify status, Tunesimo, self-hosted Docker music sync, AES-256-GCM">
   <meta name="robots" content="index, follow">
   <meta name="google-site-verification" content="mPP41fR0dl71wG2KoKNNR8BN9KoxFY9ZCNEyTinYhgI">
   <meta name="theme-color" content="#000000">
@@ -17,7 +17,7 @@
   <meta property="og:locale" content="en_US">
   <meta property="og:site_name" content="AirScrobble">
   <meta property="og:title" content="AirScrobble — Your music. Everywhere.">
-  <meta property="og:description" content="Sync Apple Music &amp; any Last.fm player to Spotify Blends, Discord, Instagram, and Tunesimo — without Spotify Premium.">
+  <meta property="og:description" content="Self-hosted multi-scrobble hub for Apple Music, Plex, Jellyfin, Navidrome, and Spotify Free — with regex transformers, Dead Letter Queue, and AES-256-GCM encryption.">
   <meta property="og:url" content="https://airscrobble.pages.dev/">
   <meta property="og:image" content="https://airscrobble.pages.dev/og-image.png">
   <meta property="og:image:secure_url" content="https://airscrobble.pages.dev/og-image.png">
@@ -27,7 +27,7 @@
   <meta property="og:image:alt" content="AirScrobble — Your music. Everywhere.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="AirScrobble — Your music. Everywhere.">
-  <meta name="twitter:description" content="Sync Apple Music &amp; any Last.fm player to Spotify Blends, Discord, Instagram, and Tunesimo — without Spotify Premium.">
+  <meta name="twitter:description" content="Self-hosted multi-scrobble hub for Apple Music, Plex, Jellyfin, Navidrome, and Spotify Free — with regex transformers, Dead Letter Queue, and AES-256-GCM encryption.">
   <meta name="twitter:image" content="https://airscrobble.pages.dev/og-image.png">
   <meta name="twitter:image:alt" content="AirScrobble — Your music. Everywhere.">
   <script type="application/ld+json">
@@ -39,7 +39,7 @@
     "operatingSystem": "Linux, macOS, Docker",
     "url": "https://airscrobble.pages.dev/",
     "codeRepository": "https://github.com/kashcotton/AirScrobble",
-    "description": "Self-hosted Docker bridge that mirrors Apple Music cloud listening history and Last.fm scrobbles from any music platform to Spotify Free so Spotify Blends, Discord, Instagram, and Tunesimo stay in sync without Spotify Premium or a 24/7 Mac.",
+    "description": "Self-hosted Docker multi-scrobble hub and cross-platform music bridge connecting Apple Music, Plex, Jellyfin, Navidrome/Subsonic, WebScrobbler, ListenBrainz, and Last.fm to Spotify Free, Last.fm, ListenBrainz/Koito, and Maloja with regex transformers, Dead Letter Queue recovery, Unified Library, and AES-256-GCM encryption.",
     "offers": {
       "@type": "Offer",
       "price": "0",
@@ -256,7 +256,7 @@
         Your music. Everywhere.<br>No Spotify Premium required.
       </h1>
       <p class="mt-6 text-lg sm:text-xl text-[#A1A1A6] max-w-2xl mx-auto leading-relaxed">
-        AirScrobble is a self-hosted Docker bridge that syncs Apple Music — or any player that scrobbles to Last.fm — onto Spotify Free, keeping Spotify Blends, Discord, Instagram, and Tunesimo live without leaving a Mac on 24/7.
+        AirScrobble is a self-hosted Docker multi-scrobble hub that connects Apple Music, Plex, Jellyfin, Navidrome, WebScrobbler, ListenBrainz, and Last.fm to Spotify Free, Maloja, Koito, Discord, Instagram, and Tunesimo — encrypted at rest and built to run headless on a Raspberry Pi 5 or VPS.
       </p>
       <div class="mt-9 flex flex-wrap items-center justify-center gap-3.5">
         <a href="/connect" class="btn-apple-accent">Connect Apple Music</a>
@@ -339,15 +339,15 @@
           </p>
         </article>
         <article class="surface p-6 space-y-2.5">
-          <h3 class="text-lg font-semibold tracking-[-0.02em]">Works with any Last.fm player</h3>
+          <h3 class="text-lg font-semibold tracking-[-0.02em]">Multi-Scrobble Pipeline</h3>
           <p class="text-sm text-[#A1A1A6] leading-relaxed">
-            Not just Apple Music — YouTube Music, Tidal, Qobuz, SoundCloud, Plex, Jellyfin, Navidrome, Deezer, Bandcamp, and Amazon Music all sync via Last.fm or webhooks.
+            Poll or receive webhooks from Plex, Jellyfin, Navidrome / Subsonic, WebScrobbler, Apple Music, ListenBrainz / Koito, Last.fm, and iOS Shortcuts — and fan out simultaneously to Spotify, Last.fm, ListenBrainz, Koito, and Maloja with automatic loop protection.
           </p>
         </article>
         <article class="surface p-6 space-y-2.5">
-          <h3 class="text-lg font-semibold tracking-[-0.02em]">Apple Music → Last.fm &amp; ListenBrainz</h3>
+          <h3 class="text-lg font-semibold tracking-[-0.02em]">Transformers &amp; Dead Letter Queue</h3>
           <p class="text-sm text-[#A1A1A6] leading-relaxed">
-            Official Last.fm API 2.0 and ListenBrainz scrobbling with three layers of duplicate and feedback-loop protection so external scrobblers never double-count.
+            Clean YouTube tags, remaster suffixes, and featuring credits with built-in cleaners or custom regex rules (plus a live playground). Failed deliveries are saved to the Dead Letter Queue and retried automatically with exponential backoff.
           </p>
         </article>
         <article class="surface p-6 space-y-2.5">
@@ -357,15 +357,21 @@
           </p>
         </article>
         <article class="surface p-6 space-y-2.5">
-          <h3 class="text-lg font-semibold tracking-[-0.02em]">Universal Link Converter</h3>
+          <h3 class="text-lg font-semibold tracking-[-0.02em]">ISRC Matching &amp; Unified Library</h3>
           <p class="text-sm text-[#A1A1A6] leading-relaxed">
-            Paste any Spotify or Apple Music track URL in the dashboard (or call <code class="text-[#F5F5F7]">POST /api/convert</code> from an iOS Shortcut) for instant ISRC-matched links.
+            Matches tracks via persistent SQLite cache → exact ISRC lookup → scored fallback, with 1-click custom Spotify URL overrides for unreleased songs, plus a centralized library across Apple Music, Spotify, YouTube Music, and SoundCloud.
           </p>
         </article>
         <article class="surface p-6 space-y-2.5 reveal">
-          <h3 class="text-lg font-semibold tracking-[-0.02em]">Insights, Optional Filters &amp; Quiet Hours</h3>
+          <h3 class="text-lg font-semibold tracking-[-0.02em]">AES-256-GCM Security &amp; Multi-User</h3>
           <p class="text-sm text-[#A1A1A6] leading-relaxed">
-            Local 7d/30d/all-time analytics with CSV/JSON export, plus optional keyword blocklists and quiet hours (off by default) if you ever want to skip sleep or ambient audio.
+            All stored tokens and keys are encrypted at rest with AES-256-GCM, passwords use salted <code class="text-[#F5F5F7]">scrypt</code>, and admins can manage multiple users, roles, credentials, CSRF protection, and login rate limiting from <code class="text-[#F5F5F7]">/account</code>.
+          </p>
+        </article>
+        <article class="surface p-6 space-y-2.5 reveal">
+          <h3 class="text-lg font-semibold tracking-[-0.02em]">Low-RAM Engine &amp; Insights</h3>
+          <p class="text-sm text-[#A1A1A6] leading-relaxed">
+            Idle Chrome Sleep drops idle usage to ~45 MB on Raspberry Pi 5, paired with real-time SSE updates, local 7d/30d/all-time analytics, CSV/JSON export, live SVG Now Playing badge, and optional ignore filters &amp; quiet hours.
           </p>
         </article>
       </div>
@@ -379,16 +385,16 @@
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
           <div class="surface-subtle p-4 space-y-1.5">
-            <p class="font-semibold text-[#F5F5F7]">1. Detect plays</p>
-            <p class="text-xs text-[#A1A1A6] leading-relaxed">Polls Apple Music cloud history, Last.fm, or webhook pushes and skips ignored keywords.</p>
+            <p class="font-semibold text-[#F5F5F7]">1. Capture plays</p>
+            <p class="text-xs text-[#A1A1A6] leading-relaxed">Polls Apple Music, Plex, Jellyfin, Navidrome, ListenBrainz, or Last.fm and accepts WebScrobbler &amp; iOS Shortcuts webhooks.</p>
           </div>
           <div class="surface-subtle p-4 space-y-1.5">
-            <p class="font-semibold text-[#F5F5F7]">2. Queue &amp; scrobble</p>
-            <p class="text-xs text-[#A1A1A6] leading-relaxed">Deduplicates in SQLite and optionally scrobbles to Last.fm (after checking for duplicates) and ListenBrainz.</p>
+            <p class="font-semibold text-[#F5F5F7]">2. Transform &amp; fan out</p>
+            <p class="text-xs text-[#A1A1A6] leading-relaxed">Applies regex metadata rules, filters ignored keywords, and dispatches to Last.fm, ListenBrainz/Koito, and Maloja with DLQ retry.</p>
           </div>
           <div class="surface-subtle p-4 space-y-1.5">
             <p class="font-semibold text-[#F5F5F7]">3. Stream silently</p>
-            <p class="text-xs text-[#A1A1A6] leading-relaxed">Matches the exact Spotify track and plays it in headless Chrome + uBlock Origin Lite into a silent audio sink.</p>
+            <p class="text-xs text-[#A1A1A6] leading-relaxed">Matches via ISRC-first cache or custom URL override and plays in headless Chrome + uBlock Origin Lite into a silent audio sink.</p>
           </div>
           <div class="surface-subtle p-4 space-y-1.5">
             <p class="font-semibold text-[#F5F5F7]">4. Sync everywhere</p>
@@ -463,16 +469,16 @@ docker compose up -d --build</pre>
         </div>
 
         <div class="surface p-6 space-y-3">
-          <h3 class="text-base font-semibold">3. ListenBrainz (Free) &amp; Last.fm</h3>
+          <h3 class="text-base font-semibold">3. Media Servers, WebScrobbler &amp; Maloja</h3>
           <p class="text-sm text-[#A1A1A6] leading-relaxed">
-            Sync YouTube Music, Tidal, Qobuz, SoundCloud, Plex, Jellyfin, Navidrome, Deezer, or Bandcamp for free using <strong class="text-[#F5F5F7]">ListenBrainz</strong> (username only, zero API key needed). <strong class="text-[#F5F5F7]">Last.fm</strong> is also supported for users with an active Last.fm Pro API key (Last.fm now requires Pro for API key owners to read recent tracks).
+            Open <strong class="text-[#F5F5F7]">Pipeline</strong> (<code class="text-[#F5F5F7]">/pipeline</code>) to connect Plex, Jellyfin, Navidrome / Subsonic, Maloja, and WebScrobbler webhooks, configure regex metadata transformers, and monitor the Dead Letter Queue. ListenBrainz / Koito and Last.fm Pro are also supported.
           </p>
         </div>
 
         <div class="surface p-6 space-y-3">
-          <h3 class="text-base font-semibold">4. Webhooks &amp; Playlists</h3>
+          <h3 class="text-base font-semibold">4. Security, Multi-User &amp; Playlists</h3>
           <p class="text-sm text-[#A1A1A6] leading-relaxed">
-            Push tracks from iOS Shortcuts to <code class="text-[#F5F5F7]">POST /api/scrobble</code> or convert links via <code class="text-[#F5F5F7]">POST /api/convert</code> using your auto-generated bearer token. Paste any Spotify playlist URL under <strong class="text-[#F5F5F7]">Playlists &amp; Blends</strong> to auto-mirror it to Apple Music every 30 minutes.
+            Open <strong class="text-[#F5F5F7]">Account</strong> (<code class="text-[#F5F5F7]">/account</code>) to change your admin credentials or add users. All stored secrets are encrypted with <strong class="text-[#F5F5F7]">AES-256-GCM</strong>. Paste any Spotify playlist URL under <strong class="text-[#F5F5F7]">Playlists &amp; Blends</strong> to auto-mirror it to Apple Music every 30 minutes.
           </p>
         </div>
       </div>
@@ -505,10 +511,13 @@ docker compose up -d --build</pre>
               <tr><td class="px-5 py-3 font-mono text-[#F5F5F7]">DASHBOARD_USERNAME</td><td class="px-5 py-3 font-mono text-[#A1A1A6]">admin</td><td class="px-5 py-3">Web dashboard login username</td></tr>
               <tr><td class="px-5 py-3 font-mono text-[#F5F5F7]">DASHBOARD_PASSWORD</td><td class="px-5 py-3 font-mono text-[#A1A1A6]">airscrobble</td><td class="px-5 py-3">Web dashboard login password</td></tr>
               <tr><td class="px-5 py-3 font-mono text-[#F5F5F7]">FLASK_SECRET_KEY</td><td class="px-5 py-3 font-mono text-[#A1A1A6]">—</td><td class="px-5 py-3">Random secret used to sign login sessions</td></tr>
-              <tr><td class="px-5 py-3 font-mono text-[#F5F5F7]">SOURCE_MODE</td><td class="px-5 py-3 font-mono text-[#A1A1A6]">apple_music</td><td class="px-5 py-3"><code class="text-[#F5F5F7]">apple_music</code>, <code class="text-[#F5F5F7]">lastfm</code>, or <code class="text-[#F5F5F7]">both</code></td></tr>
+              <tr><td class="px-5 py-3 font-mono text-[#F5F5F7]">AIRSCROBBLE_ENCRYPTION_KEY</td><td class="px-5 py-3 font-mono text-[#A1A1A6]">auto</td><td class="px-5 py-3">Optional master key for AES-256-GCM credential encryption (defaults to <code class="text-[#F5F5F7]">data/.master.key</code>)</td></tr>
+              <tr><td class="px-5 py-3 font-mono text-[#F5F5F7]">SOURCE_MODE</td><td class="px-5 py-3 font-mono text-[#A1A1A6]">apple_music</td><td class="px-5 py-3"><code class="text-[#F5F5F7]">apple_music</code>, <code class="text-[#F5F5F7]">lastfm</code>, <code class="text-[#F5F5F7]">listenbrainz</code>, <code class="text-[#F5F5F7]">both</code>, or <code class="text-[#F5F5F7]">all</code></td></tr>
               <tr><td class="px-5 py-3 font-mono text-[#F5F5F7]">APPLE_MODE</td><td class="px-5 py-3 font-mono text-[#A1A1A6]">portal</td><td class="px-5 py-3"><code class="text-[#F5F5F7]">portal</code> (1-click), <code class="text-[#F5F5F7]">musickit</code> (own .p8), or <code class="text-[#F5F5F7]">web</code></td></tr>
+              <tr><td class="px-5 py-3 font-mono text-[#F5F5F7]">LISTENBRAINZ_URL</td><td class="px-5 py-3 font-mono text-[#A1A1A6]">listenbrainz.org</td><td class="px-5 py-3">Custom ListenBrainz-compatible API URL (e.g. self-hosted Koito)</td></tr>
               <tr><td class="px-5 py-3 font-mono text-[#F5F5F7]">SPOTIFY_MODE</td><td class="px-5 py-3 font-mono text-[#A1A1A6]">free_web</td><td class="px-5 py-3"><code class="text-[#F5F5F7]">free_web</code> (no Premium) or <code class="text-[#F5F5F7]">premium_api</code></td></tr>
               <tr><td class="px-5 py-3 font-mono text-[#F5F5F7]">PLAYBACK_LENGTH</td><td class="px-5 py-3 font-mono text-[#A1A1A6]">full</td><td class="px-5 py-3"><code class="text-[#F5F5F7]">full</code> (Discord/Instagram/Tunesimo/Blends) or <code class="text-[#F5F5F7]">fast</code></td></tr>
+              <tr><td class="px-5 py-3 font-mono text-[#F5F5F7]">IDLE_SLEEP_MINUTES</td><td class="px-5 py-3 font-mono text-[#A1A1A6]">20</td><td class="px-5 py-3">Minutes of inactivity before sleeping Chrome (~45 MB idle RAM)</td></tr>
               <tr><td class="px-5 py-3 font-mono text-[#F5F5F7]">MIN_STREAM_SECONDS</td><td class="px-5 py-3 font-mono text-[#A1A1A6]">42</td><td class="px-5 py-3">Minimum stream threshold before switching tracks (30–180)</td></tr>
               <tr><td class="px-5 py-3 font-mono text-[#F5F5F7]">IGNORE_KEYWORDS</td><td class="px-5 py-3 font-mono text-[#A1A1A6]">—</td><td class="px-5 py-3">Comma-separated artists or keywords to exclude</td></tr>
               <tr><td class="px-5 py-3 font-mono text-[#F5F5F7]">QUIET_HOURS_START / END</td><td class="px-5 py-3 font-mono text-[#A1A1A6]">—</td><td class="px-5 py-3">24h window (e.g. <code class="text-[#F5F5F7]">23:00</code> to <code class="text-[#F5F5F7]">07:00</code>) to pause playback</td></tr>
@@ -565,10 +574,10 @@ docker compose up -d --build</pre>
       <div class="surface-subtle p-6 sm:p-8 space-y-3 text-xs text-[#86868B] leading-relaxed">
         <h2 class="text-sm font-semibold text-[#F5F5F7]">Legal &amp; Disclaimers</h2>
         <p>
-          AirScrobble is an independent, community-maintained open-source project developed by individual contributors, not a commercial entity or incorporated company. It is <strong class="text-[#D1D1D6]">not affiliated with, endorsed by, sponsored by, or officially connected with</strong> Apple Inc. (Apple Music, MusicKit), Spotify AB (Spotify, Spotify Blend), Last.fm Ltd., MetaBrainz Foundation (ListenBrainz), Discord Inc., Meta Platforms, Inc. (Instagram), Tunesimo, Google LLC (YouTube Music), Tidal, Qobuz, SoundCloud, Plex, Jellyfin, Navidrome, Deezer, Bandcamp, Amazon Music, Cloudflare, Inc., or uBlock Origin. All trademarks belong to their respective owners.
+          AirScrobble is an independent, community-maintained open-source project developed by individual contributors, not a commercial entity or incorporated company. It is <strong class="text-[#D1D1D6]">not affiliated with, endorsed by, sponsored by, or officially connected with</strong> Apple Inc. (Apple Music, MusicKit), Spotify AB (Spotify, Spotify Blend), Last.fm Ltd., MetaBrainz Foundation (ListenBrainz), Discord Inc., Meta Platforms, Inc. (Instagram), Tunesimo, Google LLC (YouTube Music, Chrome, Widevine), Tidal, Qobuz, SoundCloud, Plex Inc. (Plex, Plexamp), Jellyfin, Navidrome, Subsonic, Maloja, Koito, WebScrobbler, Deezer, Bandcamp, Amazon Music, Cloudflare, Inc., or uBlock Origin. All product names, trademarks, service marks, and logos belong to their respective owners and are referenced solely for identification and interoperability.
         </p>
         <p>
-          This software is provided "AS IS" without warranty of any kind. Maintainers and contributors accept no liability for account restrictions, suspensions, bans, data loss, or third-party Terms of Service issues. All listening history, queues, and credentials remain on your own self-hosted hardware; this site only mints signed MusicKit Developer JWTs and proxies read-only Last.fm recent tracks when no personal API key is supplied.
+          This software is provided "AS IS" without warranty of any kind, express or implied. Maintainers and contributors accept no liability for account restrictions, suspensions, bans, data loss, or third-party Terms of Service issues. You are solely responsible for safeguarding your credentials and encryption keys and ensuring your self-hosted usage complies with the terms of every connected service. All listening history, queues, metadata rules, user accounts, and AES-256-GCM encrypted credentials remain exclusively on your own self-hosted hardware; this site only mints signed MusicKit Developer JWTs and returns your Music User Token via a client-side URL fragment.
         </p>
       </div>
     </section>
