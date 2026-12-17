@@ -1167,19 +1167,19 @@ def api_delete_blend(blend_id: str):
 
 
 def _run_playlist_sync(playlist_id: str, force: bool = False) -> dict:
-    clean_id = spotify_worker.parse_playlist_id(playlist_id)
-    if not clean_id:
-        raise RuntimeError("Enter a valid Spotify playlist URL, URI, or 22-character ID.")
+    parsed = spotify_worker.parse_spotify_collection(playlist_id)
+    if not parsed:
+        raise RuntimeError("Enter a valid Spotify playlist, Blend, album, artist URL, or 'liked'.")
+    kind, clean_id, canonical_url = parsed
     cfg = storage.get_all_config()
     if not storage.has_apple_configured(cfg):
         raise RuntimeError("Connect Apple Music in Settings before syncing playlists.")
 
-    canonical_url = f"https://open.spotify.com/playlist/{clean_id}"
     existing = storage.get_playlist_sync(clean_id)
     auto_sync = existing["auto_sync"] if existing else True
     existing_apple_id = existing["apple_playlist_id"] if existing else ""
 
-    if not force and existing and existing.get("spotify_snapshot_id") and existing_apple_id:
+    if not force and kind == "playlist" and existing and existing.get("spotify_snapshot_id") and existing_apple_id:
         snap = _spotify_player.fetch_playlist_snapshot(clean_id)
         if snap["snapshot_id"] and snap["snapshot_id"] == existing["spotify_snapshot_id"]:
             return {
@@ -1191,7 +1191,7 @@ def _run_playlist_sync(playlist_id: str, force: bool = False) -> dict:
                 "total_count": existing["total_count"],
             }
 
-    fetched = _spotify_player.fetch_playlist(clean_id)
+    fetched = _spotify_player.fetch_collection(clean_id)
     result = _apple_client.sync_spotify_playlist(cfg, fetched, existing_apple_id=existing_apple_id)
     storage.upsert_playlist_sync(
         clean_id,
@@ -1225,11 +1225,11 @@ def api_playlists():
 
     data = request.json or {}
     raw_url = str(data.get("url", "")).strip()
-    clean_id = spotify_worker.parse_playlist_id(raw_url)
-    if not clean_id:
-        return jsonify({"ok": False, "error": "Enter a valid Spotify playlist URL, URI, or 22-character ID."}), 400
+    parsed = spotify_worker.parse_spotify_collection(raw_url)
+    if not parsed:
+        return jsonify({"ok": False, "error": "Enter a valid Spotify playlist, Blend, album, artist URL, or 'liked'."}), 400
 
-    canonical_url = f"https://open.spotify.com/playlist/{clean_id}"
+    _, clean_id, canonical_url = parsed
     try:
         return jsonify(_run_playlist_sync(clean_id, force=True))
     except Exception as exc:

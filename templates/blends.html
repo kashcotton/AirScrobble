@@ -5,12 +5,12 @@
 <div class="space-y-8">
   <section class="space-y-4">
     <div>
-      <h1 class="text-2xl font-bold tracking-[-0.03em]">Spotify → Apple Music Playlist Sync</h1>
-      <p class="text-[13px] text-[#A1A1A6] mt-1">Mirror any Spotify playlist or Blend directly into your Apple Music library. Name, description, and new tracks sync automatically every 30 minutes.</p>
+      <h1 class="text-2xl font-bold tracking-[-0.03em]">Spotify → Apple Music Universal Sync</h1>
+      <p class="text-[13px] text-[#A1A1A6] mt-1">Mirror any Spotify playlist, Blend, album, artist top tracks, or your Liked Songs (type <code class="text-[#F5F5F7]">liked</code>) directly into Apple Music. Name, description, and new tracks sync automatically every 30 minutes.</p>
     </div>
 
     <form id="add-sync-form" class="panel p-4 flex flex-col sm:flex-row gap-3">
-      <input id="sync-url" type="text" placeholder="Paste any Spotify playlist or Blend URL, URI, or ID" class="field flex-1" required>
+      <input id="sync-url" type="text" placeholder="Paste any Spotify playlist, Blend, album, artist URL, or type 'liked'" class="field flex-1" required>
       <button type="submit" id="add-sync-btn" class="btn-accent shrink-0">Sync to Apple Music</button>
     </form>
     <p id="sync-msg" class="text-[13px] font-medium hidden"></p>

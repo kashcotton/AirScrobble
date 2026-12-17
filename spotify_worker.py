@@ -159,6 +159,37 @@ def parse_playlist_id(raw: str) -> Optional[str]:
     return None
 
 
+def parse_spotify_collection(raw: str) -> Optional[tuple[str, str, str]]:
+    val = (raw or "").strip()
+    if not val:
+        return None
+    low = val.lower()
+    if low in ("liked", "liked songs", "spotify:collection:tracks") or "/collection/tracks" in low:
+        return ("liked", "liked", "https://open.spotify.com/collection/tracks")
+    for kind in ("playlist", "album", "artist"):
+        if val.startswith(f"{kind}:") and re.fullmatch(r"[A-Za-z0-9]{22}", val.split(":", 1)[1]):
+            cid = val.split(":", 1)[1]
+            key = cid if kind == "playlist" else f"{kind}:{cid}"
+            return (kind, key, f"https://open.spotify.com/{kind}/{cid}")
+        if val.startswith(f"spotify:{kind}:"):
+            cid = val.split(f"spotify:{kind}:", 1)[1].strip()
+            if re.fullmatch(r"[A-Za-z0-9]{22}", cid):
+                key = cid if kind == "playlist" else f"{kind}:{cid}"
+                return (kind, key, f"https://open.spotify.com/{kind}/{cid}")
+        if "open.spotify.com" in val:
+            parsed = urllib.parse.urlparse(val)
+            parts = [p for p in parsed.path.split("/") if p]
+            if kind in parts:
+                idx = parts.index(kind)
+                if idx + 1 < len(parts) and re.fullmatch(r"[A-Za-z0-9]{22}", parts[idx + 1]):
+                    cid = parts[idx + 1]
+                    key = cid if kind == "playlist" else f"{kind}:{cid}"
+                    return (kind, key, f"https://open.spotify.com/{kind}/{cid}")
+    if re.fullmatch(r"[A-Za-z0-9]{22}", val):
+        return ("playlist", val, f"https://open.spotify.com/playlist/{val}")
+    return None
+
+
 def parse_mmss(text: str) -> int:
     cleaned = (text or "").strip()
     parts = cleaned.split(":")
@@ -1064,7 +1095,9 @@ class SpotifyPlayer:
         except Exception:
             return None
 
-    def _scrape_playlist_in_tab(self, playlist_id: str) -> Optional[dict[str, Any]]:
+    def _scrape_collection_in_tab(
+        self, target_url: str, default_name: str = "Spotify Playlist", max_passes: int = 120
+    ) -> Optional[dict[str, Any]]:
         import hashlib as _hl
 
         if not self._ctx:
@@ -1074,9 +1107,9 @@ class SpotifyPlayer:
             tab = self._ctx.new_page()
             tab.route("**/*", self._on_route)
             tab.goto(
-                f"{self.BASE_URL}/playlist/{playlist_id}",
+                target_url,
                 wait_until="domcontentloaded",
-                timeout=25_000,
+                timeout=30_000,
             )
             tab.locator('main [data-testid="tracklist-row"]').first.wait_for(
                 state="visible", timeout=15_000
@@ -1084,7 +1117,7 @@ class SpotifyPlayer:
             time.sleep(0.6)
             seen_map: dict[str, dict[str, str]] = {}
             meta = tab.evaluate(
-                """() => {
+                """(fallbackName) => {
                     const main = document.querySelector('main') || document;
                     const h1 = main.querySelector('h1');
                     const img = main.querySelector('img[data-testid="playlist-image"], img[src*="blend-playlist-covers"], img[src*="i.scdn.co"], img[src*="mosaic.scdn.co"]');
@@ -1103,15 +1136,16 @@ class SpotifyPlayer:
                     }
                     if (!desc && ogDesc) desc = (ogDesc.getAttribute('content') || '').trim();
                     return {
-                        name: h1 ? h1.textContent.trim() : 'Spotify Playlist',
+                        name: h1 ? h1.textContent.trim() : fallbackName,
                         description: desc,
                         cover_url: (img ? (img.getAttribute('src') || '') : '') || (ogImg ? (ogImg.getAttribute('content') || '') : ''),
                     };
-                }"""
+                }""",
+                default_name,
             )
             stale_passes = 0
             tab.mouse.move(640, 460)
-            for _ in range(40):
+            for _ in range(max_passes):
                 batch = tab.evaluate(
                     """() => {
                         const out = [];
@@ -1159,11 +1193,11 @@ class SpotifyPlayer:
                                 + urllib.parse.urlencode({"term": f"{row['artist']} {row['track']}"}),
                             },
                         )
-                tab.mouse.wheel(0, 420)
-                time.sleep(0.35)
+                tab.mouse.wheel(0, 460)
+                time.sleep(0.32)
                 if len(seen_map) == prev_count:
                     stale_passes += 1
-                    if stale_passes >= 4:
+                    if stale_passes >= 5:
                         break
                 else:
                     stale_passes = 0
@@ -1171,16 +1205,16 @@ class SpotifyPlayer:
             if not tracks:
                 return None
             snap = _hl.md5("|".join(t["spotify_id"] for t in tracks).encode("utf-8")).hexdigest()
-            log.info("Fetched playlist %s via Spotify Web UI (%d tracks).", playlist_id, len(tracks))
+            log.info("Fetched %s via Spotify Web UI (%d tracks).", target_url, len(tracks))
             return {
-                "name": (meta or {}).get("name") or "Spotify Playlist",
+                "name": (meta or {}).get("name") or default_name,
                 "description": (meta or {}).get("description") or "",
                 "cover_url": (meta or {}).get("cover_url") or "",
                 "snapshot_id": snap,
                 "tracks": tracks,
             }
         except Exception as exc:
-            log.warning("Browser playlist scrape failed for %s: %s", playlist_id, exc)
+            log.warning("Browser collection scrape failed for %s: %s", target_url, exc)
             return None
         finally:
             if tab is not None:
@@ -1191,10 +1225,80 @@ class SpotifyPlayer:
 
     def _fetch_playlist_via_browser(self, playlist_id: str) -> Optional[dict[str, Any]]:
         try:
-            return self._run_on_browser_thread(lambda: self._scrape_playlist_in_tab(playlist_id), timeout=45.0)
+            return self._run_on_browser_thread(
+                lambda: self._scrape_collection_in_tab(f"{self.BASE_URL}/playlist/{playlist_id}", "Spotify Playlist"),
+                timeout=90.0,
+            )
         except Exception as exc:
             log.warning("Browser playlist scrape failed for %s: %s", playlist_id, exc)
             return None
+
+    def fetch_collection(self, collection_key: str) -> dict[str, Any]:
+        parsed = parse_spotify_collection(collection_key)
+        if not parsed:
+            raise RuntimeError("Enter a valid Spotify playlist, Blend, album, artist URL, or 'liked'.")
+        kind, _, canonical_url = parsed
+        if kind == "playlist":
+            pid = parse_playlist_id(canonical_url) or collection_key
+            return self.fetch_playlist(pid)
+        default_name = "Spotify Liked Songs" if kind == "liked" else f"Spotify {kind.title()}"
+        if kind in ("album", "artist"):
+            embed_url = canonical_url.replace("open.spotify.com/", "open.spotify.com/embed/")
+            try:
+                import hashlib as _hl
+                import json as _json
+
+                r = self._http.get(embed_url, headers={"User-Agent": USER_AGENT}, timeout=12)
+                if r.status_code == 200:
+                    m = re.search(r'<script id="__NEXT_DATA__" type="application/json">(.*?)</script>', r.text, re.DOTALL)
+                    if m:
+                        entity = (
+                            _json.loads(m.group(1))
+                            .get("props", {})
+                            .get("pageProps", {})
+                            .get("state", {})
+                            .get("data", {})
+                            .get("entity", {})
+                        )
+                        tlist = entity.get("trackList") or []
+                        tracks: list[dict[str, str]] = []
+                        for item in tlist:
+                            tid = parse_track_id(item.get("uri") or "") or ""
+                            title = (item.get("title") or "").strip()
+                            artist = (item.get("subtitle") or entity.get("name") or "").strip()
+                            if title and artist:
+                                tracks.append(
+                                    {
+                                        "spotify_id": tid,
+                                        "isrc": "",
+                                        "track": title,
+                                        "artist": artist,
+                                        "album": entity.get("name") or "" if kind == "album" else "",
+                                        "artwork": "",
+                                        "apple_url": "https://music.apple.com/search?"
+                                        + urllib.parse.urlencode({"term": f"{artist} {title}"}),
+                                    }
+                                )
+                        if tracks:
+                            cover_sources = (entity.get("coverArt") or {}).get("sources") or []
+                            cover_url = cover_sources[0].get("url", "") if cover_sources else ""
+                            snap = _hl.md5("|".join(t["spotify_id"] or t["track"] for t in tracks).encode("utf-8")).hexdigest()
+                            return {
+                                "name": entity.get("name") or default_name,
+                                "description": entity.get("subtitle") or "",
+                                "cover_url": cover_url,
+                                "snapshot_id": snap,
+                                "tracks": tracks,
+                            }
+            except Exception:
+                pass
+        scraped = self._run_on_browser_thread(
+            lambda: self._scrape_collection_in_tab(canonical_url, default_name),
+            timeout=90.0,
+        )
+        if scraped:
+            return scraped
+        raise RuntimeError(f"Could not load Spotify {kind}. Make sure Spotify is active in AirScrobble and try again.")
 
     def fetch_playlist_snapshot(self, playlist_id: str) -> dict[str, str]:
         token = self.get_search_token()
@@ -1280,7 +1384,7 @@ class SpotifyPlayer:
                     collect(tracks_obj.get("items", []))
                     next_url = tracks_obj.get("next")
                     pages = 1
-                    while next_url and pages < 5:
+                    while next_url and pages < 20:
                         pr = self._http.get(next_url, headers=self._api_headers(token), timeout=15)
                         if pr.status_code != 200:
                             break
@@ -1346,6 +1450,13 @@ class SpotifyPlayer:
             if not body.get("next") or not items:
                 break
             offset += len(items)
+        if not out:
+            scraped = self._run_on_browser_thread(
+                lambda: self._scrape_collection_in_tab(f"{self.BASE_URL}/collection/tracks", "Liked Songs"),
+                timeout=90.0,
+            )
+            if scraped:
+                return scraped.get("tracks") or []
         return out
 
     def save_tracks_to_library(self, track_ids: list[str]) -> int:

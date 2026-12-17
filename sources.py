@@ -402,6 +402,8 @@ class AppleMusicClient:
         cfg: dict[str, str],
         spotify_tracks: list[dict[str, str]],
     ) -> list[str]:
+        from concurrent.futures import ThreadPoolExecutor
+
         storefront = self.get_storefront(cfg)
         cached = storage.get_cached_apple_ids([t.get("spotify_id", "") for t in spotify_tracks])
         missing_isrcs = [
@@ -411,22 +413,40 @@ class AppleMusicClient:
         ]
         isrc_map = self.lookup_isrc_batch(cfg, storefront, missing_isrcs) if missing_isrcs else {}
 
-        resolved: list[str] = []
-        seen_ids: set[str] = set()
-        new_cache: dict[str, str] = {}
-
-        for tr in spotify_tracks:
+        unresolved_indices: list[int] = []
+        pre_map: dict[int, str] = {}
+        for idx, tr in enumerate(spotify_tracks):
             sp_id = tr.get("spotify_id", "")
             isrc = tr.get("isrc", "")
             apple_id = cached.get(sp_id) or (isrc_map.get(isrc) if isrc else None)
-            if not apple_id:
-                apple_id = self.search_catalog_song(cfg, storefront, tr.get("track", ""), tr.get("artist", ""))
             if apple_id:
-                if sp_id and sp_id not in cached:
-                    new_cache[sp_id] = apple_id
-                if apple_id not in seen_ids:
-                    seen_ids.add(apple_id)
-                    resolved.append(apple_id)
+                pre_map[idx] = apple_id
+            else:
+                unresolved_indices.append(idx)
+
+        if unresolved_indices:
+            def _lookup(idx: int) -> tuple[int, Optional[str]]:
+                tr = spotify_tracks[idx]
+                return idx, self.search_catalog_song(cfg, storefront, tr.get("track", ""), tr.get("artist", ""))
+
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                for idx, apple_id in pool.map(_lookup, unresolved_indices):
+                    if apple_id:
+                        pre_map[idx] = apple_id
+
+        resolved: list[str] = []
+        seen_ids: set[str] = set()
+        new_cache: dict[str, str] = {}
+        for idx, tr in enumerate(spotify_tracks):
+            apple_id = pre_map.get(idx)
+            if not apple_id:
+                continue
+            sp_id = tr.get("spotify_id", "")
+            if sp_id and sp_id not in cached:
+                new_cache[sp_id] = apple_id
+            if apple_id not in seen_ids:
+                seen_ids.add(apple_id)
+                resolved.append(apple_id)
 
         if new_cache:
             storage.save_cached_apple_ids(new_cache)
@@ -526,16 +546,25 @@ class AppleMusicClient:
         added = 0
         for start in range(0, len(song_ids), 100):
             chunk = song_ids[start : start + 100]
-            r = self._http.post(
-                f"{APPLE_API_BASE}/me/library/playlists/{apple_playlist_id}/tracks",
-                headers=headers,
-                json={"data": [{"id": sid, "type": "songs"} for sid in chunk]},
-                timeout=20,
-            )
+            r = None
+            for attempt in range(4):
+                r = self._http.post(
+                    f"{APPLE_API_BASE}/me/library/playlists/{apple_playlist_id}/tracks",
+                    headers=headers,
+                    json={"data": [{"id": sid, "type": "songs"} for sid in chunk]},
+                    timeout=20,
+                )
+                if r.status_code == 429:
+                    wait_sec = min(15, int(r.headers.get("Retry-After") or (2 ** (attempt + 1))))
+                    time.sleep(wait_sec)
+                    continue
+                break
             if r.status_code in (401, 403):
                 raise TokenExpiredError("Apple Music token expired or unauthorized.")
             r.raise_for_status()
             added += len(chunk)
+            if start + 100 < len(song_ids):
+                time.sleep(0.5)
         return added
 
     def sync_spotify_playlist(
