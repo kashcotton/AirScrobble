@@ -544,28 +544,56 @@ class LastFmClient:
                 return url
         return ""
 
+    def _fetch_recent_json(
+        self,
+        api_key: str,
+        username: str,
+        limit: int = 10,
+        auth_server: str = "",
+    ) -> dict[str, Any]:
+        key = (api_key or "").strip()
+        if key:
+            r = self._http.get(
+                LASTFM_API_BASE,
+                params={
+                    "method": "user.getRecentTracks",
+                    "user": username,
+                    "api_key": key,
+                    "format": "json",
+                    "limit": limit,
+                },
+                timeout=12,
+            )
+            r.raise_for_status()
+            return r.json()
+
+        portal = (auth_server or storage.get_config("apple_auth_server") or "").strip().rstrip("/")
+        if not portal:
+            raise RuntimeError("Enter a Last.fm API key or configure the Auth Portal URL.")
+        r = self._http.get(
+            f"{portal}/api/lastfm",
+            params={"user": username, "limit": limit},
+            timeout=12,
+        )
+        r.raise_for_status()
+        return r.json()
+
     def poll_tracks(
         self,
         api_key: str,
         username: str,
         catchup: bool = True,
+        auth_server: str = "",
     ) -> list[SourceTrack]:
-        if not api_key or not username:
+        if not username:
             return []
 
-        r = self._http.get(
-            LASTFM_API_BASE,
-            params={
-                "method": "user.getRecentTracks",
-                "user": username,
-                "api_key": api_key,
-                "format": "json",
-                "limit": 10 if catchup else 1,
-            },
-            timeout=12,
+        body = self._fetch_recent_json(
+            api_key=api_key,
+            username=username,
+            limit=10 if catchup else 1,
+            auth_server=auth_server,
         )
-        r.raise_for_status()
-        body = r.json()
         if "error" in body:
             raise RuntimeError(body.get("message", "Last.fm API error"))
 
@@ -771,27 +799,20 @@ class LastFmClient:
             storage.record_scrobble(dedupe_key, norm_key, track, artist, "failed", str(exc), ts)
             return False, str(exc)
 
-    def test_connection(self, api_key: str, username: str) -> dict[str, Any]:
-        if not api_key or not username:
-            return {"ok": False, "error": "API key and username are required."}
+    def test_connection(self, api_key: str, username: str, auth_server: str = "") -> dict[str, Any]:
+        if not username:
+            return {"ok": False, "error": "Username is required."}
         try:
-            r = self._http.get(
-                LASTFM_API_BASE,
-                params={
-                    "method": "user.getRecentTracks",
-                    "user": username,
-                    "api_key": api_key,
-                    "format": "json",
-                    "limit": 1,
-                },
-                timeout=10,
+            body = self._fetch_recent_json(
+                api_key=api_key,
+                username=username,
+                limit=1,
+                auth_server=auth_server,
             )
-            r.raise_for_status()
-            body = r.json()
             if "error" in body:
                 return {"ok": False, "error": body.get("message", "API error")}
             return {"ok": True}
-        except requests.RequestException as exc:
+        except Exception as exc:
             return {"ok": False, "error": str(exc)}
 
 

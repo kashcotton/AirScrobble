@@ -271,7 +271,8 @@ def api_test_lastfm():
     data = request.json or {}
     api_key = str(data.get("api_key", "")).strip() or storage.get_config("lastfm_api_key")
     username = str(data.get("username", "")).strip() or storage.get_config("lastfm_username")
-    return jsonify(_lastfm_client.test_connection(api_key, username))
+    auth_server = storage.get_config("apple_auth_server")
+    return jsonify(_lastfm_client.test_connection(api_key, username, auth_server=auth_server))
 
 
 @app.route("/api/lastfm/auth-url")
@@ -726,6 +727,7 @@ def source_poller_loop() -> None:
                     cfg["lastfm_api_key"],
                     cfg["lastfm_username"],
                     catchup=catchup,
+                    auth_server=cfg.get("apple_auth_server", ""),
                 )
                 storage.set_token_health("lastfm", True, "Connected")
                 for t in tracks:

@@ -133,8 +133,8 @@
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div>
-          <label class="block text-[13px] font-medium text-[#575752] mb-1.5">API Key</label>
-          <input type="text" name="lastfm_api_key" value="{{ config.lastfm_api_key }}" spellcheck="false" class="field font-mono text-xs">
+          <label class="block text-[13px] font-medium text-[#575752] mb-1.5">API Key (Optional — Uses Portal by Default)</label>
+          <input type="text" name="lastfm_api_key" value="{{ config.lastfm_api_key }}" placeholder="Leave blank to use airscrobble.pages.dev" spellcheck="false" class="field font-mono text-xs">
         </div>
         <div>
           <label class="block text-[13px] font-medium text-[#575752] mb-1.5">Shared Secret (for Scrobbling)</label>

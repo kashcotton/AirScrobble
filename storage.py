@@ -287,7 +287,9 @@ def has_apple_configured(cfg: dict[str, str]) -> bool:
 
 
 def has_lastfm_configured(cfg: dict[str, str]) -> bool:
-    return bool(cfg.get("lastfm_api_key") and cfg.get("lastfm_username"))
+    return bool(cfg.get("lastfm_username")) and bool(
+        cfg.get("lastfm_api_key") or cfg.get("apple_auth_server")
+    )
 
 
 def has_listenbrainz_configured(cfg: dict[str, str]) -> bool:
