@@ -105,6 +105,16 @@ def notify_state_change() -> None:
         _state_cond.notify_all()
 
 
+def _pre_resolve_async(track: str, artist: str, isrc: str = "") -> None:
+    def _run() -> None:
+        try:
+            _spotify_player.pre_resolve_track(track, artist, isrc=isrc)
+        except Exception:
+            pass
+
+    threading.Thread(target=_run, daemon=True, name="preresolve").start()
+
+
 def signal_restart() -> None:
     _restart_event.set()
     _queue_wakeup.set()
@@ -436,6 +446,19 @@ def api_restore():
             tmp_path.unlink()
         except OSError:
             pass
+
+
+@app.route("/api/seek", methods=["POST"])
+@login_required
+def api_seek():
+    data = request.json or {}
+    try:
+        sec = max(0, int(data.get("seconds", 0)))
+    except (TypeError, ValueError):
+        return jsonify({"ok": False, "error": "Invalid seconds"}), 400
+    ok = _spotify_player.seek_to(sec)
+    notify_state_change()
+    return jsonify({"ok": ok, "seconds": sec})
 
 
 @app.route("/api/account/profile", methods=["POST"])
@@ -1317,6 +1340,7 @@ def api_scrobble():
     cfg = storage.get_all_config()
     res = pipeline.dispatch_track(st, cfg, _lastfm_client, _listenbrainz_client, _maloja_client)
     if res.get("queued_spotify"):
+        _pre_resolve_async(res.get("track", track), res.get("artist", artist))
         _queue_wakeup.set()
         notify_state_change()
     return jsonify({"ok": True, "queued": bool(res.get("queued_spotify")), "clients": res.get("clients", {})})
@@ -1337,6 +1361,7 @@ def api_webhook_plex():
         return jsonify({"ok": True, "ignored": True})
     res = pipeline.dispatch_track(st, cfg, _lastfm_client, _listenbrainz_client, _maloja_client)
     if res.get("queued_spotify"):
+        _pre_resolve_async(res.get("track", track), res.get("artist", artist))
         _queue_wakeup.set()
         notify_state_change()
     return jsonify({"ok": True, "dispatched": True, "clients": res.get("clients", {})})
@@ -1353,6 +1378,7 @@ def api_webhook_jellyfin():
         return jsonify({"ok": True, "ignored": True})
     res = pipeline.dispatch_track(st, cfg, _lastfm_client, _listenbrainz_client, _maloja_client)
     if res.get("queued_spotify"):
+        _pre_resolve_async(res.get("track", track), res.get("artist", artist))
         _queue_wakeup.set()
         notify_state_change()
     return jsonify({"ok": True, "dispatched": True, "clients": res.get("clients", {})})
@@ -1369,6 +1395,7 @@ def api_webhook_webscrobbler():
     cfg = storage.get_all_config()
     res = pipeline.dispatch_track(st, cfg, _lastfm_client, _listenbrainz_client, _maloja_client)
     if res.get("queued_spotify"):
+        _pre_resolve_async(res.get("track", track), res.get("artist", artist))
         _queue_wakeup.set()
         notify_state_change()
     return jsonify({"ok": True, "dispatched": True, "clients": res.get("clients", {})})
@@ -1721,9 +1748,9 @@ def source_poller_loop() -> None:
             continue
 
         try:
-            interval = min(300, max(5, int(cfg.get("poll_interval", "15"))))
+            interval = min(300, max(5, int(cfg.get("poll_interval", "5"))))
         except ValueError:
-            interval = 15
+            interval = 5
 
         mode = cfg.get("source_mode", "apple_music")
         notify_url = cfg.get("notify_webhook_url", "")
@@ -1739,6 +1766,7 @@ def source_poller_loop() -> None:
                         t, cfg, _lastfm_client, _listenbrainz_client, _maloja_client, timestamp=ts
                     )
                     if res.get("queued_spotify"):
+                        _pre_resolve_async(res.get("track", t.track), res.get("artist", t.artist), t.isrc)
                         added += 1
             except sources.TokenExpiredError as exc:
                 log.warning("Apple Music auth error: %s", exc)

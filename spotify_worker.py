@@ -6,6 +6,7 @@ import threading
 import time
 import unicodedata
 import urllib.parse
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any, Callable, Optional
 
@@ -190,6 +191,7 @@ class SpotifyPlayer:
         self._access_token: Optional[str] = None
         self._web_client_token: Optional[str] = None
         self._token_at: float = 0.0
+        self._api_search_blocked_until: float = 0.0
         self._client_token: Optional[str] = None
         self._client_token_exp: float = 0.0
         self._device_id: Optional[str] = None
@@ -512,7 +514,80 @@ class SpotifyPlayer:
             log.warning("Spotify Web UI search failed for %s — %s: %s", title, artist, exc)
         return None
 
-    def search_track(self, title: str, artist: str, isrc: str = "") -> Optional[tuple[str, str]]:
+    def _search_via_api(self, title: str, artist: str, isrc: str = "") -> Optional[tuple[str, str]]:
+        if time.monotonic() < self._api_search_blocked_until:
+            return None
+        token = self.get_search_token()
+        if not token:
+            return None
+        if isrc:
+            try:
+                r = self._http.get(
+                    "https://api.spotify.com/v1/search",
+                    headers=self._api_headers(token),
+                    params={"q": f"isrc:{isrc}", "type": "track", "limit": 1},
+                    timeout=5,
+                )
+                if r.status_code == 429:
+                    self._api_search_blocked_until = time.monotonic() + 900
+                    log.warning("Spotify API search rate-limited (429) — cooling down 15m and using fast fallbacks.")
+                    return None
+                if r.status_code == 200:
+                    items = r.json().get("tracks", {}).get("items", [])
+                    if items and items[0].get("id"):
+                        return items[0]["id"], items[0].get("uri", f"spotify:track:{items[0]['id']}")
+            except Exception:
+                pass
+
+        clean_t, primary_a = _clean_search_terms(title, artist)
+        queries = list(dict.fromkeys([f"{clean_t} {primary_a}", f'track:"{clean_t}" artist:"{primary_a}"']))
+        best_id: Optional[str] = None
+        best_uri: Optional[str] = None
+        best_score = 0.0
+
+        for q in queries:
+            try:
+                r = self._http.get(
+                    "https://api.spotify.com/v1/search",
+                    headers=self._api_headers(token),
+                    params={"q": q, "type": "track", "limit": 6},
+                    timeout=5,
+                )
+                if r.status_code == 429:
+                    self._api_search_blocked_until = time.monotonic() + 900
+                    log.warning("Spotify API search rate-limited (429) — cooling down 15m and using fast fallbacks.")
+                    return None
+                if r.status_code == 401:
+                    self._access_token = None
+                    token = self._get_client_credentials_token()
+                    if not token:
+                        break
+                    continue
+                if r.status_code != 200:
+                    log.warning("Spotify API search HTTP %d for query %r", r.status_code, q)
+                    break
+                items = r.json().get("tracks", {}).get("items", [])
+                for item in items:
+                    sc = score_track_candidate(title, artist, item)
+                    if sc > best_score:
+                        best_score = sc
+                        best_id = item.get("id")
+                        best_uri = item.get("uri")
+                if best_score >= 0.85:
+                    break
+            except Exception as exc:
+                log.warning("Spotify search error: %s", exc)
+
+        if best_id and best_uri and best_score >= 0.45:
+            return best_id, best_uri
+        return None
+
+    def pre_resolve_track(self, title: str, artist: str, isrc: str = "") -> Optional[tuple[str, str]]:
+        return self.search_track(title, artist, isrc=isrc, allow_browser=False)
+
+    def search_track(
+        self, title: str, artist: str, isrc: str = "", allow_browser: bool = True
+    ) -> Optional[tuple[str, str]]:
         norm_title = normalize_text(title)
         norm_artist = normalize_text(artist)
         norm_key = f"norm:{norm_artist}::{norm_title}"
@@ -536,66 +611,24 @@ class SpotifyPlayer:
                 storage.save_spotify_cache(isrc_key, result[0], result[1])
             return result
 
-        if clean_isrc:
-            isrc_hit = self.search_by_isrc(clean_isrc)
-            if isrc_hit:
-                return _remember(isrc_hit)
+        tasks = [lambda: self._search_via_songlink(title, artist)]
+        if time.monotonic() >= self._api_search_blocked_until and self.get_search_token():
+            tasks.append(lambda: self._search_via_api(title, artist, isrc=clean_isrc))
 
-        token = self.get_search_token()
-        clean_t, primary_a = _clean_search_terms(title, artist)
-        if token:
-            queries = list(
-                dict.fromkeys(
-                    [
-                        f'track:"{clean_t}" artist:"{primary_a}"',
-                        f"{clean_t} {primary_a}",
-                        f"{title} {artist}",
-                    ]
-                )
-            )
-            best_id: Optional[str] = None
-            best_uri: Optional[str] = None
-            best_score = 0.0
-
-            for q in queries:
+        with ThreadPoolExecutor(max_workers=len(tasks)) as pool:
+            futs = [pool.submit(fn) for fn in tasks]
+            for fut in as_completed(futs):
                 try:
-                    r = self._http.get(
-                        "https://api.spotify.com/v1/search",
-                        headers=self._api_headers(token),
-                        params={"q": q, "type": "track", "limit": 8},
-                        timeout=10,
-                    )
-                    if r.status_code == 401:
-                        self._access_token = None
-                        token = self._get_client_credentials_token()
-                        if not token:
-                            break
-                        continue
-                    if r.status_code != 200:
-                        log.warning("Spotify API search HTTP %d for query %r", r.status_code, q)
-                        break
-                    items = r.json().get("tracks", {}).get("items", [])
-                    for item in items:
-                        sc = score_track_candidate(title, artist, item)
-                        if sc > best_score:
-                            best_score = sc
-                            best_id = item.get("id")
-                            best_uri = item.get("uri")
-                    if best_score >= 0.85:
-                        break
-                except Exception as exc:
-                    log.warning("Spotify search error: %s", exc)
+                    hit = fut.result()
+                    if hit:
+                        return _remember(hit)
+                except Exception:
+                    pass
 
-            if best_id and best_uri and best_score >= 0.45:
-                return _remember((best_id, best_uri))
-
-        songlink_hit = self._search_via_songlink(title, artist)
-        if songlink_hit:
-            return _remember(songlink_hit)
-
-        ui_hit = self._search_via_browser_ui(title, artist)
-        if ui_hit:
-            return _remember(ui_hit)
+        if allow_browser:
+            ui_hit = self._search_via_browser_ui(title, artist)
+            if ui_hit:
+                return _remember(ui_hit)
 
         return None
 
@@ -670,6 +703,23 @@ class SpotifyPlayer:
                 continue
         return False
 
+    def seek_to(self, seconds: int) -> bool:
+        if not self._page or seconds < 0:
+            return False
+        try:
+            dur = self._playback_duration()
+            if dur <= 0:
+                return False
+            ratio = max(0.0, min(0.98, seconds / float(dur)))
+            bar = self._page.locator('[data-testid="playback-progressbar"]').first
+            box = bar.bounding_box(timeout=2000)
+            if not box or box["width"] <= 0:
+                return False
+            self._page.mouse.click(box["x"] + box["width"] * ratio, box["y"] + box["height"] / 2.0)
+            return True
+        except Exception:
+            return False
+
     def play_track_free(
         self,
         track_id: str,
@@ -679,6 +729,8 @@ class SpotifyPlayer:
         full_track: bool = True,
         has_next_fn: Optional[Callable[[], bool]] = None,
         skip_event: Optional[threading.Event] = None,
+        instant_switch: bool = True,
+        start_seconds: int = 0,
     ) -> bool:
         if not self._page:
             return False
@@ -686,7 +738,7 @@ class SpotifyPlayer:
         with self._lock:
             target_url = f"{self.BASE_URL}/track/{track_id}"
             try:
-                self._page.goto(target_url, wait_until="domcontentloaded", timeout=30_000)
+                self._page.goto(target_url, wait_until="domcontentloaded", timeout=25_000)
             except Exception as exc:
                 log.warning("Failed loading track page %s: %s", track_id, exc)
                 return False
@@ -697,6 +749,9 @@ class SpotifyPlayer:
 
             self._ensure_unmuted()
             self._sync_rotated_sp_dc()
+            if start_seconds > 3:
+                time.sleep(0.8)
+                self.seek_to(start_seconds)
 
             started = time.monotonic()
             track_duration = 0
@@ -720,6 +775,9 @@ class SpotifyPlayer:
                         track_duration = min(dur, 600)
 
                 has_backlog = bool(has_next_fn and has_next_fn())
+                if has_backlog and instant_switch:
+                    return True
+
                 if full_track and not has_backlog and track_duration > target_seconds:
                     effective_target = max(target_seconds, track_duration - 2)
                 else:
@@ -757,7 +815,7 @@ class SpotifyPlayer:
                 if stalled_ticks >= 12 and played_seconds == 0:
                     return False
 
-                stop_event.wait(timeout=1.5)
+                stop_event.wait(timeout=1.0)
 
             return played_seconds >= min(target_seconds, 30)
 

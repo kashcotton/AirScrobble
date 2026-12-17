@@ -85,7 +85,7 @@ DEFAULTS = {
     "spotify_mode": "free_web",
     "playback_length": "full",
     "min_stream_seconds": "42",
-    "poll_interval": "15",
+    "poll_interval": "5",
     "idle_sleep_minutes": "20",
     "sync_paused": "0",
     "plex_enabled": "0",

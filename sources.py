@@ -251,6 +251,9 @@ class AppleMusicClient:
         self._last_head_key = current_keys[0]
         if new_tracks:
             storage.mark_seen("apple_music", [t.dedupe_key for t in new_tracks])
+            now_ts = int(time.time())
+            for idx, tr in enumerate(new_tracks):
+                tr.dedupe_key = f"{tr.dedupe_key}:{now_ts}:{idx}"
             new_tracks.reverse()
         return new_tracks
 
