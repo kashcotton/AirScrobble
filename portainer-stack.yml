@@ -3,21 +3,19 @@ services:
     image: ghcr.io/kashcotton/airscrobble:latest
     container_name: airscrobble
     restart: unless-stopped
-    shm_size: "2gb"
+    shm_size: "1gb"
     ports:
       - "5000:5000"
     volumes:
       - browser_data:/app/browser_data
       - app_data:/app/data
-      - local_files:/app/local_files
-      - spotify_config:/root/.config/spotify
     environment:
       - DASHBOARD_USERNAME=admin
       - DASHBOARD_PASSWORD=airscrobble
       - FLASK_SECRET_KEY=change-me-to-something-random
       - PYTHONUNBUFFERED=1
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -26,5 +24,3 @@ services:
 volumes:
   browser_data:
   app_data:
-  local_files:
-  spotify_config:

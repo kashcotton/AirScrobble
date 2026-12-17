@@ -1,137 +1,292 @@
 {% extends "base.html" %}
-{% block title %}Settings - AirScrobble{% endblock %}
+{% block title %}Settings — AirScrobble{% endblock %}
+
+{% block head %}
+<script src="https://js-cdn.music.apple.com/musickit/v3/musickit.js" async></script>
+{% endblock %}
 
 {% block content %}
-<div class="w-full max-w-lg mx-auto bg-white rounded-[2rem] p-8 bubbly-shadow border border-zinc-100">
-  <h1 class="text-2xl font-black text-zinc-900 mb-8">Settings</h1>
+<div class="max-w-3xl space-y-6">
+  <div>
+    <h1 class="text-xl font-semibold tracking-[-0.02em]">Settings</h1>
+    <p class="text-[13px] text-[#575752] mt-1">Configure your listening sources, Spotify Free web player, and automation options.</p>
+  </div>
 
-  <form id="form" class="space-y-8">
-    
-    <section>
-      <h2 class="text-sm font-bold text-zinc-400 uppercase tracking-widest mb-4">Last.fm</h2>
-      <div class="space-y-4">
-        <div>
-          <label class="block text-[13px] font-bold text-zinc-600 mb-2">API Key</label>
-          <input type="text" name="lastfm_api_key" value="{{ config.lastfm_api_key }}"
-                 placeholder="Your Last.fm API key" spellcheck="false"
-                 class="w-full bg-zinc-50 border border-zinc-200 rounded-2xl px-4 py-3 text-sm text-zinc-900 font-medium placeholder-zinc-400 outline-none focus:border-zinc-400 transition-colors">
-        </div>
-        <div>
-          <label class="block text-[13px] font-bold text-zinc-600 mb-2">Username</label>
-          <input type="text" name="lastfm_username" value="{{ config.lastfm_username }}"
-                 placeholder="Your Last.fm username" spellcheck="false"
-                 class="w-full bg-zinc-50 border border-zinc-200 rounded-2xl px-4 py-3 text-sm text-zinc-900 font-medium placeholder-zinc-400 outline-none focus:border-zinc-400 transition-colors">
-        </div>
-        <div class="pt-1 flex items-center">
-          <button type="button" id="test-btn"
-                  class="text-xs font-bold text-zinc-500 hover:text-zinc-800 transition-colors cursor-pointer bg-zinc-100 px-3 py-1.5 rounded-full">
-            Test connection
-          </button>
-          <span id="test-msg" class="text-xs font-bold ml-3"></span>
-        </div>
+  <form id="settings-form" class="space-y-6">
+    <section class="panel p-6 space-y-4">
+      <h2 class="text-[15px] font-semibold">Listening Source</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <label class="flex items-center gap-2.5 p-3 rounded-xl border border-[#E4E4DE] cursor-pointer hover:bg-[#F7F7F5]">
+          <input type="radio" name="source_mode" value="apple_music" {% if config.source_mode == 'apple_music' %}checked{% endif %}>
+          <span class="text-sm font-medium">Apple Music</span>
+        </label>
+        <label class="flex items-center gap-2.5 p-3 rounded-xl border border-[#E4E4DE] cursor-pointer hover:bg-[#F7F7F5]">
+          <input type="radio" name="source_mode" value="lastfm" {% if config.source_mode == 'lastfm' %}checked{% endif %}>
+          <span class="text-sm font-medium">Last.fm</span>
+        </label>
+        <label class="flex items-center gap-2.5 p-3 rounded-xl border border-[#E4E4DE] cursor-pointer hover:bg-[#F7F7F5]">
+          <input type="radio" name="source_mode" value="both" {% if config.source_mode == 'both' %}checked{% endif %}>
+          <span class="text-sm font-medium">Both</span>
+        </label>
       </div>
     </section>
 
-    <hr class="border-zinc-100">
+    <section class="panel p-6 space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-[15px] font-semibold">Apple Music (Cloud History)</h2>
+        <select name="apple_mode" id="apple-mode" class="field !w-auto text-xs py-1.5">
+          <option value="musickit" {% if config.apple_mode == 'musickit' %}selected{% endif %}>Official MusicKit (Apple Developer)</option>
+          <option value="web" {% if config.apple_mode == 'web' %}selected{% endif %}>Web Token Fallback (No Dev Account)</option>
+        </select>
+      </div>
 
-    
-    <section>
-      <h2 class="text-sm font-bold text-zinc-400 uppercase tracking-widest mb-4">Spotify</h2>
-      <div class="space-y-4">
+      <div id="musickit-fields" class="space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-[13px] font-medium text-[#575752] mb-1.5">Apple Team ID</label>
+            <input type="text" name="apple_team_id" value="{{ config.apple_team_id }}" placeholder="10-character Team ID" spellcheck="false" class="field font-mono text-xs">
+          </div>
+          <div>
+            <label class="block text-[13px] font-medium text-[#575752] mb-1.5">MusicKit Key ID</label>
+            <input type="text" name="apple_key_id" value="{{ config.apple_key_id }}" placeholder="10-character Key ID" spellcheck="false" class="field font-mono text-xs">
+          </div>
+        </div>
         <div>
-          <label class="block text-[13px] font-bold text-zinc-600 mb-2">SP_DC Cookie (Recommended)</label>
-          <input type="password" name="spotify_sp_dc" value="{{ config.spotify_sp_dc }}"
-                 placeholder="Paste your sp_dc cookie to bypass login issues" spellcheck="false"
-                 class="w-full bg-zinc-50 border border-zinc-200 rounded-2xl px-4 py-3 text-sm text-zinc-900 font-medium placeholder-zinc-400 outline-none focus:border-zinc-400 transition-colors">
-          <p class="text-[11px] font-semibold text-zinc-400 mt-2 leading-tight">If Spotify blocks the bot login, paste your <b>sp_dc</b> cookie value here. (F12 -> Application -> Cookies -> open.spotify.com)</p>
+          <label class="block text-[13px] font-medium text-[#575752] mb-1.5">MusicKit Private Key (.p8 PEM)</label>
+          <textarea name="apple_private_key" rows="3" spellcheck="false" placeholder="{{ 'Saved — leave blank to keep existing key' if has_private_key else '-----BEGIN PRIVATE KEY-----' }}" class="field font-mono text-xs"></textarea>
         </div>
-        <div class="opacity-50">
-          <label class="block text-[13px] font-bold text-zinc-600 mb-2">Email (Legacy Fallback)</label>
-          <input type="email" name="spotify_email" value="{{ config.spotify_email }}"
-                 placeholder="your@email.com" spellcheck="false"
-                 class="w-full bg-zinc-50 border border-zinc-200 rounded-2xl px-4 py-3 text-sm text-zinc-900 font-medium placeholder-zinc-400 outline-none focus:border-zinc-400 transition-colors">
-        </div>
-        <div class="opacity-50">
-          <label class="block text-[13px] font-bold text-zinc-600 mb-2">Password (Legacy Fallback)</label>
-          <input type="password" name="spotify_password"
-                 placeholder="{{ 'Saved ? leave blank to keep' if has_password else 'Your Spotify password' }}"
-                 class="w-full bg-zinc-50 border border-zinc-200 rounded-2xl px-4 py-3 text-sm text-zinc-900 font-medium placeholder-zinc-400 outline-none focus:border-zinc-400 transition-colors">
+        <div class="flex flex-wrap items-center gap-3">
+          <button type="button" id="musickit-auth-btn" class="btn-secondary">Connect Apple Music</button>
+          <span id="musickit-msg" class="text-xs font-medium text-[#575752]">Save Team ID, Key ID, and .p8 key first, then click Connect.</span>
         </div>
       </div>
-    </section>
 
-    <hr class="border-zinc-100">
+      <div id="web-token-hint" class="hidden p-3.5 rounded-xl bg-[#F7F7F5] border border-[#E4E4DE] text-xs text-[#575752] space-y-2">
+        <p>Sign in to <strong>music.apple.com</strong>, open DevTools → Application → Cookies, and copy <code class="font-mono text-[#141413]">media-user-token</code> below. Developer tokens are fetched automatically.</p>
+      </div>
 
-    
-    <section>
-      <h2 class="text-sm font-bold text-zinc-400 uppercase tracking-widest mb-4">General</h2>
       <div>
-        <label class="block text-[13px] font-bold text-zinc-600 mb-2">Poll interval (seconds)</label>
-        <input type="number" name="poll_interval" value="{{ config.poll_interval or 10 }}" min="5" max="120"
-               class="w-32 bg-zinc-50 border border-zinc-200 rounded-2xl px-4 py-3 text-sm text-zinc-900 font-medium placeholder-zinc-400 outline-none focus:border-zinc-400 transition-colors">
+        <label class="block text-[13px] font-medium text-[#575752] mb-1.5">Music User Token</label>
+        <input type="password" id="apple-user-token" name="apple_user_token" value="{{ config.apple_user_token }}" placeholder="Filled automatically by Connect Apple Music, or paste media-user-token" spellcheck="false" class="field font-mono text-xs">
+      </div>
+
+      <div class="flex items-center gap-3">
+        <button type="button" id="test-apple-btn" class="btn-secondary">Test Apple Music</button>
+        <span id="test-apple-msg" class="text-xs font-medium"></span>
       </div>
     </section>
 
-    
-    <div class="flex items-center gap-4 pt-4">
-      <button type="submit"
-              class="bg-zinc-900 text-white text-sm font-bold rounded-full px-8 py-3.5 hover:bg-zinc-800 hover:-translate-y-0.5 transform transition shadow-lg">
-        Save Changes
-      </button>
-      <span id="save-msg" class="text-sm font-bold"></span>
+    <section class="panel p-6 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-[15px] font-semibold">Spotify Playback</h2>
+        <select name="spotify_mode" class="field !w-auto text-xs py-1.5">
+          <option value="free_web" {% if config.spotify_mode != 'premium_api' %}selected{% endif %}>Free Web Player (Recommended)</option>
+          <option value="premium_api" {% if config.spotify_mode == 'premium_api' %}selected{% endif %}>Premium Web API</option>
+        </select>
+      </div>
+
+      <div>
+        <label class="block text-[13px] font-medium text-[#575752] mb-1.5">sp_dc Cookie</label>
+        <input type="password" name="spotify_sp_dc" value="{{ config.spotify_sp_dc }}" placeholder="Paste sp_dc cookie from open.spotify.com" spellcheck="false" class="field font-mono text-xs">
+        <p class="text-xs text-[#73736D] mt-1.5">DevTools → Application → Cookies → open.spotify.com → sp_dc. Rotated cookies are persisted automatically while running.</p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-[13px] font-medium text-[#575752] mb-1.5">Spotify Client ID (Optional)</label>
+          <input type="text" name="spotify_client_id" value="{{ config.spotify_client_id }}" placeholder="Improves search reliability" spellcheck="false" class="field font-mono text-xs">
+        </div>
+        <div>
+          <label class="block text-[13px] font-medium text-[#575752] mb-1.5">Spotify Client Secret (Optional)</label>
+          <input type="password" name="spotify_client_secret" placeholder="{{ 'Saved — leave blank to keep' if has_spotify_secret else 'Optional' }}" class="field font-mono text-xs">
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <button type="button" id="test-spotify-btn" class="btn-secondary">Test Spotify</button>
+        <span id="test-spotify-msg" class="text-xs font-medium"></span>
+      </div>
+    </section>
+
+    <section class="panel p-6 space-y-4">
+      <h2 class="text-[15px] font-semibold">Last.fm</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-[13px] font-medium text-[#575752] mb-1.5">API Key</label>
+          <input type="text" name="lastfm_api_key" value="{{ config.lastfm_api_key }}" spellcheck="false" class="field font-mono text-xs">
+        </div>
+        <div>
+          <label class="block text-[13px] font-medium text-[#575752] mb-1.5">Username</label>
+          <input type="text" name="lastfm_username" value="{{ config.lastfm_username }}" spellcheck="false" class="field">
+        </div>
+      </div>
+      <label class="flex items-center gap-2 text-[13px] text-[#575752]">
+        <input type="checkbox" id="lastfm-catchup" {% if config.lastfm_catchup != '0' %}checked{% endif %}>
+        <span>Catch up recently scrobbled tracks (not only live Now Playing)</span>
+      </label>
+      <div class="flex items-center gap-3">
+        <button type="button" id="test-lastfm-btn" class="btn-secondary">Test Last.fm</button>
+        <span id="test-lastfm-msg" class="text-xs font-medium"></span>
+      </div>
+    </section>
+
+    <section class="panel p-6 space-y-4">
+      <h2 class="text-[15px] font-semibold">Playback Timing &amp; Alerts</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-[13px] font-medium text-[#575752] mb-1.5">Minimum stream seconds (30–180)</label>
+          <input type="number" name="min_stream_seconds" value="{{ config.min_stream_seconds or 42 }}" min="30" max="180" class="field tabular">
+          <p class="text-xs text-[#73736D] mt-1">Spotify requires at least 30s to count a stream for Blends.</p>
+        </div>
+        <div>
+          <label class="block text-[13px] font-medium text-[#575752] mb-1.5">Poll interval seconds (5–300)</label>
+          <input type="number" name="poll_interval" value="{{ config.poll_interval or 15 }}" min="5" max="300" class="field tabular">
+        </div>
+      </div>
+      <div>
+        <label class="block text-[13px] font-medium text-[#575752] mb-1.5">Expiry Alert Webhook (Optional)</label>
+        <input type="url" name="notify_webhook_url" value="{{ config.notify_webhook_url }}" placeholder="ntfy.sh topic URL, Discord webhook, or JSON endpoint" class="field">
+      </div>
+      <div class="pt-2 border-t border-[#E4E4DE] space-y-1.5">
+        <label class="block text-[13px] font-medium text-[#575752]">Push Scrobble Webhook (iOS Shortcuts / Scripts)</label>
+        <div class="flex items-center gap-2">
+          <input id="webhook-token" type="text" readonly value="{{ config.webhook_token }}" class="field font-mono text-xs bg-[#F0F0EC]">
+          <button type="button" id="copy-webhook-btn" class="btn-secondary shrink-0">Copy</button>
+        </div>
+        <p class="text-xs text-[#73736D]">POST JSON <code class="font-mono">{"track","artist"}</code> to <code class="font-mono">/api/scrobble</code> with header <code class="font-mono">Authorization: Bearer &lt;token&gt;</code>.</p>
+      </div>
+    </section>
+
+    <div class="flex items-center gap-4">
+      <button type="submit" id="save-btn" class="btn-primary">Save Settings</button>
+      <span id="save-msg" class="text-[13px] font-medium"></span>
     </div>
   </form>
 </div>
 
 <script>
-const form   = document.getElementById('form');
-const sMsg   = document.getElementById('save-msg');
-const tBtn   = document.getElementById('test-btn');
-const tMsg   = document.getElementById('test-msg');
+const $ = id => document.getElementById(id);
+const form = $('settings-form');
+
+function toggleAppleMode() {
+  const isKit = $('apple-mode').value === 'musickit';
+  $('musickit-fields').classList.toggle('hidden', !isKit);
+  $('web-token-hint').classList.toggle('hidden', isKit);
+}
+$('apple-mode').addEventListener('change', toggleAppleMode);
+toggleAppleMode();
 
 form.addEventListener('submit', async e => {
   e.preventDefault();
-  const d = Object.fromEntries(new FormData(form));
-  if (!d.spotify_password) delete d.spotify_password;
+  const btn = $('save-btn');
+  const msg = $('save-msg');
+  btn.disabled = true;
+  const payload = Object.fromEntries(new FormData(form));
+  payload.lastfm_catchup = $('lastfm-catchup').checked ? '1' : '0';
+  if (!payload.apple_private_key) delete payload.apple_private_key;
+  if (!payload.spotify_client_secret) delete payload.spotify_client_secret;
 
   try {
     const r = await fetch('/api/settings', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify(d),
+      body: JSON.stringify(payload),
     });
     if (r.status === 401) { location.href = '/login'; return; }
     const j = await r.json();
-    sMsg.textContent = j.ok ? 'Saved successfully!' : 'Error saving settings.';
-    sMsg.className   = 'text-sm font-bold ' + (j.ok ? 'text-green-500' : 'text-red-500');
+    msg.textContent = j.ok ? 'Settings saved. Workers restarting.' : 'Failed to save settings.';
+    msg.className = 'text-[13px] font-medium ' + (j.ok ? 'text-[#15803D]' : 'text-red-700');
   } catch {
-    sMsg.textContent = 'Network error.';
-    sMsg.className   = 'text-sm font-bold text-red-500';
+    msg.textContent = 'Network error.';
+    msg.className = 'text-[13px] font-medium text-red-700';
+  } finally {
+    btn.disabled = false;
   }
-  setTimeout(() => sMsg.textContent = '', 4000);
 });
 
-tBtn.addEventListener('click', async () => {
-  const ak = form.lastfm_api_key.value.trim();
-  const un = form.lastfm_username.value.trim();
-  tMsg.textContent = 'Testing...';
-  tMsg.className   = 'text-xs font-bold text-zinc-400 ml-3';
-
+$('musickit-auth-btn').addEventListener('click', async () => {
+  const msg = $('musickit-msg');
+  msg.textContent = 'Fetching Developer Token...';
+  msg.className = 'text-xs font-medium text-[#575752]';
   try {
-    const r = await fetch('/api/test-lastfm', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({api_key: ak, username: un}),
+    const res = await fetch('/api/apple/dev-token');
+    const data = await res.json();
+    if (!data.ok || !data.token) {
+      msg.textContent = data.error || 'Save your Team ID, Key ID, and .p8 key first.';
+      msg.className = 'text-xs font-medium text-red-700';
+      return;
+    }
+    if (!window.MusicKit) {
+      msg.textContent = 'MusicKit JS failed to load. Check network access to apple.com.';
+      msg.className = 'text-xs font-medium text-red-700';
+      return;
+    }
+    const music = await window.MusicKit.configure({
+      developerToken: data.token,
+      app: { name: 'AirScrobble', build: '2.0.0' },
     });
-    const j = await r.json();
-    tMsg.textContent = j.ok ? 'Connected!' : (j.error || 'Failed.');
-    tMsg.className   = 'text-xs font-bold ml-3 ' + (j.ok ? 'text-green-500' : 'text-red-500');
-  } catch {
-    tMsg.textContent = 'Network error.';
-    tMsg.className   = 'text-xs font-bold ml-3 text-red-500';
+    const userToken = await music.authorize();
+    if (userToken) {
+      $('apple-user-token').value = userToken;
+      msg.textContent = 'Authorized. Click Save Settings to persist.';
+      msg.className = 'text-xs font-medium text-[#15803D]';
+    }
+  } catch (err) {
+    msg.textContent = err && err.message ? err.message : 'Authorization cancelled or failed.';
+    msg.className = 'text-xs font-medium text-red-700';
   }
-  setTimeout(() => tMsg.textContent = '', 5000);
+});
+
+$('test-apple-btn').addEventListener('click', async () => {
+  const msg = $('test-apple-msg');
+  msg.textContent = 'Testing...';
+  msg.className = 'text-xs font-medium text-[#575752]';
+  const payload = Object.fromEntries(new FormData(form));
+  const r = await fetch('/api/test-apple', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(payload),
+  });
+  const j = await r.json();
+  msg.textContent = j.ok ? ('Connected — latest: ' + j.latest) : (j.error || 'Failed');
+  msg.className = 'text-xs font-medium ' + (j.ok ? 'text-[#15803D]' : 'text-red-700');
+});
+
+$('test-spotify-btn').addEventListener('click', async () => {
+  const msg = $('test-spotify-msg');
+  msg.textContent = 'Testing...';
+  msg.className = 'text-xs font-medium text-[#575752]';
+  const r = await fetch('/api/test-spotify', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ spotify_sp_dc: form.spotify_sp_dc.value.trim() }),
+  });
+  const j = await r.json();
+  msg.textContent = j.ok ? ('Connected: ' + j.account + ' (' + j.product + ')') : (j.error || 'Failed');
+  msg.className = 'text-xs font-medium ' + (j.ok ? 'text-[#15803D]' : 'text-red-700');
+});
+
+$('test-lastfm-btn').addEventListener('click', async () => {
+  const msg = $('test-lastfm-msg');
+  msg.textContent = 'Testing...';
+  msg.className = 'text-xs font-medium text-[#575752]';
+  const r = await fetch('/api/test-lastfm', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      api_key: form.lastfm_api_key.value.trim(),
+      username: form.lastfm_username.value.trim(),
+    }),
+  });
+  const j = await r.json();
+  msg.textContent = j.ok ? 'Connected' : (j.error || 'Failed');
+  msg.className = 'text-xs font-medium ' + (j.ok ? 'text-[#15803D]' : 'text-red-700');
+});
+
+$('copy-webhook-btn').addEventListener('click', async () => {
+  await navigator.clipboard.writeText($('webhook-token').value);
+  $('copy-webhook-btn').textContent = 'Copied';
+  setTimeout(() => $('copy-webhook-btn').textContent = 'Copy', 1500);
 });
 </script>
 {% endblock %}
-

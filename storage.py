@@ -1,0 +1,514 @@
+from __future__ import annotations
+
+import json
+import os
+import secrets
+import sqlite3
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Optional
+
+DB_PATH = Path("data/airscrobble.db")
+
+ENV_MAP = {
+    "source_mode": "SOURCE_MODE",
+    "apple_mode": "APPLE_MODE",
+    "apple_team_id": "APPLE_TEAM_ID",
+    "apple_key_id": "APPLE_KEY_ID",
+    "apple_private_key": "APPLE_PRIVATE_KEY",
+    "apple_dev_token": "APPLE_DEV_TOKEN",
+    "apple_user_token": "APPLE_USER_TOKEN",
+    "lastfm_api_key": "LASTFM_API_KEY",
+    "lastfm_username": "LASTFM_USERNAME",
+    "lastfm_catchup": "LASTFM_CATCHUP",
+    "spotify_sp_dc": "SPOTIFY_SP_DC",
+    "spotify_mode": "SPOTIFY_MODE",
+    "spotify_client_id": "SPOTIFY_CLIENT_ID",
+    "spotify_client_secret": "SPOTIFY_CLIENT_SECRET",
+    "min_stream_seconds": "MIN_STREAM_SECONDS",
+    "poll_interval": "POLL_INTERVAL_SECONDS",
+    "webhook_token": "WEBHOOK_TOKEN",
+    "notify_webhook_url": "NOTIFY_WEBHOOK_URL",
+}
+
+DEFAULTS = {
+    "source_mode": "apple_music",
+    "apple_mode": "musickit",
+    "lastfm_catchup": "1",
+    "spotify_mode": "free_web",
+    "min_stream_seconds": "42",
+    "poll_interval": "15",
+}
+
+
+def utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+@contextmanager
+def connect_db():
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(DB_PATH), timeout=10)
+    try:
+        conn.row_factory = sqlite3.Row
+        with conn:
+            yield conn
+    finally:
+        conn.close()
+
+
+def db_init() -> None:
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    with connect_db() as conn:
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS config (
+                key   TEXT PRIMARY KEY,
+                value TEXT NOT NULL DEFAULT ''
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS status (
+                id          INTEGER PRIMARY KEY CHECK (id = 1),
+                state       TEXT NOT NULL DEFAULT 'idle',
+                source      TEXT,
+                track       TEXT,
+                artist      TEXT,
+                album       TEXT,
+                artwork     TEXT,
+                spotify_uri TEXT,
+                detail      TEXT,
+                elapsed     INTEGER NOT NULL DEFAULT 0,
+                target      INTEGER NOT NULL DEFAULT 42,
+                error       TEXT,
+                updated     TEXT NOT NULL
+            )
+            """
+        )
+        cols = {row["name"] for row in conn.execute("PRAGMA table_info(status)")}
+        migrations = {
+            "source": "ALTER TABLE status ADD COLUMN source TEXT",
+            "spotify_uri": "ALTER TABLE status ADD COLUMN spotify_uri TEXT",
+            "detail": "ALTER TABLE status ADD COLUMN detail TEXT",
+            "elapsed": "ALTER TABLE status ADD COLUMN elapsed INTEGER NOT NULL DEFAULT 0",
+            "target": "ALTER TABLE status ADD COLUMN target INTEGER NOT NULL DEFAULT 42",
+        }
+        for col, ddl in migrations.items():
+            if col not in cols:
+                conn.execute(ddl)
+
+        conn.execute(
+            "INSERT OR IGNORE INTO status (id, state, updated) VALUES (1, 'idle', ?)",
+            (utc_now(),),
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS queue (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                source      TEXT NOT NULL,
+                track       TEXT NOT NULL,
+                artist      TEXT NOT NULL,
+                album       TEXT NOT NULL DEFAULT '',
+                artwork     TEXT NOT NULL DEFAULT '',
+                dedupe_key  TEXT NOT NULL DEFAULT '',
+                status      TEXT NOT NULL DEFAULT 'pending',
+                spotify_uri TEXT,
+                error       TEXT,
+                created_at  TEXT NOT NULL,
+                updated_at  TEXT NOT NULL
+            )
+            """
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_queue_status ON queue(status, id)"
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS seen_tracks (
+                source     TEXT NOT NULL,
+                dedupe_key TEXT NOT NULL,
+                first_seen TEXT NOT NULL,
+                PRIMARY KEY (source, dedupe_key)
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS blends (
+                id           TEXT PRIMARY KEY,
+                name         TEXT NOT NULL DEFAULT 'Spotify Blend',
+                url          TEXT NOT NULL,
+                tracks_json  TEXT NOT NULL DEFAULT '[]',
+                track_count  INTEGER NOT NULL DEFAULT 0,
+                last_checked TEXT,
+                error        TEXT
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS token_health (
+                service TEXT PRIMARY KEY,
+                ok      INTEGER NOT NULL DEFAULT 1,
+                message TEXT NOT NULL DEFAULT '',
+                updated TEXT NOT NULL
+            )
+            """
+        )
+        existing_token = conn.execute(
+            "SELECT value FROM config WHERE key = 'webhook_token'"
+        ).fetchone()
+        if not existing_token or not existing_token["value"]:
+            token = os.getenv("WEBHOOK_TOKEN") or secrets.token_hex(20)
+            conn.execute(
+                "INSERT INTO config (key, value) VALUES ('webhook_token', ?) "
+                "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                (token,),
+            )
+
+
+def get_config(key: str, default: str = "") -> str:
+    with connect_db() as conn:
+        row = conn.execute(
+            "SELECT value FROM config WHERE key = ?", (key,)
+        ).fetchone()
+        if row and row["value"]:
+            return row["value"]
+    env_key = ENV_MAP.get(key)
+    if env_key:
+        val = os.getenv(env_key, "")
+        if val:
+            return val
+    return default or DEFAULTS.get(key, "")
+
+
+def set_config(key: str, value: str) -> None:
+    with connect_db() as conn:
+        conn.execute(
+            "INSERT INTO config (key, value) VALUES (?, ?) "
+            "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            (key, value),
+        )
+
+
+def get_all_config() -> dict[str, str]:
+    with connect_db() as conn:
+        stored = dict(conn.execute("SELECT key, value FROM config"))
+    result: dict[str, str] = {}
+    for key, env in ENV_MAP.items():
+        val = stored.get(key) or os.getenv(env) or DEFAULTS.get(key, "")
+        result[key] = val
+    return result
+
+
+def has_apple_configured(cfg: dict[str, str]) -> bool:
+    if not cfg.get("apple_user_token"):
+        return False
+    if cfg.get("apple_mode") == "musickit":
+        has_key = bool(
+            cfg.get("apple_team_id")
+            and cfg.get("apple_key_id")
+            and cfg.get("apple_private_key")
+        )
+        return has_key or bool(cfg.get("apple_dev_token"))
+    return True
+
+
+def has_lastfm_configured(cfg: dict[str, str]) -> bool:
+    return bool(cfg.get("lastfm_api_key") and cfg.get("lastfm_username"))
+
+
+def is_configured(cfg: Optional[dict[str, str]] = None) -> bool:
+    if cfg is None:
+        cfg = get_all_config()
+    if not cfg.get("spotify_sp_dc"):
+        return False
+    mode = cfg.get("source_mode", "apple_music")
+    if mode == "apple_music":
+        return has_apple_configured(cfg)
+    if mode == "lastfm":
+        return has_lastfm_configured(cfg)
+    return has_apple_configured(cfg) or has_lastfm_configured(cfg)
+
+
+def db_set_status(
+    state: str,
+    *,
+    source: Optional[str] = None,
+    track: Optional[str] = None,
+    artist: Optional[str] = None,
+    album: Optional[str] = None,
+    artwork: Optional[str] = None,
+    spotify_uri: Optional[str] = None,
+    detail: Optional[str] = None,
+    elapsed: int = 0,
+    target: int = 42,
+    error: Optional[str] = None,
+) -> None:
+    with connect_db() as conn:
+        conn.execute(
+            """
+            UPDATE status
+            SET state=?, source=?, track=?, artist=?, album=?, artwork=?,
+                spotify_uri=?, detail=?, elapsed=?, target=?, error=?, updated=?
+            WHERE id=1
+            """,
+            (
+                state,
+                source,
+                track,
+                artist,
+                album,
+                artwork,
+                spotify_uri,
+                detail,
+                elapsed,
+                target,
+                error,
+                utc_now(),
+            ),
+        )
+
+
+def db_get_status() -> dict[str, Any]:
+    with connect_db() as conn:
+        row = conn.execute("SELECT * FROM status WHERE id = 1").fetchone()
+        return dict(row) if row else {"state": "unknown"}
+
+
+def set_token_health(service: str, ok: bool, message: str = "") -> None:
+    with connect_db() as conn:
+        conn.execute(
+            """
+            INSERT INTO token_health (service, ok, message, updated)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(service) DO UPDATE SET
+                ok = excluded.ok,
+                message = excluded.message,
+                updated = excluded.updated
+            """,
+            (service, 1 if ok else 0, message, utc_now()),
+        )
+
+
+def get_token_health() -> dict[str, dict[str, Any]]:
+    with connect_db() as conn:
+        rows = conn.execute("SELECT * FROM token_health").fetchall()
+    return {
+        row["service"]: {
+            "ok": bool(row["ok"]),
+            "message": row["message"],
+            "updated": row["updated"],
+        }
+        for row in rows
+    }
+
+
+def is_seen(source: str, dedupe_key: str) -> bool:
+    with connect_db() as conn:
+        row = conn.execute(
+            "SELECT 1 FROM seen_tracks WHERE source = ? AND dedupe_key = ?",
+            (source, dedupe_key),
+        ).fetchone()
+        return row is not None
+
+
+def mark_seen(source: str, dedupe_keys: list[str]) -> None:
+    if not dedupe_keys:
+        return
+    now = utc_now()
+    with connect_db() as conn:
+        conn.executemany(
+            "INSERT OR IGNORE INTO seen_tracks (source, dedupe_key, first_seen) VALUES (?, ?, ?)",
+            [(source, key, now) for key in dedupe_keys],
+        )
+
+
+def seen_count(source: str) -> int:
+    with connect_db() as conn:
+        row = conn.execute(
+            "SELECT COUNT(*) AS cnt FROM seen_tracks WHERE source = ?",
+            (source,),
+        ).fetchone()
+        return int(row["cnt"]) if row else 0
+
+
+def enqueue_track(
+    source: str,
+    track: str,
+    artist: str,
+    album: str = "",
+    artwork: str = "",
+    dedupe_key: str = "",
+) -> Optional[int]:
+    track = track.strip()
+    artist = artist.strip()
+    if not track or not artist:
+        return None
+    now = utc_now()
+    with connect_db() as conn:
+        if dedupe_key:
+            existing = conn.execute(
+                "SELECT id FROM queue WHERE dedupe_key = ? AND status IN ('pending', 'playing')",
+                (dedupe_key,),
+            ).fetchone()
+            if existing:
+                return None
+        cur = conn.execute(
+            """
+            INSERT INTO queue (source, track, artist, album, artwork, dedupe_key, status, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)
+            """,
+            (source, track, artist, album.strip(), artwork.strip(), dedupe_key, now, now),
+        )
+        return int(cur.lastrowid)
+
+
+def claim_next_pending() -> Optional[dict[str, Any]]:
+    with connect_db() as conn:
+        row = conn.execute(
+            "SELECT * FROM queue WHERE status = 'pending' ORDER BY id ASC LIMIT 1"
+        ).fetchone()
+        if not row:
+            return None
+        conn.execute(
+            "UPDATE queue SET status = 'playing', updated_at = ? WHERE id = ?",
+            (utc_now(), row["id"]),
+        )
+        item = dict(row)
+        item["status"] = "playing"
+        return item
+
+
+def reset_stale_playing() -> None:
+    with connect_db() as conn:
+        conn.execute(
+            "UPDATE queue SET status = 'pending', updated_at = ? WHERE status = 'playing'",
+            (utc_now(),),
+        )
+
+
+def finish_queue_item(
+    item_id: int,
+    status: str,
+    spotify_uri: Optional[str] = None,
+    error: Optional[str] = None,
+) -> None:
+    with connect_db() as conn:
+        conn.execute(
+            "UPDATE queue SET status = ?, spotify_uri = ?, error = ?, updated_at = ? WHERE id = ?",
+            (status, spotify_uri, error, utc_now(), item_id),
+        )
+
+
+def retry_queue_item(item_id: int) -> bool:
+    with connect_db() as conn:
+        cur = conn.execute(
+            "UPDATE queue SET status = 'pending', error = NULL, updated_at = ? WHERE id = ?",
+            (utc_now(), item_id),
+        )
+        return cur.rowcount > 0
+
+
+def delete_queue_item(item_id: int) -> bool:
+    with connect_db() as conn:
+        cur = conn.execute("DELETE FROM queue WHERE id = ?", (item_id,))
+        return cur.rowcount > 0
+
+
+def clear_pending_queue() -> int:
+    with connect_db() as conn:
+        cur = conn.execute("DELETE FROM queue WHERE status = 'pending'")
+        return cur.rowcount
+
+
+def list_queue(limit: int = 50) -> list[dict[str, Any]]:
+    with connect_db() as conn:
+        rows = conn.execute(
+            "SELECT * FROM queue WHERE status IN ('playing', 'pending') ORDER BY "
+            "CASE status WHEN 'playing' THEN 0 ELSE 1 END, id ASC LIMIT ?",
+            (limit,),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def list_history(limit: int = 40) -> list[dict[str, Any]]:
+    with connect_db() as conn:
+        rows = conn.execute(
+            "SELECT * FROM queue WHERE status IN ('synced', 'skipped', 'failed') "
+            "ORDER BY id DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def queue_stats() -> dict[str, int]:
+    with connect_db() as conn:
+        rows = conn.execute(
+            "SELECT status, COUNT(*) AS cnt FROM queue GROUP BY status"
+        ).fetchall()
+    counts = {r["status"]: int(r["cnt"]) for r in rows}
+    return {
+        "pending": counts.get("pending", 0),
+        "playing": counts.get("playing", 0),
+        "synced": counts.get("synced", 0),
+        "failed": counts.get("failed", 0),
+        "skipped": counts.get("skipped", 0),
+    }
+
+
+def upsert_blend(
+    blend_id: str,
+    url: str,
+    name: str = "Spotify Blend",
+    tracks: Optional[list[dict[str, str]]] = None,
+    error: Optional[str] = None,
+) -> None:
+    tracks = tracks or []
+    with connect_db() as conn:
+        conn.execute(
+            """
+            INSERT INTO blends (id, name, url, tracks_json, track_count, last_checked, error)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                name = excluded.name,
+                url = excluded.url,
+                tracks_json = excluded.tracks_json,
+                track_count = excluded.track_count,
+                last_checked = excluded.last_checked,
+                error = excluded.error
+            """,
+            (
+                blend_id,
+                name,
+                url,
+                json.dumps(tracks),
+                len(tracks),
+                utc_now(),
+                error,
+            ),
+        )
+
+
+def list_blends() -> list[dict[str, Any]]:
+    with connect_db() as conn:
+        rows = conn.execute("SELECT * FROM blends ORDER BY name ASC").fetchall()
+    out: list[dict[str, Any]] = []
+    for r in rows:
+        item = dict(r)
+        try:
+            item["tracks"] = json.loads(item.pop("tracks_json", "[]"))
+        except Exception:
+            item["tracks"] = []
+        out.append(item)
+    return out
+
+
+def delete_blend(blend_id: str) -> bool:
+    with connect_db() as conn:
+        cur = conn.execute("DELETE FROM blends WHERE id = ?", (blend_id,))
+        return cur.rowcount > 0

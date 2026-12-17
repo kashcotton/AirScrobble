@@ -1,0 +1,368 @@
+from __future__ import annotations
+
+import logging
+import re
+import time
+from dataclasses import dataclass
+from typing import Any, Optional
+
+import jwt
+import requests
+
+import storage
+
+log = logging.getLogger("airscrobble.sources")
+
+APPLE_API_BASE = "https://api.music.apple.com/v1"
+APPLE_WEB_BASE = "https://music.apple.com"
+LASTFM_API_BASE = "https://ws.audioscrobbler.com/2.0/"
+
+_ALERT_COOLDOWN: dict[str, float] = {}
+
+
+@dataclass
+class SourceTrack:
+    track: str
+    artist: str
+    album: str = ""
+    artwork: str = ""
+    source: str = "apple_music"
+    dedupe_key: str = ""
+
+
+class TokenExpiredError(RuntimeError):
+    pass
+
+
+def _format_apple_artwork(artwork_obj: Optional[dict[str, Any]], size: int = 300) -> str:
+    if not artwork_obj:
+        return ""
+    url = artwork_obj.get("url", "")
+    if not url:
+        return ""
+    return url.replace("{w}", str(size)).replace("{h}", str(size))
+
+
+class AppleMusicClient:
+    def __init__(self, http: Optional[requests.Session] = None) -> None:
+        self._http = http or requests.Session()
+        self._cached_dev_token: Optional[str] = None
+        self._cached_dev_exp: float = 0.0
+        self._last_head_key: Optional[str] = None
+        self._last_window_keys: list[str] = []
+
+    def generate_musickit_jwt(
+        self,
+        team_id: str,
+        key_id: str,
+        private_key: str,
+        ttl_seconds: int = 12 * 3600,
+    ) -> str:
+        now = int(time.time())
+        key_text = private_key.strip().replace("\\n", "\n")
+        payload = {
+            "iss": team_id.strip(),
+            "iat": now,
+            "exp": now + ttl_seconds,
+        }
+        headers = {
+            "alg": "ES256",
+            "kid": key_id.strip(),
+        }
+        token = jwt.encode(payload, key_text, algorithm="ES256", headers=headers)
+        if isinstance(token, bytes):
+            return token.decode("utf-8")
+        return token
+
+    def fetch_web_developer_token(self) -> str:
+        headers = {
+            "User-Agent": (
+                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+                "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            )
+        }
+        home = self._http.get(f"{APPLE_WEB_BASE}/us/browse", headers=headers, timeout=15)
+        home.raise_for_status()
+        js_paths = re.findall(r'src="(/assets/index[^"]+\.js)"', home.text)
+        if not js_paths:
+            js_paths = re.findall(r'src="([^"]+\.js)"', home.text)
+        for path in js_paths[:6]:
+            js_url = path if path.startswith("http") else f"{APPLE_WEB_BASE}{path}"
+            try:
+                js_res = self._http.get(js_url, headers=headers, timeout=15)
+                if js_res.status_code != 200:
+                    continue
+                match = re.search(r"eyJh[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+", js_res.text)
+                if match:
+                    return match.group(0)
+            except requests.RequestException:
+                continue
+        raise RuntimeError("Could not extract Apple Music web developer token.")
+
+    def get_developer_token(self, cfg: dict[str, str], force_refresh: bool = False) -> str:
+        if not force_refresh and self._cached_dev_token and time.time() < self._cached_dev_exp:
+            return self._cached_dev_token
+
+        team_id = cfg.get("apple_team_id", "").strip()
+        key_id = cfg.get("apple_key_id", "").strip()
+        private_key = cfg.get("apple_private_key", "").strip()
+        manual_dev = cfg.get("apple_dev_token", "").strip()
+
+        if team_id and key_id and private_key:
+            token = self.generate_musickit_jwt(team_id, key_id, private_key)
+            self._cached_dev_token = token
+            self._cached_dev_exp = time.time() + 11 * 3600
+            return token
+
+        if manual_dev:
+            self._cached_dev_token = manual_dev
+            self._cached_dev_exp = time.time() + 3600
+            return manual_dev
+
+        token = self.fetch_web_developer_token()
+        self._cached_dev_token = token
+        self._cached_dev_exp = time.time() + 6 * 3600
+        return token
+
+    def fetch_recent_tracks(
+        self,
+        cfg: dict[str, str],
+        limit: int = 15,
+    ) -> list[SourceTrack]:
+        user_token = cfg.get("apple_user_token", "").strip()
+        if not user_token:
+            return []
+
+        dev_token = self.get_developer_token(cfg)
+        res = self._request_recent(dev_token, user_token, limit)
+
+        if res.status_code == 401:
+            dev_token = self.get_developer_token(cfg, force_refresh=True)
+            res = self._request_recent(dev_token, user_token, limit)
+
+        if res.status_code in (401, 403):
+            raise TokenExpiredError("Apple Music token expired or unauthorized.")
+
+        res.raise_for_status()
+        items = res.json().get("data", [])
+        tracks: list[SourceTrack] = []
+        for item in items:
+            attrs = item.get("attributes") or {}
+            name = (attrs.get("name") or "").strip()
+            artist = (attrs.get("artistName") or "").strip()
+            if not name or not artist:
+                continue
+            item_id = str(item.get("id") or f"{artist}:{name}")
+            tracks.append(
+                SourceTrack(
+                    track=name,
+                    artist=artist,
+                    album=(attrs.get("albumName") or "").strip(),
+                    artwork=_format_apple_artwork(attrs.get("artwork")),
+                    source="apple_music",
+                    dedupe_key=f"am:{item_id}",
+                )
+            )
+        return tracks
+
+    def _request_recent(self, dev_token: str, user_token: str, limit: int) -> requests.Response:
+        return self._http.get(
+            f"{APPLE_API_BASE}/me/recent/played/tracks",
+            params={"limit": limit},
+            headers={
+                "Authorization": f"Bearer {dev_token}",
+                "Music-User-Token": user_token,
+                "Origin": APPLE_WEB_BASE,
+                "Referer": f"{APPLE_WEB_BASE}/",
+            },
+            timeout=15,
+        )
+
+    def poll_new_tracks(self, cfg: dict[str, str]) -> list[SourceTrack]:
+        recent = self.fetch_recent_tracks(cfg, limit=15)
+        if not recent:
+            return []
+
+        current_keys = [t.dedupe_key for t in recent]
+
+        if not self._last_window_keys and storage.seen_count("apple_music") == 0:
+            storage.mark_seen("apple_music", current_keys)
+            self._last_window_keys = current_keys
+            self._last_head_key = current_keys[0]
+            return []
+
+        new_tracks: list[SourceTrack] = []
+        if self._last_head_key and self._last_head_key in current_keys:
+            cut_idx = current_keys.index(self._last_head_key)
+            new_tracks = recent[:cut_idx]
+        else:
+            for track in recent:
+                if not storage.is_seen("apple_music", track.dedupe_key):
+                    new_tracks.append(track)
+
+        self._last_window_keys = current_keys
+        self._last_head_key = current_keys[0]
+        if new_tracks:
+            storage.mark_seen("apple_music", [t.dedupe_key for t in new_tracks])
+            new_tracks.reverse()
+        return new_tracks
+
+    def test_connection(self, cfg: dict[str, str]) -> dict[str, Any]:
+        if not cfg.get("apple_user_token", "").strip():
+            return {"ok": False, "error": "Apple Music user token is required."}
+        try:
+            tracks = self.fetch_recent_tracks(cfg, limit=3)
+            if tracks:
+                latest = tracks[0]
+                return {
+                    "ok": True,
+                    "latest": f"{latest.track} — {latest.artist}",
+                    "count": len(tracks),
+                }
+            return {"ok": True, "latest": "No recent tracks yet", "count": 0}
+        except TokenExpiredError as exc:
+            return {"ok": False, "error": str(exc)}
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+
+
+class LastFmClient:
+    def __init__(self, http: Optional[requests.Session] = None) -> None:
+        self._http = http or requests.Session()
+        self._last_now_playing_key: Optional[str] = None
+
+    def _extract_artwork(self, item: dict[str, Any]) -> str:
+        for img in reversed(item.get("image", [])):
+            url = img.get("#text", "")
+            if url:
+                return url
+        return ""
+
+    def poll_tracks(
+        self,
+        api_key: str,
+        username: str,
+        catchup: bool = True,
+    ) -> list[SourceTrack]:
+        if not api_key or not username:
+            return []
+
+        r = self._http.get(
+            LASTFM_API_BASE,
+            params={
+                "method": "user.getRecentTracks",
+                "user": username,
+                "api_key": api_key,
+                "format": "json",
+                "limit": 10 if catchup else 1,
+            },
+            timeout=12,
+        )
+        r.raise_for_status()
+        body = r.json()
+        if "error" in body:
+            raise RuntimeError(body.get("message", "Last.fm API error"))
+
+        raw = body.get("recenttracks", {}).get("track", [])
+        items = raw if isinstance(raw, list) else ([raw] if raw else [])
+        if not items:
+            self._last_now_playing_key = None
+            return []
+
+        results: list[SourceTrack] = []
+        first = items[0]
+        is_now = first.get("@attr", {}).get("nowplaying") == "true"
+
+        if is_now:
+            track_name = (first.get("name") or "").strip()
+            artist_name = (first.get("artist", {}).get("#text") or "").strip()
+            np_key = f"lfm:np:{artist_name.lower()}:{track_name.lower()}"
+            if track_name and artist_name and np_key != self._last_now_playing_key:
+                self._last_now_playing_key = np_key
+                results.append(
+                    SourceTrack(
+                        track=track_name,
+                        artist=artist_name,
+                        album=(first.get("album", {}).get("#text") or "").strip(),
+                        artwork=self._extract_artwork(first),
+                        source="lastfm",
+                        dedupe_key=f"lfm:np:{int(time.time() // 60)}:{artist_name.lower()}:{track_name.lower()}",
+                    )
+                )
+        else:
+            self._last_now_playing_key = None
+
+        if catchup:
+            scrobbles = [it for it in items if it.get("@attr", {}).get("nowplaying") != "true"]
+            seeded = storage.seen_count("lastfm") == 0
+            keys_to_mark: list[str] = []
+            caught_up: list[SourceTrack] = []
+            for it in scrobbles:
+                uts = (it.get("date") or {}).get("uts", "")
+                track_name = (it.get("name") or "").strip()
+                artist_name = (it.get("artist", {}).get("#text") or "").strip()
+                if not track_name or not artist_name or not uts:
+                    continue
+                dkey = f"lfm:{uts}:{artist_name.lower()}:{track_name.lower()}"
+                keys_to_mark.append(dkey)
+                if not seeded and not storage.is_seen("lastfm", dkey):
+                    caught_up.append(
+                        SourceTrack(
+                            track=track_name,
+                            artist=artist_name,
+                            album=(it.get("album", {}).get("#text") or "").strip(),
+                            artwork=self._extract_artwork(it),
+                            source="lastfm",
+                            dedupe_key=dkey,
+                        )
+                    )
+            if keys_to_mark:
+                storage.mark_seen("lastfm", keys_to_mark)
+            caught_up.reverse()
+            results = caught_up + results
+
+        return results
+
+    def test_connection(self, api_key: str, username: str) -> dict[str, Any]:
+        if not api_key or not username:
+            return {"ok": False, "error": "API key and username are required."}
+        try:
+            r = self._http.get(
+                LASTFM_API_BASE,
+                params={
+                    "method": "user.getRecentTracks",
+                    "user": username,
+                    "api_key": api_key,
+                    "format": "json",
+                    "limit": 1,
+                },
+                timeout=10,
+            )
+            r.raise_for_status()
+            body = r.json()
+            if "error" in body:
+                return {"ok": False, "error": body.get("message", "API error")}
+            return {"ok": True}
+        except requests.RequestException as exc:
+            return {"ok": False, "error": str(exc)}
+
+
+def send_expiry_alert(webhook_url: str, service: str, message: str) -> None:
+    url = (webhook_url or "").strip()
+    if not url:
+        return
+    now = time.monotonic()
+    last = _ALERT_COOLDOWN.get(service, 0.0)
+    if (now - last) < 12 * 3600:
+        return
+    _ALERT_COOLDOWN[service] = now
+    text = f"AirScrobble: {service} token needs attention — {message}"
+    try:
+        if "discord.com/api/webhooks" in url:
+            requests.post(url, json={"content": text}, timeout=8)
+        elif "ntfy.sh" in url or "/ntfy" in url:
+            requests.post(url, data=text.encode("utf-8"), headers={"Title": "AirScrobble Alert"}, timeout=8)
+        else:
+            requests.post(url, json={"service": service, "message": message, "text": text}, timeout=8)
+    except Exception as exc:
+        log.warning("Alert webhook failed: %s", exc)

@@ -5,49 +5,39 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     ca-certificates \
+    unzip \
     xvfb \
     pulseaudio \
     dbus \
     dbus-x11 \
-    xdotool \
-    ffmpeg \
-    gnupg2 \
-    libglib2.0-0 \
-    libnss3 \
-    libatk1.0-0 \
-    libatk-bridge2.0-0 \
-    libcups2 \
-    libdrm2 \
-    libxcomposite1 \
-    libxdamage1 \
-    libxrandr2 \
-    libgbm1 \
-    libasound2 \
-    libpango-1.0-0 \
-    libcairo2 \
-    libxkbcommon0 \
-    && curl -sS https://download.spotify.com/debian/pubkey_7A3A762FAFD4A51F.gpg | gpg --dearmor --yes -o /etc/apt/trusted.gpg.d/spotify-7A3A.gpg \
-    && curl -sS https://download.spotify.com/debian/pubkey_5384CE82BA52C83A.asc | gpg --dearmor --yes -o /etc/apt/trusted.gpg.d/spotify-5384.gpg \
-    && curl -sS https://download.spotify.com/debian/pubkey_C85668DF69375001.gpg | gpg --dearmor --yes -o /etc/apt/trusted.gpg.d/spotify-C856.gpg \
-    && curl -sS https://download.spotify.com/debian/pubkey_6224F9941A8AA6D1.gpg | gpg --dearmor --yes -o /etc/apt/trusted.gpg.d/spotify-6224.gpg \
-    && echo "deb http://repository.spotify.com stable non-free" > /etc/apt/sources.list.d/spotify.list \
-    && apt-get update \
-    && apt-get install -y --no-install-recommends spotify-client \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-RUN playwright install chrome
-RUN playwright install-deps chrome
+RUN if [ "$(dpkg --print-architecture)" = "amd64" ]; then \
+      playwright install chrome && playwright install-deps chrome; \
+    else \
+      playwright install chromium && playwright install-deps chromium; \
+    fi
+
+RUN mkdir -p /app/extensions/ubol /app/browser_data /app/data \
+    && python3 -c "import io, json, pathlib, urllib.request, zipfile; \
+        req = urllib.request.Request('https://api.github.com/repos/uBlockOrigin/uBOL-home/releases/latest', headers={'User-Agent': 'airscrobble-build'}); \
+        data = json.loads(urllib.request.urlopen(req, timeout=20).read()); \
+        asset = next(a['browser_download_url'] for a in data.get('assets', []) if a['name'].endswith('chromium.zip')); \
+        raw = urllib.request.urlopen(urllib.request.Request(asset, headers={'User-Agent': 'airscrobble-build'}), timeout=30).read(); \
+        zf = zipfile.ZipFile(io.BytesIO(raw)); \
+        dest = pathlib.Path('/app/extensions/ubol'); \
+        zf.extractall(dest); \
+        manifests = list(dest.rglob('manifest.json')); \
+        root = manifests[0].parent if manifests else dest; \
+        [p.rename(dest / p.name) for p in list(root.iterdir())] if root != dest else None"
 
 COPY . .
 
-RUN mkdir -p /app/browser_data /app/data /app/local_files /root/.config/spotify
+RUN chmod +x /app/entrypoint.sh
 
 EXPOSE 5000
 
-COPY entrypoint.sh /entrypoint.sh
-RUN chmod +x /entrypoint.sh
-
-ENTRYPOINT ["/entrypoint.sh"]
+ENTRYPOINT ["/app/entrypoint.sh"]

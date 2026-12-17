@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}Blends — AirScrobble{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <h1 class="text-xl font-semibold tracking-[-0.02em]">Spotify Blends</h1>
+      <p class="text-[13px] text-[#575752] mt-1">Track your Blend playlists here and open any song directly in Apple Music.</p>
+    </div>
+  </div>
+
+  <form id="add-blend-form" class="panel p-4 flex flex-col sm:flex-row gap-3">
+    <input id="blend-url" type="text" placeholder="Paste a Spotify Blend playlist URL, URI, or ID" class="field flex-1" required>
+    <button type="submit" id="add-blend-btn" class="btn-primary shrink-0">Add Blend</button>
+  </form>
+  <p id="blend-msg" class="text-[13px] font-medium hidden"></p>
+
+  <div id="blends-container" class="space-y-4">
+    <div class="panel p-8 text-center text-[13px] text-[#575752]">Loading Blends...</div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+function escapeHtml(s) {
+  return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+async function loadBlends() {
+  const res = await fetch('/api/blends');
+  if (res.status === 401) { location.href = '/login'; return; }
+  const data = await res.json();
+  const items = data.items || [];
+  const container = $('blends-container');
+
+  if (!items.length) {
+    container.innerHTML = '<div class="panel p-8 text-center text-[13px] text-[#575752]">No Blends saved yet. Join a Blend in Spotify, copy its share link, and paste it above.</div>';
+    return;
+  }
+
+  container.innerHTML = items.map(b => `
+    <section class="panel overflow-hidden">
+      <div class="px-5 py-4 border-b border-[#E4E4DE] flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-[15px] font-semibold">${escapeHtml(b.name)}</h2>
+          <p class="text-xs text-[#575752] mt-0.5 tabular">${b.track_count || 0} tracks${b.error ? ' · ' + escapeHtml(b.error) : ''}</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <a href="${escapeHtml(b.url)}" target="_blank" rel="noopener" class="btn-secondary">Open Spotify</a>
+          <button type="button" onclick="refreshBlend('${escapeHtml(b.id)}')" class="btn-secondary">Refresh</button>
+          <button type="button" onclick="deleteBlend('${escapeHtml(b.id)}')" class="btn-secondary text-red-700">Remove</button>
+        </div>
+      </div>
+      ${(b.tracks && b.tracks.length) ? `
+        <div class="divide-y divide-[#E4E4DE] max-h-96 overflow-y-auto">
+          ${b.tracks.map(t => `
+            <div class="px-5 py-2.5 flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                ${t.artwork ? `<img src="${escapeHtml(t.artwork)}" alt="" class="w-9 h-9 rounded-md object-cover bg-[#F0F0EC] shrink-0">` : ''}
+                <div class="min-w-0">
+                  <p class="text-[13px] font-medium truncate">${escapeHtml(t.track)}</p>
+                  <p class="text-xs text-[#575752] truncate">${escapeHtml(t.artist)}</p>
+                </div>
+              </div>
+              <a href="${escapeHtml(t.apple_url)}" target="_blank" rel="noopener" class="text-xs font-medium text-[#575752] hover:text-[#141413] shrink-0">Apple Music</a>
+            </div>
+          `).join('')}
+        </div>
+      ` : '<div class="px-5 py-6 text-[13px] text-[#575752]">No tracks loaded yet. Click Refresh once Spotify is connected.</div>'}
+    </section>
+  `).join('');
+}
+
+$('add-blend-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = $('add-blend-btn');
+  const msg = $('blend-msg');
+  btn.disabled = true;
+  msg.classList.add('hidden');
+  try {
+    const res = await fetch('/api/blends', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ url: $('blend-url').value.trim() }),
+    });
+    const j = await res.json();
+    if (!j.ok) {
+      msg.textContent = j.error || 'Could not add Blend.';
+      msg.className = 'text-[13px] font-medium text-red-700';
+    } else {
+      $('blend-url').value = '';
+      msg.textContent = j.warning ? ('Saved, but refresh pending: ' + j.warning) : ('Added ' + j.name);
+      msg.className = 'text-[13px] font-medium ' + (j.warning ? 'text-amber-700' : 'text-[#15803D]');
+      loadBlends();
+    }
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+async function refreshBlend(id) {
+  await fetch('/api/blends/' + id + '/refresh', { method: 'POST' });
+  loadBlends();
+}
+
+async function deleteBlend(id) {
+  await fetch('/api/blends/' + id, { method: 'DELETE' });
+  loadBlends();
+}
+
+loadBlends();
+</script>
+{% endblock %}

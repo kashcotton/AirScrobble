@@ -1,110 +1,269 @@
 {% extends "base.html" %}
+{% block title %}Dashboard — AirScrobble{% endblock %}
 
 {% block content %}
-<div id="dash" class="w-full flex flex-col items-center">
-  
-  <div class="flex items-center justify-center gap-2 mb-8 bg-white px-5 py-2.5 rounded-full bubbly-shadow border border-zinc-100">
-    <span id="dot" class="w-2.5 h-2.5 rounded-full bg-zinc-300 flex-shrink-0 relative">
-      <span class="absolute inset-0 rounded-full animate-ping opacity-75 bg-inherit"></span>
-    </span>
-    <span id="state" class="text-xs font-bold text-zinc-500 uppercase tracking-widest">LOADING</span>
-  </div>
+<div class="space-y-6">
+  <div id="health-alerts" class="hidden space-y-2"></div>
 
-  <div class="w-full max-w-sm bg-white rounded-[2rem] p-8 bubbly-shadow flex flex-col items-center text-center relative overflow-hidden border border-zinc-100">
-    
-    <div id="v-setup" class="hidden flex flex-col items-center w-full py-4">
-      <div class="w-16 h-16 bg-zinc-100 rounded-full flex items-center justify-center mb-5">
-        <svg class="w-8 h-8 text-zinc-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
-      </div>
-      <p class="text-base font-bold text-zinc-600 mb-5">Setup required</p>
-      <a href="/settings" class="px-6 py-3 bg-zinc-900 text-white font-bold rounded-full text-sm hover:bg-zinc-800 transition shadow-lg hover:-translate-y-0.5 transform">Configure App</a>
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <div class="flex items-center gap-3">
+      <h1 class="text-xl font-semibold tracking-[-0.02em]">Sync Monitor</h1>
+      <span id="status-pill" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-[#F0F0EC] text-[#575752]">
+        <span id="status-dot" class="w-2 h-2 rounded-full bg-[#A3A39B]"></span>
+        <span id="status-label">Connecting</span>
+      </span>
     </div>
-
-    
-    <div id="v-idle" class="hidden flex flex-col items-center w-full py-10">
-      <div class="w-24 h-24 bg-zinc-50 rounded-3xl flex items-center justify-center mb-6 -rotate-6 shadow-sm border border-zinc-100">
-        <svg class="w-10 h-10 text-zinc-300" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14H9V8h2v8zm4 0h-2V8h2v8z"/></svg>
-      </div>
-      <p class="text-lg font-bold text-zinc-400">Nothing playing</p>
-    </div>
-
-    
-    <div id="v-playing" class="hidden flex flex-col items-center w-full">
-      <img id="art" src="" alt="" class="w-56 h-56 rounded-3xl bg-zinc-100 object-cover shadow-xl mb-6 transition-transform duration-500 hover:scale-[1.02]">
-      <p id="track" class="text-2xl font-black text-zinc-900 w-full truncate px-2 leading-tight"></p>
-      <p id="artist" class="text-base font-semibold text-zinc-500 w-full truncate mt-1.5"></p>
-      <div class="flex items-center justify-center gap-1.5 mt-5 px-4 py-1.5 bg-zinc-50 border border-zinc-100 rounded-full">
-        <svg class="w-3.5 h-3.5 text-zinc-400" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-1.5-12v6l5-3-5-3z"/></svg>
-        <p id="album" class="text-[11px] font-bold text-zinc-400 max-w-[220px] truncate uppercase tracking-wide"></p>
-      </div>
-    </div>
-
-    
-    <div id="v-error" class="hidden flex flex-col items-center w-full py-8">
-      <div class="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center mb-4">
-        <svg class="w-8 h-8 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
-      </div>
-      <p id="err-msg" class="text-sm font-bold text-red-500 px-4 leading-relaxed">Something went wrong.</p>
+    <div class="flex items-center gap-4 text-[13px] text-[#575752] tabular">
+      <span>Queued <strong id="stat-pending" class="text-[#141413] font-semibold">0</strong></span>
+      <span>Synced <strong id="stat-synced" class="text-[#141413] font-semibold">0</strong></span>
+      <span id="adblock-badge" class="hidden text-[#15803D] font-medium">uBOL active</span>
     </div>
   </div>
 
-  
-  <p id="ts" class="text-[11px] font-bold text-zinc-400 mt-6 tracking-wide uppercase"></p>
+  <section class="panel p-6">
+    <div id="view-setup" class="hidden flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div>
+        <h2 class="text-base font-semibold">Connect your music source and Spotify</h2>
+        <p class="text-sm text-[#575752] mt-1">Add Apple Music or Last.fm along with your Spotify sp_dc cookie to start syncing streams without Spotify Premium.</p>
+      </div>
+      <a href="/settings" class="btn-primary shrink-0">Open Settings</a>
+    </div>
+
+    <div id="view-idle" class="hidden flex items-center gap-4">
+      <div class="w-14 h-14 rounded-xl bg-[#F0F0EC] border border-[#E4E4DE] flex items-center justify-center shrink-0 text-[#73736D]">
+        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 18V5l12-2v13"></path>
+          <circle cx="6" cy="18" r="3"></circle>
+          <circle cx="18" cy="16" r="3"></circle>
+        </svg>
+      </div>
+      <div>
+        <p class="text-[15px] font-medium text-[#141413]">Waiting for playback</p>
+        <p id="idle-detail" class="text-[13px] text-[#575752] mt-0.5">Listening for new tracks from your configured source.</p>
+      </div>
+    </div>
+
+    <div id="view-error" class="hidden flex items-start gap-3.5">
+      <div class="w-10 h-10 rounded-xl bg-red-50 border border-red-200 flex items-center justify-center shrink-0 text-red-600">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"></circle>
+          <line x1="12" y1="8" x2="12" y2="12"></line>
+          <line x1="12" y1="16" x2="12.01" y2="16"></line>
+        </svg>
+      </div>
+      <div>
+        <p class="text-sm font-semibold text-red-800">Worker paused on error</p>
+        <p id="error-detail" class="text-[13px] text-red-700 mt-0.5"></p>
+      </div>
+    </div>
+
+    <div id="view-playing" class="hidden flex flex-col sm:flex-row items-start sm:items-center gap-5">
+      <img id="np-art" src="" alt="" class="w-20 h-20 rounded-xl bg-[#F0F0EC] border border-[#E4E4DE] object-cover shrink-0">
+      <div class="flex-1 min-w-0 w-full">
+        <div class="flex items-center gap-2 text-xs text-[#575752] mb-1">
+          <span id="np-source" class="px-2 py-0.5 rounded-md bg-[#F0F0EC] font-medium text-[#141413]"></span>
+          <span id="np-detail"></span>
+        </div>
+        <h2 id="np-track" class="text-lg font-semibold tracking-[-0.02em] truncate"></h2>
+        <p id="np-artist" class="text-sm text-[#575752] truncate"></p>
+        <div class="mt-3 flex items-center gap-3">
+          <div class="flex-1 h-1.5 bg-[#F0F0EC] rounded-full overflow-hidden">
+            <div id="np-bar" class="h-full bg-[#15803D] rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+          <span id="np-timer" class="text-xs font-medium text-[#575752] tabular shrink-0">0s / 42s</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+    <section class="panel overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-[#E4E4DE] flex items-center justify-between">
+        <h2 class="text-sm font-semibold">Up Next Queue</h2>
+        <button id="clear-queue-btn" type="button" class="text-xs font-medium text-[#575752] hover:text-[#141413] hidden">Clear pending</button>
+      </div>
+      <div id="queue-list" class="divide-y divide-[#E4E4DE]">
+        <div class="px-5 py-8 text-center text-[13px] text-[#575752]">No tracks waiting in queue.</div>
+      </div>
+    </section>
+
+    <section class="panel overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-[#E4E4DE] flex items-center justify-between">
+        <h2 class="text-sm font-semibold">Recent Activity</h2>
+        <span id="updated-ts" class="text-xs text-[#73736D] tabular"></span>
+      </div>
+      <div id="history-list" class="divide-y divide-[#E4E4DE]">
+        <div class="px-5 py-8 text-center text-[13px] text-[#575752]">Synced tracks will appear here.</div>
+      </div>
+    </section>
+  </div>
 </div>
 
 <script>
-const g = id => document.getElementById(id);
-const views = ['v-setup','v-idle','v-playing','v-error'];
-const dots = {
-  syncing:'bg-green-400', idle:'bg-zinc-300',
-  not_configured:'bg-zinc-300', error:'bg-red-400',
-};
-const labels = {
-  syncing:'syncing', idle:'idle', not_configured:'setup required',
-  error:'error', starting:'starting',
-};
+const $ = id => document.getElementById(id);
+const views = ['view-setup', 'view-idle', 'view-error', 'view-playing'];
 
-function show(id) {
-  views.forEach(v => g(v).classList.toggle('hidden', v !== id));
+function showView(id) {
+  views.forEach(v => $(v).classList.toggle('hidden', v !== id));
 }
 
-function render(d) {
-  g('dot').className = 'w-2.5 h-2.5 rounded-full flex-shrink-0 relative ' + (dots[d.state] || 'bg-zinc-300');
-  g('state').textContent = labels[d.state] || d.state || '...';
+function escapeHtml(s) {
+  return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
 
-  if (!d.configured && d.state === 'not_configured') { show('v-setup'); }
-  else if (d.state === 'syncing') {
-    show('v-playing');
-    g('track').textContent = d.track || '';
-    g('artist').textContent = d.artist || '';
-    g('album').textContent = d.album || '';
-    if (d.artwork) { g('art').src = d.artwork; g('art').classList.remove('hidden'); }
-    else { g('art').classList.add('hidden'); }
+function sourceLabel(src) {
+  if (src === 'apple_music') return 'Apple Music';
+  if (src === 'lastfm') return 'Last.fm';
+  return 'Webhook';
+}
+
+function renderStatus(d) {
+  const pill = $('status-pill');
+  const dot = $('status-dot');
+  const label = $('status-label');
+
+  const states = {
+    syncing: ['Syncing', 'bg-[#DCFCE7] text-[#15803D]', 'bg-[#15803D]'],
+    idle: ['Idle', 'bg-[#F0F0EC] text-[#575752]', 'bg-[#73736D]'],
+    starting: ['Starting', 'bg-amber-50 text-amber-800', 'bg-amber-500'],
+    not_configured: ['Setup needed', 'bg-amber-50 text-amber-800', 'bg-amber-500'],
+    error: ['Error', 'bg-red-50 text-red-700', 'bg-red-600'],
+  };
+  const cfg = states[d.state] || ['Offline', 'bg-[#F0F0EC] text-[#575752]', 'bg-[#A3A39B]'];
+  label.textContent = cfg[0];
+  pill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ' + cfg[1];
+  dot.className = 'w-2 h-2 rounded-full ' + cfg[2];
+
+  if (d.stats) {
+    $('stat-pending').textContent = (d.stats.pending || 0) + (d.stats.playing || 0);
+    $('stat-synced').textContent = d.stats.synced || 0;
   }
-  else if (d.state === 'error') {
-    show('v-error');
-    if (d.error) g('err-msg').textContent = d.error;
+  $('adblock-badge').classList.toggle('hidden', !(d.adblock_extensions > 0));
+
+  const alertsEl = $('health-alerts');
+  const broken = Object.entries(d.token_health || {}).filter(([, v]) => !v.ok);
+  if (broken.length) {
+    alertsEl.classList.remove('hidden');
+    alertsEl.innerHTML = broken.map(([svc, info]) => `
+      <div class="px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-4 text-[13px]">
+        <div class="text-amber-900"><strong class="font-semibold">${escapeHtml(sourceLabel(svc) === 'Webhook' ? svc : sourceLabel(svc))}</strong>: ${escapeHtml(info.message)}</div>
+        <a href="/settings" class="font-semibold text-amber-900 underline underline-offset-2 shrink-0">Fix in Settings</a>
+      </div>
+    `).join('');
+  } else {
+    alertsEl.classList.add('hidden');
   }
-  else { show('v-idle'); }
+
+  if (!d.configured && d.state === 'not_configured') {
+    showView('view-setup');
+  } else if (d.state === 'syncing') {
+    showView('view-playing');
+    $('np-source').textContent = sourceLabel(d.source);
+    $('np-detail').textContent = d.detail || '';
+    $('np-track').textContent = d.track || '';
+    $('np-artist').textContent = d.artist || '';
+    const art = $('np-art');
+    if (d.artwork) { art.src = d.artwork; art.classList.remove('hidden'); }
+    else { art.classList.add('hidden'); }
+    const elapsed = Number(d.elapsed || 0);
+    const target = Math.max(1, Number(d.target || 42));
+    const pct = Math.min(100, Math.round((elapsed / target) * 100));
+    $('np-bar').style.width = pct + '%';
+    $('np-timer').textContent = elapsed + 's / ' + target + 's';
+  } else if (d.state === 'error') {
+    showView('view-error');
+    $('error-detail').textContent = d.error || 'Unknown error.';
+  } else {
+    showView('view-idle');
+    $('idle-detail').textContent = d.detail || 'Listening for new tracks from your configured source.';
+  }
 
   if (d.updated) {
-    const s = Math.round((Date.now() - new Date(d.updated).getTime()) / 1000);
-    g('ts').textContent = s < 5 ? 'just now' : s + 's ago';
+    const secs = Math.max(0, Math.round((Date.now() - new Date(d.updated).getTime()) / 1000));
+    $('updated-ts').textContent = secs < 5 ? 'Updated just now' : 'Updated ' + secs + 's ago';
   }
 }
 
-async function poll() {
+function renderQueue(items) {
+  const el = $('queue-list');
+  const pendingCount = items.filter(i => i.status === 'pending').length;
+  $('clear-queue-btn').classList.toggle('hidden', pendingCount === 0);
+
+  if (!items.length) {
+    el.innerHTML = '<div class="px-5 py-8 text-center text-[13px] text-[#575752]">No tracks waiting in queue.</div>';
+    return;
+  }
+  el.innerHTML = items.map(item => `
+    <div class="px-5 py-3 flex items-center justify-between gap-3">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <p class="text-[13px] font-medium truncate">${escapeHtml(item.track)}</p>
+          ${item.status === 'playing' ? '<span class="px-1.5 py-0.5 rounded text-[11px] font-medium bg-[#DCFCE7] text-[#15803D]">Playing</span>' : ''}
+        </div>
+        <p class="text-xs text-[#575752] truncate">${escapeHtml(item.artist)} · ${escapeHtml(sourceLabel(item.source))}</p>
+      </div>
+      ${item.status === 'pending' ? `<button type="button" onclick="removeItem(${item.id})" class="text-xs text-[#73736D] hover:text-red-600 shrink-0">Remove</button>` : ''}
+    </div>
+  `).join('');
+}
+
+function renderHistory(items) {
+  const el = $('history-list');
+  if (!items.length) {
+    el.innerHTML = '<div class="px-5 py-8 text-center text-[13px] text-[#575752]">Synced tracks will appear here.</div>';
+    return;
+  }
+  const badge = {
+    synced: 'bg-[#DCFCE7] text-[#15803D]',
+    skipped: 'bg-[#F0F0EC] text-[#575752]',
+    failed: 'bg-red-50 text-red-700',
+  };
+  el.innerHTML = items.map(item => `
+    <div class="px-5 py-3 flex items-center justify-between gap-3">
+      <div class="min-w-0">
+        <p class="text-[13px] font-medium truncate">${escapeHtml(item.track)}</p>
+        <p class="text-xs text-[#575752] truncate">${escapeHtml(item.artist)}${item.error ? ' · ' + escapeHtml(item.error) : ''}</p>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <span class="px-2 py-0.5 rounded-md text-[11px] font-medium ${badge[item.status] || 'bg-[#F0F0EC] text-[#575752]'}">${escapeHtml(item.status)}</span>
+        ${item.status !== 'synced' ? `<button type="button" onclick="retryItem(${item.id})" class="text-xs font-medium text-[#141413] hover:underline">Retry</button>` : ''}
+      </div>
+    </div>
+  `).join('');
+}
+
+async function retryItem(id) {
+  await fetch('/api/queue/' + id + '/retry', { method: 'POST' });
+  refreshAll();
+}
+
+async function removeItem(id) {
+  await fetch('/api/queue/' + id, { method: 'DELETE' });
+  refreshAll();
+}
+
+$('clear-queue-btn').addEventListener('click', async () => {
+  await fetch('/api/queue/clear', { method: 'POST' });
+  refreshAll();
+});
+
+async function refreshAll() {
   try {
-    const r = await fetch('/api/status');
-    if (r.status === 401) { location.href = '/login'; return; }
-    render(await r.json());
+    const [stRes, qRes, hRes] = await Promise.all([
+      fetch('/api/status'),
+      fetch('/api/queue'),
+      fetch('/api/history'),
+    ]);
+    if (stRes.status === 401) { location.href = '/login'; return; }
+    renderStatus(await stRes.json());
+    renderQueue((await qRes.json()).items || []);
+    renderHistory((await hRes.json()).items || []);
   } catch {
-    g('state').textContent = 'offline';
-    g('dot').className = 'w-2.5 h-2.5 rounded-full flex-shrink-0 relative bg-red-400';
+    $('status-label').textContent = 'Offline';
   }
 }
 
-poll();
-setInterval(poll, 3000);
+refreshAll();
+setInterval(refreshAll, 3000);
 </script>
 {% endblock %}

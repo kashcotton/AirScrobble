@@ -1,104 +1,151 @@
-# AirScrobble
+<p align="center">
+  <img src="static/logo.svg" alt="AirScrobble" width="96" height="96">
+</p>
 
-If you listen to music on Tidal, Deezer, YouTube Music, Plex, or local files, you’re usually locked out of social features built exclusively for Spotify. AirScrobble bridges that gap.
+<h1 align="center">AirScrobble</h1>
 
-It keeps an eye on your Last.fm scrobbles in real time and mirrors whatever you're playing onto a muted, headless Spotify Web Player. To Discord, Airbuds, and Instagram Notes, it looks like regular Spotify activity—so your friends can finally see what you're actually listening to.
+<p align="center">
+  Mirror your Apple Music and Last.fm listening history to Spotify — without Spotify Premium and without leaving a Mac running 24/7.
+</p>
 
-## What It Does
+---
 
-* **Instant Sync via Connect API:** Instead of clicking around the web UI, it controls playback directly through the Spotify Connect API so tracks update immediately.
-* **Smart Local File Fallbacks:** Listening to unreleased demos or bandcamp tracks missing from Spotify? AirScrobble automatically generates `spotify:local` URIs so your presence still updates.
-* **Headless Session Keep-Alive:** Authenticates using your `sp_dc` cookie, bypassing bot checks, CAPTCHAs, and datacenter IP blocks.
-* **Silent & Ad-Free:** Drops Spotify audio ads on the wire so they never interrupt your tracking loop.
-* **Simple Dashboard:** Includes an Airbuds-inspired web UI to manage settings, check sync status, and update credentials.
+If you listen to music on Apple Music but your friends are on Spotify Blends, Spotify normally has no idea what you've been playing. Official Spotify Web API playback requires Premium, and desktop-only bridges force you to keep a Mac awake all day.
 
-## Supported Social Integrations
+AirScrobble runs in a self-hosted Docker container, polls your cloud listening history, and streams matching tracks silently on a Spotify Free web session with **uBlock Origin Lite** baked in. Once each track clears Spotify's 30-second stream threshold, Spotify counts it as a real listen and folds it into your daily Blend updates.
 
-Because AirScrobble updates your real Spotify account presence, anything reading Spotify playback will pick it up automatically:
+<p align="center">
+  <img src="docs/screenshots/dashboard.png" alt="AirScrobble Sync Monitor Dashboard" width="100%">
+</p>
 
-* **Airbuds**
-* **Discord** (Rich Presence)
-* **Instagram Notes** (Spotify status)
-* Any third-party widget or bot connected to your Spotify profile
+## What it does
 
-## Getting Started
+- **Works on Spotify Free:** Uses a persistent Playwright browser session on `open.spotify.com` routed to a virtual PulseAudio null-sink instead of the Premium-only `/v1/me/player/play` endpoint. The player stays unmuted internally so streams register, while producing zero audio on your server.
+- **Built-in ad blocking:** Bundles **uBlock Origin Lite (MV3)** directly into the Docker image alongside Spotify-specific network route blocking and an automatic ad-wait fallback if a new ad endpoint ever slips through.
+- **No Mac required for Apple Music:** Polls Apple Music's cloud history endpoint (`GET /v1/me/recent/played/tracks`), capturing plays from iPhone, iPad, HomePod, Apple TV, Mac, Android, and Web.
+- **Official MusicKit or Web fallback:** Use your own Apple Developer MusicKit `.p8` key for auto-rotating Developer Tokens and a one-click **Connect Apple Music** button in Settings—or use the Web Token fallback if you don't have an Apple Developer account.
+- **Last.fm + Webhook push:** Poll live Now Playing and catch up recently scrobbled tracks from Last.fm, or push tracks directly from iOS Shortcuts and scripts via `POST /api/scrobble`.
+- **Persistent SQLite queue:** Tracks aren't dropped if you listen to an album back-to-back or go offline. Everything queues cleanly and streams sequentially past the configurable minimum duration (42 seconds by default).
+- **Automatic session maintenance:** Short-lived Spotify access tokens refresh continuously inside the browser session, rotated `sp_dc` cookies are persisted back to SQLite automatically, and optional webhook alerts (ntfy, Discord, or custom JSON) notify you if a token ever expires.
+- **Spotify Blends viewer:** Save your Blend playlist links, inspect tracklists from the dashboard, and jump straight to any track in Apple Music.
 
-### Prerequisites
+<p align="center">
+  <img src="docs/screenshots/blends.png" alt="AirScrobble Blends View" width="100%">
+</p>
 
-1. A Spotify account (Free or Premium).
-2. A [Last.fm](https://www.last.fm/api/account/create) account and API key.
-3. Your media player configured to scrobble tracks to Last.fm.
-4. Docker installed on your server or local machine.
+## Quick start
 
-### 1. Run with Docker Compose
+### Docker Compose
 
-Save this to a `docker-compose.yml` file:
-
-```yaml
-services:
-  airscrobble:
-    image: ghcr.io/kashcotton/airscrobble:latest
-    container_name: airscrobble
-    restart: unless-stopped
-    ports:
-      - "5000:5000"
-    volumes:
-      - airscrobble_data:/app/data
-    environment:
-      - ADMIN_USER=admin
-      - ADMIN_PASS=airscrobble
-
-volumes:
-  airscrobble_data:
-
+```sh
+git clone https://github.com/kashcotton/AirScrobble.git
+cd AirScrobble
+cp .env.example .env
 ```
 
-Spin it up:
+Edit `.env` to set your own `DASHBOARD_USERNAME`, `DASHBOARD_PASSWORD`, and `FLASK_SECRET_KEY`, then start the container:
 
-```bash
-docker compose up -d
-
+```sh
+docker compose up -d --build
 ```
 
-### 2. Grab Your Spotify Cookie (`sp_dc`)
+Open `http://localhost:5000`, sign in, and head to **Settings**.
 
-Spotify blocks standard login requests coming from server IPs, so AirScrobble uses your session cookie to connect:
+### Portainer
 
-1. Open an Incognito window in Chrome and sign in to [open.spotify.com](https://open.spotify.com).
-2. Press `F12` (or right-click and choose **Inspect**) to open Developer Tools.
-3. Go to the **Application** tab, expand **Cookies**, and select `[https://open.spotify.com](https://open.spotify.com)`.
-4. Find the cookie named **`sp_dc`** and copy its value.
-5. Open your AirScrobble dashboard at `http://<your-server-ip>:5000`, head to **Settings**, and paste the cookie in.
+Use the included [`portainer-stack.yml`](portainer-stack.yml) as a Portainer stack and replace the default environment variables before deploying.
 
-## How It Works Under the Hood
+## Setup guide
 
-```text
-Tidal / Deezer / YouTube Music / Plex
-                 │
-           (Scrobbles)
-                 ▼
-            Last.fm API
-                 │
-          (Polls status)
-                 ▼
-       AirScrobble Container
-  ┌───────────────────────────────┐
-  │ • Flask Web Dashboard (:5000) │
-  │ • Background Sync Worker      │
-  │ • Headless Chromium Instance  │
-  └──────────────┬────────────────┘
-                 │
-     Spotify Connect API (PUT /play)
-                 ▼
-    Muted Spotify Web Player SDK
-                 │
-                 ▼
-   Discord / Airbuds / Instagram Notes
+<p align="center">
+  <img src="docs/screenshots/settings.png" alt="AirScrobble Settings" width="100%">
+</p>
 
+### 1. Connect Apple Music
+
+Pick either mode in **Settings → Apple Music (Cloud History)**:
+
+**Option A — Official MusicKit (recommended if you have an Apple Developer account)**
+1. In the Apple Developer portal, create a **MusicKit** key under **Certificates, Identifiers & Profiles → Keys** and download the `.p8` file.
+2. Enter your 10-character **Team ID**, 10-character **Key ID**, and paste the `.p8` private key into Settings.
+3. Click **Save Settings**.
+4. Click **Connect Apple Music** and authorize in Apple's MusicKit popup. AirScrobble fills in your `Music-User-Token` automatically and auto-rotates Developer JWTs in the background.
+5. Click **Save Settings** again and run **Test Apple Music**.
+
+**Option B — Web Token Fallback (no Apple Developer account needed)**
+1. Switch Apple Music mode to **Web Token Fallback**.
+2. Sign in to [music.apple.com](https://music.apple.com) in your browser.
+3. Open DevTools (`F12`) → **Application** → **Cookies** → `https://music.apple.com` and copy the `media-user-token` value.
+4. Paste it into **Music User Token**, click **Save Settings**, and run **Test Apple Music**. AirScrobble fetches the web Developer Token automatically.
+
+### 2. Connect Spotify (Free or Premium)
+
+1. Sign in to [open.spotify.com](https://open.spotify.com) in your browser.
+2. Open DevTools (`F12`) → **Application** → **Cookies** → `https://open.spotify.com` and copy the `sp_dc` cookie value.
+3. Paste `sp_dc` into **Settings → Spotify Playback** and leave playback mode on **Free Web Player** (or switch to **Premium Web API** if you have Premium and prefer controlling an existing Spotify Connect device).
+4. *(Optional)* Add a Spotify **Client ID** and **Client Secret** from the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) as an extra search-token fallback.
+
+### 3. Connect Last.fm (optional)
+
+If you use Last.fm (or scrobble Apple Music via Marvis Pro, QuietScrob, Finale, or Cider):
+1. Create an API account at [last.fm/api/account/create](https://www.last.fm/api/account/create).
+2. Enter your **API Key** and **Username** in Settings.
+3. Keep **Catch up recently scrobbled tracks** checked so completed scrobbles are queued even if they weren't caught live.
+
+### 4. Push tracks via Webhook (iOS Shortcuts / scripts)
+
+Every installation generates a bearer token in **Settings → Playback Timing & Alerts**. You can push tracks directly into the sync queue from anywhere:
+
+```sh
+curl -X POST http://localhost:5000/api/scrobble \
+  -H "Authorization: Bearer YOUR_WEBHOOK_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"track": "Nights", "artist": "Frank Ocean", "source": "shortcut"}'
 ```
 
-Inside the container, a background Python worker regularly polls the Last.fm API for your active track. When a new song starts, it issues an API call to a headless Chromium instance (driven by Playwright) that runs a persistent, muted Spotify Web Player session. Spotify registers the playback as active, and your linked social apps update in tandem.
+### 5. Expiry alerts (optional)
 
-## Contributing & Development
+Set **Expiry Alert Webhook** to an [ntfy.sh](https://ntfy.sh) topic URL, a Discord webhook URL, or any JSON endpoint. If your Apple Music or Spotify session ever expires, AirScrobble sends a single alert (rate-limited to once every 12 hours per service) and displays a banner on the dashboard.
 
-Images are automatically built and published to GitHub Container Registry (`ghcr.io/kashcotton/airscrobble:latest`) on every push to `main`. Issues, pull requests, and feedback are always welcome!
+## Environment variables
+
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `DASHBOARD_USERNAME` | `admin` | Web dashboard login username |
+| `DASHBOARD_PASSWORD` | `airscrobble` | Web dashboard login password |
+| `FLASK_SECRET_KEY` | — | Session signing secret (set a long random string) |
+| `SOURCE_MODE` | `apple_music` | `apple_music`, `lastfm`, or `both` |
+| `SPOTIFY_MODE` | `free_web` | `free_web` (default) or `premium_api` |
+| `MIN_STREAM_SECONDS` | `42` | Minimum seconds to stream each track (30–180) |
+| `POLL_INTERVAL_SECONDS` | `15` | Source poll interval in seconds (5–300) |
+| `WEBHOOK_TOKEN` | *(auto-generated)* | Bearer token for `POST /api/scrobble` |
+| `NOTIFY_WEBHOOK_URL` | — | Optional ntfy / Discord / JSON alert endpoint |
+
+All source and Spotify credentials can also be provided via environment variables (`APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `APPLE_USER_TOKEN`, `LASTFM_API_KEY`, `LASTFM_USERNAME`, `SPOTIFY_SP_DC`) or configured through the web UI.
+
+## Good to know
+
+- **Blend update timing:** Spotify recalculates official Blends once per day on their servers using your recent streaming history. Once AirScrobble streams your tracks past 30 seconds, your Blends pick them up on Spotify's next daily refresh.
+- **Session longevity:** `sp_dc` cookies typically stay valid for months (and rotated cookies are persisted automatically). Apple Music user tokens typically last around 6 months before needing a quick re-authorization in Settings.
+- **Security:** Treat `sp_dc`, `media-user-token`, and `.p8` keys like passwords. Keep AirScrobble on a private network or behind a reverse proxy with HTTPS.
+
+## Native macOS app
+
+The original Swift macOS app is still available in [`Sources/AirScrobble/`](Sources/AirScrobble/) if you prefer running locally on macOS 14+:
+
+```sh
+./build-mac.sh
+open AirScrobble.app
+```
+
+## Development & tests
+
+```sh
+pip install -r requirements.txt
+python3 -m unittest test_dashboard -v
+swift test
+```
+
+## License
+
+See [LICENSE](LICENSE).

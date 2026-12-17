@@ -4,31 +4,123 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}AirScrobble{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='logo.svg') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='logo.svg') }}">
   <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
-    body { font-family: 'Inter', sans-serif; background-color: #F8F9FA; color: #1A1A1A; }
-    .bubbly-shadow { box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.01); }
+    :root {
+      --bg: #F7F7F5;
+      --surface: #FFFFFF;
+      --surface-subtle: #F0F0EC;
+      --border: #E4E4DE;
+      --border-strong: #CECEC6;
+      --ink: #141413;
+      --ink-muted: #575752;
+      --ink-faint: #73736D;
+      --accent: #15803D;
+      --accent-soft: #DCFCE7;
+    }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg);
+      color: var(--ink);
+      caret-color: var(--ink);
+    }
+    ::selection {
+      background-color: #141413;
+      color: #FFFFFF;
+    }
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+    .panel {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+    }
+    .field {
+      width: 100%;
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.625rem 0.875rem;
+      font-size: 0.875rem;
+      color: var(--ink);
+      transition: border-color 150ms ease, background-color 150ms ease;
+    }
+    .field::placeholder {
+      color: var(--ink-faint);
+    }
+    .field:focus {
+      outline: none;
+      background-color: var(--surface);
+      border-color: var(--ink);
+    }
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      background-color: var(--ink);
+      color: #FFFFFF;
+      font-size: 0.875rem;
+      font-weight: 600;
+      padding: 0.5625rem 1.125rem;
+      border-radius: 10px;
+      transition: background-color 150ms ease, opacity 150ms ease;
+    }
+    .btn-primary:hover { background-color: #2B2B28; }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      background-color: var(--surface);
+      color: var(--ink);
+      border: 1px solid var(--border);
+      font-size: 0.8125rem;
+      font-weight: 500;
+      padding: 0.4375rem 0.875rem;
+      border-radius: 9px;
+      transition: border-color 150ms ease, background-color 150ms ease;
+    }
+    .btn-secondary:hover {
+      border-color: var(--border-strong);
+      background-color: var(--surface-subtle);
+    }
+    .btn-secondary:disabled { opacity: 0.5; cursor: not-allowed; }
+    a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 2px solid var(--ink);
+      outline-offset: 2px;
+    }
   </style>
+  {% block head %}{% endblock %}
 </head>
-<body class="min-h-screen antialiased flex flex-col items-center">
+<body class="min-h-screen antialiased flex flex-col">
   {% if session.get('authed') %}
-  <header class="w-full max-w-xl mx-auto px-6 mt-8 mb-4 flex items-center justify-between">
-    <a href="/" class="text-xl font-extrabold tracking-tight text-zinc-900 flex items-center gap-2">
-      <div class="w-8 h-8 bg-[#FFD700] rounded-full flex items-center justify-center bubbly-shadow">
-        <svg class="w-4 h-4 text-zinc-900" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14H9V8h2v8zm4 0h-2V8h2v8z"/></svg>
+  <header class="border-b border-[#E4E4DE] bg-white">
+    <div class="max-w-5xl mx-auto px-5 h-14 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-6">
+        <a href="/" class="flex items-center gap-2.5 text-[15px] font-semibold tracking-[-0.02em] text-[#141413]">
+          <img src="{{ url_for('static', filename='logo.svg') }}" alt="AirScrobble" class="w-7 h-7 rounded-[7px]">
+          AirScrobble
+        </a>
+        <nav class="flex items-center gap-1" aria-label="Main">
+          <a href="/" class="px-3 py-1.5 rounded-lg text-[13px] font-medium transition-colors {% if active_nav == 'dashboard' %}bg-[#F0F0EC] text-[#141413]{% else %}text-[#575752] hover:text-[#141413] hover:bg-[#F7F7F5]{% endif %}">Dashboard</a>
+          <a href="/blends" class="px-3 py-1.5 rounded-lg text-[13px] font-medium transition-colors {% if active_nav == 'blends' %}bg-[#F0F0EC] text-[#141413]{% else %}text-[#575752] hover:text-[#141413] hover:bg-[#F7F7F5]{% endif %}">Blends</a>
+          <a href="/settings" class="px-3 py-1.5 rounded-lg text-[13px] font-medium transition-colors {% if active_nav == 'settings' %}bg-[#F0F0EC] text-[#141413]{% else %}text-[#575752] hover:text-[#141413] hover:bg-[#F7F7F5]{% endif %}">Settings</a>
+        </nav>
       </div>
-      AirScrobble
-    </a>
-    <nav class="flex items-center gap-3">
-      <a href="/settings" class="px-4 py-2 bg-white rounded-full text-sm font-bold text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100 transition bubbly-shadow">Settings</a>
-      <a href="/logout" class="px-4 py-2 rounded-full text-sm font-bold text-zinc-400 hover:text-zinc-600 transition">Log Out</a>
-    </nav>
+      <a href="/logout" class="text-[13px] font-medium text-[#575752] hover:text-[#141413] transition-colors">Sign out</a>
+    </div>
   </header>
   {% endif %}
-  <main class="w-full max-w-xl mx-auto px-6 flex-grow {% block main_class %}py-8{% endblock %}">
+  <main class="w-full max-w-5xl mx-auto px-5 py-7 flex-1">
     {% block content %}{% endblock %}
   </main>
 </body>
 </html>
-

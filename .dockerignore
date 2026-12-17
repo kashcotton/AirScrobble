@@ -1,0 +1,10 @@
+.git
+.env
+.venv
+.build
+*.app
+data
+browser_data
+spotify_config
+local_files
+__pycache__

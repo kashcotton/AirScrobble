@@ -1,0 +1,620 @@
+from __future__ import annotations
+
+import logging
+import re
+import threading
+import time
+import unicodedata
+import urllib.parse
+from pathlib import Path
+from typing import Any, Callable, Optional
+
+import requests
+
+import storage
+
+log = logging.getLogger("airscrobble.spotify")
+
+BROWSER_DATA_DIR = Path("browser_data")
+EXTENSIONS_DIR = Path("/app/extensions")
+
+USER_AGENT = (
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+)
+
+AD_BLOCK_PATTERNS = (
+    "spclient.wg.spotify.com/ad-logic",
+    "spclient.wg.spotify.com/ads",
+    "spclient.wg.spotify.com/gabo-receiver-service",
+    "adeventtracker.spotify.com",
+    "audio-ak-spotify-com.akamaized.net/audio/",
+    "audio4-fa.scdn.co/audio/ad",
+    "heads-fa.spotify.com/ads",
+    "doubleclick.net",
+    "googlesyndication.com",
+    "googletagmanager.com",
+    "google-analytics.com",
+    "pubads.g.doubleclick.net",
+    "adservice.google.com",
+    "/ad-logic/",
+    "/ads/",
+    "ads-api",
+)
+
+AD_SUPPRESS_INIT_SCRIPT = """
+(() => {
+  const style = document.createElement('style');
+  style.textContent = `
+    [data-testid="upgrade-button"],
+    [data-testid="billboard-ad"],
+    [data-testid="ad-slot-container"],
+    [data-testid="hpto-parent-container"],
+    aside[aria-label*="Upgrade"] { display: none !important; }
+  `;
+  if (document.head) document.head.appendChild(style);
+  else document.addEventListener('DOMContentLoaded', () => document.head && document.head.appendChild(style));
+})();
+"""
+
+
+def normalize_text(value: str) -> str:
+    text = unicodedata.normalize("NFKD", value or "").encode("ascii", "ignore").decode("ascii")
+    text = text.lower()
+    text = re.sub(r"\s*[\(\[].*?(feat\.?|ft\.?|remaster|deluxe|bonus|version|edit|explicit).*?[\)\]]", "", text)
+    text = re.sub(r"\b(feat\.?|ft\.?)\s+.*$", "", text)
+    text = re.sub(r"[^a-z0-9\s]", " ", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def score_track_candidate(title: str, artist: str, candidate: dict[str, Any]) -> float:
+    target_title = normalize_text(title)
+    target_artist = normalize_text(artist)
+    cand_title = normalize_text(candidate.get("name", ""))
+    cand_artists = [normalize_text(a.get("name", "")) for a in candidate.get("artists", [])]
+
+    if not cand_title or not cand_artists:
+        return 0.0
+
+    title_score = 0.0
+    if cand_title == target_title:
+        title_score = 1.0
+    elif target_title in cand_title or cand_title in target_title:
+        title_score = 0.78
+    else:
+        t_words = set(target_title.split())
+        c_words = set(cand_title.split())
+        if t_words and c_words:
+            title_score = len(t_words & c_words) / max(len(t_words), len(c_words))
+
+    artist_score = 0.0
+    for ca in cand_artists:
+        if ca == target_artist:
+            artist_score = 1.0
+            break
+        if target_artist in ca or ca in target_artist:
+            artist_score = max(artist_score, 0.8)
+        else:
+            a_words = set(target_artist.split())
+            c_words = set(ca.split())
+            if a_words and c_words:
+                artist_score = max(artist_score, len(a_words & c_words) / max(len(a_words), len(c_words)))
+
+    return title_score * 0.62 + artist_score * 0.38
+
+
+def parse_playlist_id(raw: str) -> Optional[str]:
+    value = (raw or "").strip()
+    if value.startswith("spotify:playlist:"):
+        value = value.split("spotify:playlist:", 1)[1]
+    elif "open.spotify.com" in value:
+        parsed = urllib.parse.urlparse(value)
+        parts = [p for p in parsed.path.split("/") if p]
+        if "playlist" in parts:
+            idx = parts.index("playlist")
+            if idx + 1 < len(parts):
+                value = parts[idx + 1]
+    if re.fullmatch(r"[A-Za-z0-9]{22}", value):
+        return value
+    return None
+
+
+def parse_mmss(text: str) -> int:
+    cleaned = (text or "").strip()
+    parts = cleaned.split(":")
+    try:
+        if len(parts) == 2:
+            return int(parts[0]) * 60 + int(parts[1])
+        if len(parts) == 3:
+            return int(parts[0]) * 3600 + int(parts[1]) * 60 + int(parts[2])
+    except ValueError:
+        return 0
+    return 0
+
+
+def discover_extensions() -> list[str]:
+    if not EXTENSIONS_DIR.exists():
+        return []
+    found: list[str] = []
+    for child in sorted(EXTENSIONS_DIR.iterdir()):
+        if child.is_dir() and (child / "manifest.json").exists():
+            found.append(str(child))
+    return found
+
+
+class SpotifyPlayer:
+    BASE_URL = "https://open.spotify.com"
+
+    def __init__(self) -> None:
+        self._pw = None
+        self._ctx = None
+        self._page = None
+        self._access_token: Optional[str] = None
+        self._token_at: float = 0.0
+        self._client_token: Optional[str] = None
+        self._client_token_exp: float = 0.0
+        self._device_id: Optional[str] = None
+        self._track_cache: dict[tuple[str, str], tuple[str, str]] = {}
+        self._lock = threading.Lock()
+        self._http = requests.Session()
+        self._session_expired = False
+
+    def _on_route(self, route) -> None:
+        url = route.request.url.lower()
+        for pattern in AD_BLOCK_PATTERNS:
+            if pattern in url:
+                route.abort()
+                return
+        route.continue_()
+
+    def _on_request(self, req) -> None:
+        url = req.url
+        if "api.spotify.com" in url or "api-partner.spotify.com" in url:
+            auth = req.headers.get("authorization", "")
+            if auth.startswith("Bearer ") and len(auth) > 40:
+                self._access_token = auth
+                self._token_at = time.monotonic()
+
+    def launch(self) -> None:
+        from playwright.sync_api import sync_playwright
+
+        self._session_expired = False
+        BROWSER_DATA_DIR.mkdir(parents=True, exist_ok=True)
+        for lock_file in BROWSER_DATA_DIR.glob("Singleton*"):
+            try:
+                lock_file.unlink()
+            except OSError:
+                pass
+
+        extensions = discover_extensions()
+        args = [
+            "--autoplay-policy=no-user-gesture-required",
+            "--disable-blink-features=AutomationControlled",
+            "--no-sandbox",
+            "--disable-dev-shm-usage",
+            "--disable-gpu",
+            "--window-size=1280,800",
+        ]
+        if extensions:
+            joined = ",".join(extensions)
+            args.append(f"--disable-extensions-except={joined}")
+            args.append(f"--load-extension={joined}")
+            log.info("Loaded Chromium extensions: %s", joined)
+
+        self._pw = sync_playwright().start()
+        launch_kwargs = {
+            "user_data_dir": str(BROWSER_DATA_DIR),
+            "headless": False,
+            "user_agent": USER_AGENT,
+            "args": args,
+            "viewport": {"width": 1280, "height": 800},
+            "ignore_default_args": ["--enable-automation"],
+        }
+        try:
+            self._ctx = self._pw.chromium.launch_persistent_context(channel="chrome", **launch_kwargs)
+        except Exception:
+            self._ctx = self._pw.chromium.launch_persistent_context(**launch_kwargs)
+        self._ctx.add_init_script(AD_SUPPRESS_INIT_SCRIPT)
+        self._page = self._ctx.pages[0] if self._ctx.pages else self._ctx.new_page()
+        self._page.route("**/*", self._on_route)
+        self._page.on("request", self._on_request)
+
+        sp_dc = storage.get_config("spotify_sp_dc")
+        if sp_dc:
+            self._ctx.add_cookies(
+                [
+                    {
+                        "name": "sp_dc",
+                        "value": sp_dc,
+                        "domain": ".spotify.com",
+                        "path": "/",
+                        "secure": True,
+                        "httpOnly": True,
+                    }
+                ]
+            )
+
+        self._page.goto(self.BASE_URL, wait_until="domcontentloaded", timeout=60_000)
+        self._wait_for_session_ready()
+        self._sync_rotated_sp_dc()
+
+    def _wait_for_session_ready(self) -> None:
+        if not self._page:
+            return
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline:
+            if self._access_token:
+                storage.set_token_health("spotify", True, "Connected")
+                return
+            try:
+                login_btn = self._page.locator('[data-testid="login-button"]').first
+                if login_btn.is_visible(timeout=500):
+                    self._session_expired = True
+                    storage.set_token_health(
+                        "spotify",
+                        False,
+                        "sp_dc cookie expired or invalid. Paste a fresh sp_dc in Settings.",
+                    )
+                    log.warning("Spotify web player shows logged-out state.")
+                    return
+            except Exception:
+                pass
+            time.sleep(1)
+
+        if self._access_token:
+            storage.set_token_health("spotify", True, "Connected")
+
+    def _sync_rotated_sp_dc(self) -> None:
+        if not self._ctx:
+            return
+        try:
+            cookies = self._ctx.cookies(["https://open.spotify.com"])
+            for c in cookies:
+                if c.get("name") == "sp_dc" and c.get("value"):
+                    current = storage.get_config("spotify_sp_dc")
+                    if c["value"] != current:
+                        storage.set_config("spotify_sp_dc", c["value"])
+                        log.info("Persisted rotated sp_dc cookie.")
+                    return
+        except Exception:
+            pass
+
+    def shutdown(self) -> None:
+        for obj, method in (
+            (self._page, "close"),
+            (self._ctx, "close"),
+            (self._pw, "stop"),
+        ):
+            if obj is not None:
+                try:
+                    getattr(obj, method)()
+                except Exception:
+                    pass
+        self._page = None
+        self._ctx = None
+        self._pw = None
+        self._access_token = None
+        self._device_id = None
+
+    def is_alive(self) -> bool:
+        if self._session_expired:
+            return False
+        if not self._page:
+            return False
+        try:
+            return self._page.evaluate("() => document.readyState") in ("complete", "interactive")
+        except Exception:
+            return False
+
+    def _get_client_credentials_token(self) -> Optional[str]:
+        cid = storage.get_config("spotify_client_id")
+        secret = storage.get_config("spotify_client_secret")
+        if not cid or not secret:
+            return None
+        if self._client_token and time.monotonic() < self._client_token_exp:
+            return self._client_token
+        try:
+            r = self._http.post(
+                "https://accounts.spotify.com/api/token",
+                data={"grant_type": "client_credentials"},
+                auth=(cid, secret),
+                timeout=10,
+            )
+            if r.status_code == 200:
+                payload = r.json()
+                token = payload.get("access_token")
+                if token:
+                    self._client_token = f"Bearer {token}"
+                    self._client_token_exp = time.monotonic() + max(60, int(payload.get("expires_in", 3600)) - 120)
+                    return self._client_token
+        except Exception as exc:
+            log.warning("Spotify client credentials error: %s", exc)
+        return None
+
+    def get_search_token(self) -> Optional[str]:
+        if self._access_token and (time.monotonic() - self._token_at) < 2400:
+            return self._access_token
+        return self._get_client_credentials_token() or self._access_token
+
+    def search_track(self, title: str, artist: str) -> Optional[tuple[str, str]]:
+        key = (normalize_text(title), normalize_text(artist))
+        if key in self._track_cache:
+            return self._track_cache[key]
+
+        token = self.get_search_token()
+        if not token:
+            return None
+
+        queries = [
+            f'track:"{title}" artist:"{artist}"',
+            f"{title} {artist}",
+        ]
+        best_id: Optional[str] = None
+        best_uri: Optional[str] = None
+        best_score = 0.0
+
+        for q in queries:
+            try:
+                r = self._http.get(
+                    "https://api.spotify.com/v1/search",
+                    headers={"Authorization": token},
+                    params={"q": q, "type": "track", "limit": 6},
+                    timeout=10,
+                )
+                if r.status_code == 401:
+                    self._access_token = None
+                    token = self._get_client_credentials_token()
+                    if not token:
+                        return None
+                    continue
+                if r.status_code != 200:
+                    continue
+                items = r.json().get("tracks", {}).get("items", [])
+                for item in items:
+                    sc = score_track_candidate(title, artist, item)
+                    if sc > best_score:
+                        best_score = sc
+                        best_id = item.get("id")
+                        best_uri = item.get("uri")
+                if best_score >= 0.85:
+                    break
+            except Exception as exc:
+                log.warning("Spotify search error: %s", exc)
+
+        if best_id and best_uri and best_score >= 0.45:
+            if len(self._track_cache) >= 500:
+                self._track_cache.clear()
+            self._track_cache[key] = (best_id, best_uri)
+            return best_id, best_uri
+        return None
+
+    def _is_playing_ad(self) -> bool:
+        if not self._page:
+            return False
+        try:
+            return bool(
+                self._page.evaluate(
+                    """() => {
+                        const widget = document.querySelector('[data-testid="now-playing-widget"]');
+                        if (!widget) return false;
+                        const label = (widget.getAttribute('aria-label') || '').toLowerCase();
+                        const text = (widget.textContent || '').toLowerCase();
+                        return label.includes('advertisement') || text.includes('advertisement') || text.includes('spotify ad');
+                    }"""
+                )
+            )
+        except Exception:
+            return False
+
+    def _playback_seconds(self) -> int:
+        if not self._page:
+            return 0
+        try:
+            pos = self._page.locator('[data-testid="playback-position"]').first
+            if pos.is_visible(timeout=500):
+                return parse_mmss(pos.inner_text(timeout=500))
+        except Exception:
+            pass
+        return 0
+
+    def _ensure_unmuted(self) -> None:
+        if not self._page:
+            return
+        try:
+            mute_btn = self._page.locator('[data-testid="volume-bar-toggle-mute-button"]').first
+            if mute_btn.is_visible(timeout=1000):
+                label = (mute_btn.get_attribute("aria-label") or "").lower()
+                if "unmute" in label:
+                    mute_btn.click(timeout=2000)
+        except Exception:
+            pass
+
+    def _click_track_play(self) -> bool:
+        if not self._page:
+            return False
+        selectors = [
+            '[data-testid="action-bar-row"] [data-testid="play-button"]',
+            'main [data-testid="play-button"]',
+            'main button[aria-label^="Play"]',
+        ]
+        for sel in selectors:
+            try:
+                btn = self._page.locator(sel).first
+                btn.wait_for(state="visible", timeout=8000)
+                btn.scroll_into_view_if_needed(timeout=3000)
+                btn.click(timeout=3000)
+                return True
+            except Exception:
+                continue
+        return False
+
+    def play_track_free(
+        self,
+        track_id: str,
+        target_seconds: int,
+        stop_event: threading.Event,
+        on_progress: Optional[Callable[[int, str], None]] = None,
+    ) -> bool:
+        if not self._page:
+            return False
+
+        with self._lock:
+            target_url = f"{self.BASE_URL}/track/{track_id}"
+            try:
+                self._page.goto(target_url, wait_until="domcontentloaded", timeout=30_000)
+            except Exception as exc:
+                log.warning("Failed loading track page %s: %s", track_id, exc)
+                return False
+
+            if not self._click_track_play():
+                log.warning("Could not trigger play button on %s", target_url)
+                return False
+
+            self._ensure_unmuted()
+            self._sync_rotated_sp_dc()
+
+            started = time.monotonic()
+            max_wait = max(target_seconds + 75, 110)
+            played_seconds = 0
+            last_pos = -1
+            stalled_ticks = 0
+
+            while not stop_event.is_set() and (time.monotonic() - started) < max_wait:
+                if self._is_playing_ad():
+                    if on_progress:
+                        on_progress(played_seconds, "Waiting for ad")
+                    time.sleep(2)
+                    continue
+
+                pos = self._playback_seconds()
+                if pos > last_pos and pos > 0:
+                    played_seconds = max(played_seconds, pos)
+                    stalled_ticks = 0
+                elif pos == last_pos and pos > 0:
+                    stalled_ticks += 1
+                    if stalled_ticks == 4:
+                        self._click_track_play()
+                else:
+                    stalled_ticks += 1
+
+                last_pos = pos
+                if on_progress:
+                    on_progress(played_seconds, "Streaming on Spotify Free")
+
+                if played_seconds >= target_seconds:
+                    return True
+
+                if stalled_ticks >= 12 and played_seconds == 0:
+                    return False
+
+                stop_event.wait(timeout=1.5)
+
+            return played_seconds >= min(target_seconds, 30)
+
+    def play_track_premium_api(self, track_uri: str) -> bool:
+        token = self._access_token
+        if not token:
+            return False
+        try:
+            if not self._device_id:
+                r = self._http.get(
+                    "https://api.spotify.com/v1/me/player/devices",
+                    headers={"Authorization": token},
+                    timeout=8,
+                )
+                if r.status_code == 200:
+                    devices = r.json().get("devices", [])
+                    active = next((d for d in devices if d.get("is_active")), None)
+                    chosen = active or (devices[0] if devices else None)
+                    if chosen:
+                        self._device_id = chosen["id"]
+            params = {"device_id": self._device_id} if self._device_id else {}
+            res = self._http.put(
+                "https://api.spotify.com/v1/me/player/play",
+                headers={"Authorization": token},
+                params=params,
+                json={"uris": [track_uri]},
+                timeout=8,
+            )
+            return res.status_code in (200, 202, 204)
+        except Exception as exc:
+            log.warning("Premium play API failed: %s", exc)
+            return False
+
+    def pause(self) -> None:
+        if not self._page:
+            return
+        with self._lock:
+            try:
+                btn = self._page.locator(
+                    'button[data-testid="control-button-playpause"][aria-label="Pause"], '
+                    'button[data-testid="control-button-pause"]'
+                ).first
+                if btn.is_visible(timeout=1500):
+                    btn.click(timeout=2000)
+            except Exception:
+                pass
+
+    def fetch_playlist(self, playlist_id: str) -> dict[str, Any]:
+        token = self.get_search_token()
+        if not token:
+            raise RuntimeError("Spotify session token is not ready yet.")
+        r = self._http.get(
+            f"https://api.spotify.com/v1/playlists/{playlist_id}",
+            headers={"Authorization": token},
+            params={"fields": "name,tracks.items(track(name,artists(name),album(name,images)))"},
+            timeout=12,
+        )
+        if r.status_code == 401:
+            raise RuntimeError("Spotify token expired.")
+        if r.status_code == 404:
+            raise RuntimeError("Playlist not found or access denied by Spotify.")
+        r.raise_for_status()
+        data = r.json()
+        tracks: list[dict[str, str]] = []
+        for row in data.get("tracks", {}).get("items", []):
+            tr = row.get("track") or {}
+            name = tr.get("name")
+            artists = tr.get("artists") or []
+            if not name or not artists:
+                continue
+            artist_name = ", ".join(a.get("name", "") for a in artists if a.get("name"))
+            images = (tr.get("album") or {}).get("images") or []
+            art = images[-1]["url"] if images else ""
+            tracks.append(
+                {
+                    "track": name,
+                    "artist": artist_name,
+                    "album": (tr.get("album") or {}).get("name", ""),
+                    "artwork": art,
+                    "apple_url": "https://music.apple.com/search?"
+                    + urllib.parse.urlencode({"term": f"{artist_name} {name}"}),
+                }
+            )
+        return {"name": data.get("name", "Spotify Blend"), "tracks": tracks}
+
+    def test_session(self, sp_dc: str) -> dict[str, Any]:
+        if not sp_dc:
+            return {"ok": False, "error": "sp_dc cookie is required."}
+        token = self.get_search_token()
+        if token and self._access_token:
+            try:
+                r = self._http.get(
+                    "https://api.spotify.com/v1/me",
+                    headers={"Authorization": self._access_token},
+                    timeout=8,
+                )
+                if r.status_code == 200:
+                    me = r.json()
+                    return {
+                        "ok": True,
+                        "account": me.get("display_name") or me.get("id") or "Spotify user",
+                        "product": me.get("product", "free"),
+                    }
+            except Exception:
+                pass
+        return {
+            "ok": True,
+            "account": "Saved (will verify on next worker cycle)",
+            "product": "free",
+        }

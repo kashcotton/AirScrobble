@@ -1,0 +1,143 @@
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+import app
+import sources
+import spotify_worker
+import storage
+
+
+class AirScrobbleTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        db_patch = patch.object(storage, "DB_PATH", Path(folder.name) / "test.db")
+        db_patch.start()
+        self.addCleanup(db_patch.stop)
+        storage.db_init()
+
+    def test_config_and_source_modes(self):
+        with patch.dict(os.environ, {"LASTFM_USERNAME": "env_user"}, clear=True):
+            storage.set_config("source_mode", "lastfm")
+            storage.set_config("lastfm_api_key", "k")
+            storage.set_config("spotify_sp_dc", "spdc_val")
+            cfg = storage.get_all_config()
+            self.assertTrue(storage.is_configured(cfg))
+            self.assertEqual(cfg["lastfm_username"], "env_user")
+            self.assertEqual(cfg["min_stream_seconds"], "42")
+
+            storage.set_config("source_mode", "apple_music")
+            storage.set_config("apple_mode", "web")
+            storage.set_config("apple_user_token", "mut_123")
+            self.assertTrue(storage.is_configured())
+
+    def test_queue_lifecycle(self):
+        first = storage.enqueue_track("apple_music", "Nights", "Frank Ocean", dedupe_key="am:1")
+        dup = storage.enqueue_track("apple_music", "Nights", "Frank Ocean", dedupe_key="am:1")
+        self.assertIsNotNone(first)
+        self.assertIsNone(dup)
+
+        claimed = storage.claim_next_pending()
+        self.assertEqual(claimed["id"], first)
+        self.assertEqual(claimed["status"], "playing")
+
+        storage.finish_queue_item(first, "failed", error="timeout")
+        self.assertEqual(storage.queue_stats()["failed"], 1)
+
+        self.assertTrue(storage.retry_queue_item(first))
+        self.assertEqual(storage.queue_stats()["pending"], 1)
+
+    def test_apple_music_rolling_diff(self):
+        http = Mock()
+        client = sources.AppleMusicClient(http=http)
+        cfg = {
+            "apple_mode": "web",
+            "apple_dev_token": "dev_jwt",
+            "apple_user_token": "user_tok",
+        }
+
+        def make_resp(items):
+            r = Mock()
+            r.status_code = 200
+            r.json.return_value = {"data": items}
+            r.raise_for_status = Mock()
+            return r
+
+        http.get.return_value = make_resp([
+            {"id": "2", "attributes": {"name": "Song B", "artistName": "Artist B"}},
+            {"id": "1", "attributes": {"name": "Song A", "artistName": "Artist A"}},
+        ])
+        seeded = client.poll_new_tracks(cfg)
+        self.assertEqual(seeded, [])
+
+        http.get.return_value = make_resp([
+            {"id": "4", "attributes": {"name": "Song D", "artistName": "Artist D"}},
+            {"id": "3", "attributes": {"name": "Song C", "artistName": "Artist C"}},
+            {"id": "2", "attributes": {"name": "Song B", "artistName": "Artist B"}},
+        ])
+        new_tracks = client.poll_new_tracks(cfg)
+        self.assertEqual([t.track for t in new_tracks], ["Song C", "Song D"])
+
+    def test_lastfm_now_playing_and_catchup(self):
+        http = Mock()
+        client = sources.LastFmClient(http=http)
+        resp = Mock()
+        resp.raise_for_status = Mock()
+        resp.json.return_value = {
+            "recenttracks": {
+                "track": [
+                    {
+                        "@attr": {"nowplaying": "true"},
+                        "name": "Pink + White",
+                        "artist": {"#text": "Frank Ocean"},
+                        "album": {"#text": "Blonde"},
+                        "image": [{"#text": "https://img/art.jpg"}],
+                    }
+                ]
+            }
+        }
+        http.get.return_value = resp
+        found = client.poll_tracks("key", "user", catchup=False)
+        self.assertEqual(len(found), 1)
+        self.assertEqual(found[0].track, "Pink + White")
+
+    def test_spotify_scoring_and_parsers(self):
+        good = {"name": "Nights", "artists": [{"name": "Frank Ocean"}]}
+        bad = {"name": "Nights (Karaoke Tribute)", "artists": [{"name": "Cover Band"}]}
+        self.assertGreater(
+            spotify_worker.score_track_candidate("Nights", "Frank Ocean", good),
+            spotify_worker.score_track_candidate("Nights", "Frank Ocean", bad),
+        )
+        self.assertEqual(
+            spotify_worker.parse_playlist_id("https://open.spotify.com/playlist/37i9dQZF1EJabc12345678?si=xyz"),
+            "37i9dQZF1EJabc12345678",
+        )
+        self.assertEqual(spotify_worker.parse_mmss("1:05"), 65)
+
+    def test_flask_api_and_webhook(self):
+        client = app.app.test_client()
+        self.assertEqual(client.get("/api/status").status_code, 401)
+        self.assertEqual(client.post("/api/scrobble", json={"track": "A", "artist": "B"}).status_code, 401)
+
+        token = storage.get_config("webhook_token")
+        res = client.post(
+            "/api/scrobble",
+            headers={"Authorization": f"Bearer {token}"},
+            json={"track": "Ivy", "artist": "Frank Ocean"},
+        )
+        self.assertEqual(res.status_code, 200)
+        self.assertTrue(res.json["queued"])
+
+        with client.session_transaction() as sess:
+            sess["authed"] = True
+        status = client.get("/api/status")
+        self.assertEqual(status.status_code, 200)
+        self.assertEqual(status.json["stats"]["pending"], 1)
+        self.assertEqual(len(client.get("/api/queue").json["items"]), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
