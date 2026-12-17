@@ -67,11 +67,30 @@ def normalize_text(value: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+def _split_artists(artist: str) -> list[str]:
+    raw = (artist or "").strip()
+    if not raw:
+        return []
+    parts = re.split(r"\s*(?:,|&|;|\bx\b|\band\b|feat\.?|ft\.?|featuring)\s*", raw, flags=re.IGNORECASE)
+    cleaned = [normalize_text(p) for p in parts if normalize_text(p)]
+    full = normalize_text(raw)
+    if full and full not in cleaned:
+        cleaned.insert(0, full)
+    return cleaned
+
+
+def _clean_search_terms(title: str, artist: str) -> tuple[str, str]:
+    clean_t = re.sub(r"\s*[\(\[].*?[\)\]]", "", title or "").replace('"', "").strip() or (title or "").strip()
+    parts = re.split(r"\s*(?:,|&|;|\bx\b|feat\.?|ft\.?|featuring)\s*", artist or "", flags=re.IGNORECASE)
+    primary_a = (parts[0] if parts and parts[0].strip() else (artist or "")).replace('"', "").strip()
+    return clean_t, primary_a
+
+
 def score_track_candidate(title: str, artist: str, candidate: dict[str, Any]) -> float:
     target_title = normalize_text(title)
-    target_artist = normalize_text(artist)
+    target_artists = _split_artists(artist)
     cand_title = normalize_text(candidate.get("name", ""))
-    cand_artists = [normalize_text(a.get("name", "")) for a in candidate.get("artists", [])]
+    cand_artists = [normalize_text(a.get("name", "")) for a in candidate.get("artists", []) if normalize_text(a.get("name", ""))]
 
     if not cand_title or not cand_artists:
         return 0.0
@@ -79,8 +98,8 @@ def score_track_candidate(title: str, artist: str, candidate: dict[str, Any]) ->
     title_score = 0.0
     if cand_title == target_title:
         title_score = 1.0
-    elif target_title in cand_title or cand_title in target_title:
-        title_score = 0.78
+    elif target_title and (target_title in cand_title or cand_title in target_title):
+        title_score = 0.82
     else:
         t_words = set(target_title.split())
         c_words = set(cand_title.split())
@@ -88,17 +107,20 @@ def score_track_candidate(title: str, artist: str, candidate: dict[str, Any]) ->
             title_score = len(t_words & c_words) / max(len(t_words), len(c_words))
 
     artist_score = 0.0
-    for ca in cand_artists:
-        if ca == target_artist:
-            artist_score = 1.0
+    for ta in target_artists:
+        for ca in cand_artists:
+            if ca == ta:
+                artist_score = 1.0
+                break
+            if ta in ca or ca in ta:
+                artist_score = max(artist_score, 0.85)
+            else:
+                a_words = set(ta.split())
+                c_words = set(ca.split())
+                if a_words and c_words:
+                    artist_score = max(artist_score, len(a_words & c_words) / max(len(a_words), len(c_words)))
+        if artist_score >= 1.0:
             break
-        if target_artist in ca or ca in target_artist:
-            artist_score = max(artist_score, 0.8)
-        else:
-            a_words = set(target_artist.split())
-            c_words = set(ca.split())
-            if a_words and c_words:
-                artist_score = max(artist_score, len(a_words & c_words) / max(len(a_words), len(c_words)))
 
     return title_score * 0.62 + artist_score * 0.38
 
@@ -166,6 +188,7 @@ class SpotifyPlayer:
         self._ctx = None
         self._page = None
         self._access_token: Optional[str] = None
+        self._web_client_token: Optional[str] = None
         self._token_at: float = 0.0
         self._client_token: Optional[str] = None
         self._client_token_exp: float = 0.0
@@ -190,6 +213,19 @@ class SpotifyPlayer:
             if auth.startswith("Bearer ") and len(auth) > 40:
                 self._access_token = auth
                 self._token_at = time.monotonic()
+            ct = req.headers.get("client-token", "")
+            if ct and len(ct) > 20:
+                self._web_client_token = ct
+
+    def _api_headers(self, token: str) -> dict[str, str]:
+        headers = {
+            "Authorization": token,
+            "Accept": "application/json",
+            "User-Agent": USER_AGENT,
+        }
+        if self._web_client_token and token == self._access_token:
+            headers["client-token"] = self._web_client_token
+        return headers
 
     def launch(self) -> None:
         from playwright.sync_api import sync_playwright
@@ -368,6 +404,114 @@ class SpotifyPlayer:
             return self._access_token
         return self._get_client_credentials_token() or self._access_token
 
+    def _search_via_songlink(self, title: str, artist: str) -> Optional[tuple[str, str]]:
+        clean_t, primary_a = _clean_search_terms(title, artist)
+        try:
+            ir = self._http.get(
+                "https://itunes.apple.com/search",
+                params={"media": "music", "entity": "song", "limit": 5, "term": f"{primary_a} {clean_t}"},
+                timeout=8,
+            )
+            if ir.status_code != 200:
+                return None
+            results = ir.json().get("results") or []
+            best_url = ""
+            best_sc = 0.0
+            for r_item in results:
+                cand = {
+                    "name": r_item.get("trackName", ""),
+                    "artists": [{"name": r_item.get("artistName", "")}],
+                }
+                sc = score_track_candidate(title, artist, cand)
+                if sc > best_sc and r_item.get("trackViewUrl"):
+                    best_sc = sc
+                    best_url = r_item["trackViewUrl"]
+            if not best_url or best_sc < 0.55:
+                return None
+            sr = self._http.get(
+                "https://api.song.link/v1-alpha.1/links",
+                params={"url": best_url},
+                timeout=10,
+            )
+            if sr.status_code != 200:
+                return None
+            sp_url = ((sr.json().get("linksByPlatform") or {}).get("spotify") or {}).get("url") or ""
+            tid = parse_track_id(sp_url)
+            if tid:
+                log.info("Matched via Songlink: %s — %s (%s)", title, artist, tid)
+                return tid, f"spotify:track:{tid}"
+        except Exception as exc:
+            log.debug("Songlink fallback failed for %s — %s: %s", title, artist, exc)
+        return None
+
+    def _search_via_browser_ui(self, title: str, artist: str) -> Optional[tuple[str, str]]:
+        if not self._page:
+            return None
+        clean_t, primary_a = _clean_search_terms(title, artist)
+        query = f"{clean_t} {primary_a}".strip()
+        if not query:
+            return None
+        search_url = f"{self.BASE_URL}/search/{urllib.parse.quote(query)}/tracks"
+        try:
+            self._page.goto(search_url, wait_until="domcontentloaded", timeout=25_000)
+            try:
+                self._page.locator('[data-testid="tracklist-row"], a[href*="/track/"]').first.wait_for(
+                    state="visible", timeout=10_000
+                )
+            except Exception:
+                return None
+            rows = self._page.evaluate(
+                """() => {
+                    const out = [];
+                    const seen = new Set();
+                    const rowEls = document.querySelectorAll('[data-testid="tracklist-row"]');
+                    for (const row of rowEls) {
+                        const link = row.querySelector('a[href*="/track/"]');
+                        if (!link) continue;
+                        const href = link.getAttribute('href') || '';
+                        const m = href.match(/\\/track\\/([A-Za-z0-9]{22})/);
+                        if (!m || seen.has(m[1])) continue;
+                        seen.add(m[1]);
+                        const name = (link.textContent || '').trim();
+                        const artistLinks = Array.from(row.querySelectorAll('a[href*="/artist/"]'))
+                            .map(a => (a.textContent || '').trim())
+                            .filter(Boolean);
+                        out.push({ id: m[1], name, artists: artistLinks });
+                        if (out.length >= 8) break;
+                    }
+                    if (!out.length) {
+                        const links = document.querySelectorAll('a[href*="/track/"]');
+                        for (const link of links) {
+                            const href = link.getAttribute('href') || '';
+                            const m = href.match(/\\/track\\/([A-Za-z0-9]{22})/);
+                            if (!m || seen.has(m[1])) continue;
+                            seen.add(m[1]);
+                            out.push({ id: m[1], name: (link.textContent || '').trim(), artists: [] });
+                            if (out.length >= 6) break;
+                        }
+                    }
+                    return out;
+                }"""
+            )
+            best_id: Optional[str] = None
+            best_score = 0.0
+            for row in rows or []:
+                tid = row.get("id")
+                if not tid:
+                    continue
+                artists = [{"name": a} for a in (row.get("artists") or [])] or [{"name": primary_a}]
+                cand = {"name": row.get("name", ""), "artists": artists}
+                sc = score_track_candidate(title, artist, cand)
+                if sc > best_score:
+                    best_score = sc
+                    best_id = tid
+            if best_id and best_score >= 0.45:
+                log.info("Matched via Spotify Web UI: %s — %s (%s, score=%.2f)", title, artist, best_id, best_score)
+                return best_id, f"spotify:track:{best_id}"
+        except Exception as exc:
+            log.warning("Spotify Web UI search failed for %s — %s: %s", title, artist, exc)
+        return None
+
     def search_track(self, title: str, artist: str, isrc: str = "") -> Optional[tuple[str, str]]:
         norm_title = normalize_text(title)
         norm_artist = normalize_text(artist)
@@ -383,62 +527,76 @@ class SpotifyPlayer:
         if key in self._track_cache:
             return self._track_cache[key]
 
+        def _remember(result: tuple[str, str]) -> tuple[str, str]:
+            if len(self._track_cache) >= 500:
+                self._track_cache.clear()
+            self._track_cache[key] = result
+            storage.save_spotify_cache(norm_key, result[0], result[1])
+            if isrc_key:
+                storage.save_spotify_cache(isrc_key, result[0], result[1])
+            return result
+
         if clean_isrc:
             isrc_hit = self.search_by_isrc(clean_isrc)
             if isrc_hit:
-                self._track_cache[key] = isrc_hit
-                storage.save_spotify_cache(isrc_key, isrc_hit[0], isrc_hit[1])
-                storage.save_spotify_cache(norm_key, isrc_hit[0], isrc_hit[1])
-                return isrc_hit
+                return _remember(isrc_hit)
 
         token = self.get_search_token()
-        if not token:
-            return None
-
-        queries = [
-            f'track:"{title}" artist:"{artist}"',
-            f"{title} {artist}",
-        ]
-        best_id: Optional[str] = None
-        best_uri: Optional[str] = None
-        best_score = 0.0
-
-        for q in queries:
-            try:
-                r = self._http.get(
-                    "https://api.spotify.com/v1/search",
-                    headers={"Authorization": token},
-                    params={"q": q, "type": "track", "limit": 6},
-                    timeout=10,
+        clean_t, primary_a = _clean_search_terms(title, artist)
+        if token:
+            queries = list(
+                dict.fromkeys(
+                    [
+                        f'track:"{clean_t}" artist:"{primary_a}"',
+                        f"{clean_t} {primary_a}",
+                        f"{title} {artist}",
+                    ]
                 )
-                if r.status_code == 401:
-                    self._access_token = None
-                    token = self._get_client_credentials_token()
-                    if not token:
-                        return None
-                    continue
-                if r.status_code != 200:
-                    continue
-                items = r.json().get("tracks", {}).get("items", [])
-                for item in items:
-                    sc = score_track_candidate(title, artist, item)
-                    if sc > best_score:
-                        best_score = sc
-                        best_id = item.get("id")
-                        best_uri = item.get("uri")
-                if best_score >= 0.85:
-                    break
-            except Exception as exc:
-                log.warning("Spotify search error: %s", exc)
+            )
+            best_id: Optional[str] = None
+            best_uri: Optional[str] = None
+            best_score = 0.0
 
-        if best_id and best_uri and best_score >= 0.45:
-            if len(self._track_cache) >= 500:
-                self._track_cache.clear()
-            self._track_cache[key] = (best_id, best_uri)
-            storage.save_spotify_cache(norm_key, best_id, best_uri)
-            if isrc_key:
-                storage.save_spotify_cache(isrc_key, best_id, best_uri)
-            return best_id, best_uri
+            for q in queries:
+                try:
+                    r = self._http.get(
+                        "https://api.spotify.com/v1/search",
+                        headers=self._api_headers(token),
+                        params={"q": q, "type": "track", "limit": 8},
+                        timeout=10,
+                    )
+                    if r.status_code == 401:
+                        self._access_token = None
+                        token = self._get_client_credentials_token()
+                        if not token:
+                            break
+                        continue
+                    if r.status_code != 200:
+                        log.warning("Spotify API search HTTP %d for query %r", r.status_code, q)
+                        break
+                    items = r.json().get("tracks", {}).get("items", [])
+                    for item in items:
+                        sc = score_track_candidate(title, artist, item)
+                        if sc > best_score:
+                            best_score = sc
+                            best_id = item.get("id")
+                            best_uri = item.get("uri")
+                    if best_score >= 0.85:
+                        break
+                except Exception as exc:
+                    log.warning("Spotify search error: %s", exc)
+
+            if best_id and best_uri and best_score >= 0.45:
+                return _remember((best_id, best_uri))
+
+        songlink_hit = self._search_via_songlink(title, artist)
+        if songlink_hit:
+            return _remember(songlink_hit)
+
+        ui_hit = self._search_via_browser_ui(title, artist)
+        if ui_hit:
+            return _remember(ui_hit)
+
         return None
 
     def _is_playing_ad(self) -> bool:
@@ -682,7 +840,7 @@ class SpotifyPlayer:
         try:
             r = self._http.get(
                 "https://api.spotify.com/v1/search",
-                headers={"Authorization": token},
+                headers=self._api_headers(token),
                 params={"q": f"isrc:{isrc}", "type": "track", "limit": 1},
                 timeout=10,
             )
