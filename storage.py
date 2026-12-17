@@ -71,6 +71,14 @@ ENV_MAP = {
     "tf_strip_remaster": "TF_STRIP_REMASTER",
     "tf_strip_feat": "TF_STRIP_FEAT",
     "tf_strip_video_tags": "TF_STRIP_VIDEO_TAGS",
+    "discord_rpc_enabled": "DISCORD_RPC_ENABLED",
+    "discord_client_id": "DISCORD_CLIENT_ID",
+    "discord_button1_enabled": "DISCORD_BUTTON1_ENABLED",
+    "discord_button1_label": "DISCORD_BUTTON1_LABEL",
+    "discord_button1_platform": "DISCORD_BUTTON1_PLATFORM",
+    "discord_button2_enabled": "DISCORD_BUTTON2_ENABLED",
+    "discord_button2_label": "DISCORD_BUTTON2_LABEL",
+    "discord_button2_url": "DISCORD_BUTTON2_URL",
 }
 
 DEFAULTS = {
@@ -99,6 +107,14 @@ DEFAULTS = {
     "tf_strip_remaster": "0",
     "tf_strip_feat": "0",
     "tf_strip_video_tags": "1",
+    "discord_rpc_enabled": "0",
+    "discord_client_id": "",
+    "discord_button1_enabled": "1",
+    "discord_button1_label": "Listen to Track",
+    "discord_button1_platform": "spotify",
+    "discord_button2_enabled": "1",
+    "discord_button2_label": "AirScrobble on GitHub",
+    "discord_button2_url": "https://github.com/kashcotton/AirScrobble",
 }
 
 

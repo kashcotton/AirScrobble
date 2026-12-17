@@ -36,6 +36,7 @@ from flask import (
 )
 from werkzeug.middleware.proxy_fix import ProxyFix
 
+import discord_rpc
 import pipeline
 import security
 import sources
@@ -96,7 +97,20 @@ _plex_client = sources.PlexSourceClient()
 _jellyfin_client = sources.JellyfinSourceClient()
 _subsonic_client = sources.SubsonicSourceClient()
 _maloja_client = sources.MalojaClient()
+_discord_ipc = discord_rpc.DiscordIPCClient()
 _spotify_player = spotify_worker.SpotifyPlayer()
+
+
+def _sync_local_discord_rpc() -> None:
+    try:
+        cfg = storage.get_all_config()
+        if cfg.get("discord_rpc_enabled") == "1" and cfg.get("discord_client_id"):
+            act = discord_rpc.build_activity_payload(storage.db_get_status(), cfg)
+            _discord_ipc.set_activity(cfg["discord_client_id"], act)
+        else:
+            _discord_ipc.close()
+    except Exception:
+        pass
 
 
 def notify_state_change() -> None:
@@ -104,6 +118,7 @@ def notify_state_change() -> None:
     with _state_cond:
         _state_version += 1
         _state_cond.notify_all()
+    threading.Thread(target=_sync_local_discord_rpc, daemon=True, name="discord-rpc").start()
 
 
 def _pre_resolve_async(track: str, artist: str, isrc: str = "") -> None:
@@ -1707,8 +1722,63 @@ def api_pipeline_overview():
             },
             "transformers": storage.list_transformers(),
             "dlq": storage.dlq_list(limit=100),
+            "discord": {
+                "enabled": cfg.get("discord_rpc_enabled") == "1",
+                "client_id": cfg.get("discord_client_id", ""),
+                "button1_enabled": cfg.get("discord_button1_enabled", "1") == "1",
+                "button1_label": cfg.get("discord_button1_label", "Listen to Track"),
+                "button1_platform": cfg.get("discord_button1_platform", "spotify"),
+                "button2_enabled": cfg.get("discord_button2_enabled", "1") == "1",
+                "button2_label": cfg.get("discord_button2_label", "AirScrobble on GitHub"),
+                "button2_url": cfg.get("discord_button2_url", "https://github.com/kashcotton/AirScrobble"),
+                "presence_url": f"{base_url}/api/discord/presence?token={cfg.get('badge_token', '')}",
+            },
         }
     )
+
+
+@app.route("/api/discord/presence")
+def api_discord_presence():
+    expected = storage.get_config("badge_token")
+    provided = request.args.get("token", "").strip()
+    if g.user is None and (not expected or not hmac.compare_digest(provided, expected)):
+        return jsonify({"error": "unauthorized"}), 401
+    cfg = storage.get_all_config()
+    enabled = cfg.get("discord_rpc_enabled") == "1"
+    cid = cfg.get("discord_client_id", "").strip()
+    activity = discord_rpc.build_activity_payload(storage.db_get_status(), cfg) if enabled else None
+    return jsonify({"enabled": enabled, "client_id": cid, "activity": activity})
+
+
+@app.route("/api/discord/companion.py")
+@login_required
+def api_discord_companion():
+    cfg = storage.get_all_config()
+    base_url = request.host_url.rstrip("/")
+    script = discord_rpc.generate_companion_script(
+        server_url=base_url,
+        token=cfg.get("badge_token", ""),
+        client_id=cfg.get("discord_client_id", ""),
+    )
+    return Response(
+        script,
+        mimetype="text/x-python",
+        headers={"Content-Disposition": "attachment; filename=airscrobble-rpc.py"},
+    )
+
+
+@app.route("/api/pipeline/discord", methods=["POST"])
+@admin_required
+def api_pipeline_discord():
+    data = request.json or {}
+    for k in ("discord_client_id", "discord_button1_label", "discord_button1_platform", "discord_button2_label", "discord_button2_url"):
+        if k in data:
+            storage.set_config(k, str(data.get(k, "")).strip())
+    for k in ("discord_rpc_enabled", "discord_button1_enabled", "discord_button2_enabled"):
+        if k in data:
+            storage.set_config(k, "1" if data.get(k) else "0")
+    notify_state_change()
+    return jsonify({"ok": True})
 
 
 @app.route("/api/pipeline/sources", methods=["POST"])

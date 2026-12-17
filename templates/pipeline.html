@@ -133,6 +133,72 @@
   {% endif %}
 
   <section class="surface p-6 space-y-5">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="text-base font-semibold text-[#F5F5F7]">Discord Rich Presence</h2>
+        <p class="text-xs text-[#A1A1A6] mt-0.5">Show native "Listening to AirScrobble" status on Discord with album artwork, live timestamps, and up to two custom link buttons.</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <a href="/api/discord/companion.py" class="btn-secondary text-xs">Download Companion (.py)</a>
+        {% if current_user and current_user.role == 'admin' %}
+        <button onclick="saveDiscordRpc()" class="btn-primary text-xs">Save Discord</button>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="rounded-xl bg-black/40 border border-white/[0.08] p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-sm font-semibold text-[#F5F5F7]">Connection</span>
+          <label class="flex items-center gap-2 text-xs text-[#A1A1A6] cursor-pointer">
+            <input id="dcEnabled" type="checkbox" class="accent-[#F33809]" {% if not (current_user and current_user.role == 'admin') %}disabled{% endif %}>
+            Enabled
+          </label>
+        </div>
+        <input id="dcClientId" type="text" class="field text-xs font-mono" placeholder="Discord Application Client ID" {% if not (current_user and current_user.role == 'admin') %}disabled{% endif %}>
+        <p class="text-[11px] text-[#6E6E73] leading-relaxed">
+          Create an app named <span class="text-[#A1A1A6]">AirScrobble</span> at <a href="https://discord.com/developers/applications" target="_blank" rel="noopener" class="text-[#F5F5F7] underline">discord.com/developers/applications</a> and paste its Application ID here. Run <code class="text-[#A1A1A6]">python3 airscrobble-rpc.py</code> on your Mac/PC (zero packages required) or mount your local Discord IPC socket.
+        </p>
+      </div>
+
+      <div class="rounded-xl bg-black/40 border border-white/[0.08] p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-sm font-semibold text-[#F5F5F7]">Custom Buttons</span>
+          <span class="text-[11px] text-[#6E6E73]">Max 2 buttons</span>
+        </div>
+        <div class="space-y-2">
+          <label class="flex items-center gap-2 text-xs text-[#A1A1A6] cursor-pointer">
+            <input id="dcBtn1Enabled" type="checkbox" class="accent-[#F33809]" {% if not (current_user and current_user.role == 'admin') %}disabled{% endif %}>
+            Button 1: Song link
+          </label>
+          <div class="grid grid-cols-2 gap-2">
+            <input id="dcBtn1Label" type="text" maxlength="32" class="field text-xs" placeholder="Listen to Track" {% if not (current_user and current_user.role == 'admin') %}disabled{% endif %}>
+            <select id="dcBtn1Platform" class="field text-xs" {% if not (current_user and current_user.role == 'admin') %}disabled{% endif %}>
+              <option value="spotify">Spotify</option>
+              <option value="apple_music">Apple Music</option>
+              <option value="ytmusic">YouTube Music</option>
+              <option value="soundcloud">SoundCloud</option>
+              <option value="tidal">Tidal</option>
+              <option value="lastfm">Last.fm</option>
+              <option value="songlink">Songlink (All Apps)</option>
+            </select>
+          </div>
+        </div>
+        <div class="space-y-2 pt-2 border-t border-white/[0.06]">
+          <label class="flex items-center gap-2 text-xs text-[#A1A1A6] cursor-pointer">
+            <input id="dcBtn2Enabled" type="checkbox" class="accent-[#F33809]" {% if not (current_user and current_user.role == 'admin') %}disabled{% endif %}>
+            Button 2: Custom / GitHub link
+          </label>
+          <div class="grid grid-cols-2 gap-2">
+            <input id="dcBtn2Label" type="text" maxlength="32" class="field text-xs" placeholder="AirScrobble on GitHub" {% if not (current_user and current_user.role == 'admin') %}disabled{% endif %}>
+            <input id="dcBtn2Url" type="url" class="field text-xs" placeholder="https://github.com/kashcotton/AirScrobble" {% if not (current_user and current_user.role == 'admin') %}disabled{% endif %}>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="surface p-6 space-y-5">
     <div>
       <h2 class="text-base font-semibold text-[#F5F5F7]">Metadata Transformers</h2>
       <p class="text-xs text-[#A1A1A6] mt-0.5">Clean messy track titles, artist names, and albums before scrobbling.</p>
@@ -298,6 +364,17 @@ async function loadOverview() {
     document.getElementById('whGeneric').textContent = d.webhooks.generic;
   }
 
+  if (d.discord) {
+    document.getElementById('dcEnabled').checked = !!d.discord.enabled;
+    document.getElementById('dcClientId').value = d.discord.client_id || '';
+    document.getElementById('dcBtn1Enabled').checked = !!d.discord.button1_enabled;
+    document.getElementById('dcBtn1Label').value = d.discord.button1_label || 'Listen to Track';
+    document.getElementById('dcBtn1Platform').value = d.discord.button1_platform || 'spotify';
+    document.getElementById('dcBtn2Enabled').checked = !!d.discord.button2_enabled;
+    document.getElementById('dcBtn2Label').value = d.discord.button2_label || 'AirScrobble on GitHub';
+    document.getElementById('dcBtn2Url').value = d.discord.button2_url || 'https://github.com/kashcotton/AirScrobble';
+  }
+
   document.getElementById('tfVideo').checked = !!d.presets.tf_strip_video_tags;
   document.getElementById('tfRemaster').checked = !!d.presets.tf_strip_remaster;
   document.getElementById('tfFeat').checked = !!d.presets.tf_strip_feat;
@@ -387,6 +464,26 @@ async function toggleClient(id, enabled) {
     body: JSON.stringify({ id, enabled }),
   });
   showToast('Client routing updated.');
+  loadOverview();
+}
+
+async function saveDiscordRpc() {
+  const res = await fetch('/api/pipeline/discord', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      discord_rpc_enabled: document.getElementById('dcEnabled').checked,
+      discord_client_id: document.getElementById('dcClientId').value,
+      discord_button1_enabled: document.getElementById('dcBtn1Enabled').checked,
+      discord_button1_label: document.getElementById('dcBtn1Label').value,
+      discord_button1_platform: document.getElementById('dcBtn1Platform').value,
+      discord_button2_enabled: document.getElementById('dcBtn2Enabled').checked,
+      discord_button2_label: document.getElementById('dcBtn2Label').value,
+      discord_button2_url: document.getElementById('dcBtn2Url').value,
+    }),
+  });
+  const d = await res.json();
+  showToast(d.ok ? 'Discord Rich Presence settings saved.' : (d.error || 'Save failed.'), !!d.ok);
   loadOverview();
 }
 
