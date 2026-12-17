@@ -22,7 +22,7 @@
       --border-strong: rgba(255, 255, 255, 0.16);
       --ink: #F5F5F7;
       --ink-muted: #A1A1A6;
-      --ink-faint: #6E6E73;
+      --ink-faint: #8E8E93;
       --accent: #F33809;
       --green: #30D158;
     }
@@ -123,36 +123,61 @@
       outline: 2px solid #F33809;
       outline-offset: 2px;
     }
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 0;
+      z-index: 100;
+      background: #F5F5F7;
+      color: #000000;
+      padding: 0.5rem 1rem;
+      border-radius: 9999px;
+      font-size: 0.8125rem;
+      font-weight: 600;
+    }
+    .skip-link:focus {
+      left: 1rem;
+      top: 0.75rem;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
   </style>
   {% block head %}{% endblock %}
 </head>
 <body class="min-h-screen flex flex-col">
+  <a href="#main-content" class="skip-link">Skip to main content</a>
   {% if session.get('authed') %}
   <header class="nav-bar sticky top-0 z-50">
     <div class="max-w-5xl mx-auto px-5 h-13 py-2.5 flex items-center justify-between gap-4">
       <div class="flex items-center gap-6 overflow-x-auto">
         <a href="/" class="flex items-center gap-2.5 text-[15px] font-semibold tracking-[-0.02em] text-[#F5F5F7] shrink-0">
-          <img src="{{ url_for('static', filename='logo.svg') }}" alt="AirScrobble" class="w-6 h-6 rounded-[6px]">
+          <img src="{{ url_for('static', filename='logo.svg') }}" alt="" aria-hidden="true" class="w-6 h-6 rounded-[6px]">
           AirScrobble
         </a>
         <nav class="flex items-center gap-1" aria-label="Main">
-          <a href="/" class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors {% if active_nav == 'dashboard' %}bg-white/15 text-[#F5F5F7]{% else %}text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]{% endif %}">Dashboard</a>
-          <a href="/pipeline" class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors {% if active_nav == 'pipeline' %}bg-white/15 text-[#F5F5F7]{% else %}text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]{% endif %}">Pipeline</a>
-          <a href="/library" class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors {% if active_nav == 'library' %}bg-white/15 text-[#F5F5F7]{% else %}text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]{% endif %}">Library</a>
-          <a href="/blends" class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors {% if active_nav == 'blends' %}bg-white/15 text-[#F5F5F7]{% else %}text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]{% endif %}">Playlists &amp; Blends</a>
-          <a href="/insights" class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors {% if active_nav == 'insights' %}bg-white/15 text-[#F5F5F7]{% else %}text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]{% endif %}">Insights</a>
+          <a href="/" {% if active_nav == 'dashboard' %}aria-current="page"{% endif %} class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors {% if active_nav == 'dashboard' %}bg-white/15 text-[#F5F5F7]{% else %}text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]{% endif %}">Dashboard</a>
+          <a href="/pipeline" {% if active_nav == 'pipeline' %}aria-current="page"{% endif %} class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors {% if active_nav == 'pipeline' %}bg-white/15 text-[#F5F5F7]{% else %}text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]{% endif %}">Pipeline</a>
+          <a href="/library" {% if active_nav == 'library' %}aria-current="page"{% endif %} class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors {% if active_nav == 'library' %}bg-white/15 text-[#F5F5F7]{% else %}text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]{% endif %}">Library</a>
+          <a href="/blends" {% if active_nav == 'blends' %}aria-current="page"{% endif %} class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors {% if active_nav == 'blends' %}bg-white/15 text-[#F5F5F7]{% else %}text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]{% endif %}">Playlists &amp; Blends</a>
+          <a href="/insights" {% if active_nav == 'insights' %}aria-current="page"{% endif %} class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors {% if active_nav == 'insights' %}bg-white/15 text-[#F5F5F7]{% else %}text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]{% endif %}">Insights</a>
           {% if current_user and current_user.role == 'admin' %}
-          <a href="/logs" class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors {% if active_nav == 'logs' %}bg-white/15 text-[#F5F5F7]{% else %}text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]{% endif %}">Logs</a>
-          <a href="/settings" class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors {% if active_nav == 'settings' %}bg-white/15 text-[#F5F5F7]{% else %}text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]{% endif %}">Settings</a>
+          <a href="/logs" {% if active_nav == 'logs' %}aria-current="page"{% endif %} class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors {% if active_nav == 'logs' %}bg-white/15 text-[#F5F5F7]{% else %}text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]{% endif %}">Logs</a>
+          <a href="/settings" {% if active_nav == 'settings' %}aria-current="page"{% endif %} class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors {% if active_nav == 'settings' %}bg-white/15 text-[#F5F5F7]{% else %}text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]{% endif %}">Settings</a>
           {% endif %}
-          <a href="/account" class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors {% if active_nav == 'account' %}bg-white/15 text-[#F5F5F7]{% else %}text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]{% endif %}">Account</a>
+          <a href="/account" {% if active_nav == 'account' %}aria-current="page"{% endif %} class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors {% if active_nav == 'account' %}bg-white/15 text-[#F5F5F7]{% else %}text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]{% endif %}">Account</a>
         </nav>
       </div>
       <a href="/logout" class="text-xs font-medium text-[#A1A1A6] hover:text-[#F5F5F7] transition-colors shrink-0">Sign out</a>
     </div>
   </header>
   {% endif %}
-  <main class="w-full max-w-5xl mx-auto px-5 py-8 flex-1">
+  <main id="main-content" tabindex="-1" class="w-full max-w-5xl mx-auto px-5 py-8 flex-1">
     {% block content %}{% endblock %}
   </main>
   <script>

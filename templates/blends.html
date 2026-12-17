@@ -67,7 +67,7 @@ async function loadSyncedPlaylists() {
             <span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium ${p.auto_sync ? 'bg-[#30D158]/15 text-[#30D158]' : 'bg-white/10 text-[#A1A1A6]'}">${p.auto_sync ? 'Auto-sync on' : 'Manual'}</span>
           </div>
           ${p.description ? `<p class="text-xs text-[#A1A1A6] mt-0.5 line-clamp-2">${escapeHtml(p.description)}</p>` : ''}
-          <p class="text-xs text-[#6E6E73] mt-1 tabular">${p.matched_count || 0} / ${p.total_count || 0} tracks matched${p.error ? ' · <span class="text-red-400">' + escapeHtml(p.error) + '</span>' : ''}</p>
+          <p class="text-xs text-[#8E8E93] mt-1 tabular">${p.matched_count || 0} / ${p.total_count || 0} tracks matched${p.error ? ' · <span class="text-red-400">' + escapeHtml(p.error) + '</span>' : ''}</p>
         </div>
       </div>
       <div class="flex flex-wrap items-center gap-2 shrink-0">

@@ -84,13 +84,34 @@
       outline: 2px solid #F33809;
       outline-offset: 2px;
     }
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 0;
+      z-index: 100;
+      background: #F5F5F7;
+      color: #000000;
+      padding: 0.5rem 1rem;
+      border-radius: 9999px;
+      font-size: 0.8125rem;
+      font-weight: 600;
+    }
+    .skip-link:focus { left: 1rem; top: 0.75rem; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
+  <a href="#main-content" class="skip-link">Skip to main content</a>
   <header class="nav-bar sticky top-0 z-50">
     <div class="max-w-5xl mx-auto px-6 h-12 flex items-center justify-between gap-4">
       <a href="/" class="flex items-center gap-2.5 text-[15px] font-semibold tracking-[-0.02em] text-[#F5F5F7]">
-        <img src="/logo.svg" alt="AirScrobble" class="w-6 h-6 rounded-[6px]">
+        <img src="/logo.svg" alt="" aria-hidden="true" class="w-6 h-6 rounded-[6px]">
         AirScrobble
       </a>
       <nav class="hidden md:flex items-center gap-6 text-xs font-medium text-[#A1A1A6]" aria-label="Main">
@@ -99,18 +120,19 @@
         <a href="/#setup" class="hover:text-[#F5F5F7] transition-colors">Setup</a>
         <a href="/#env" class="hover:text-[#F5F5F7] transition-colors">Variables</a>
         <a href="/#faq" class="hover:text-[#F5F5F7] transition-colors">FAQ</a>
-        <a href="/wiki" class="text-[#F5F5F7] transition-colors">Wiki</a>
+        <a href="/wiki" aria-current="page" class="text-[#F5F5F7] transition-colors">Wiki</a>
         <a href="https://github.com/kashcotton/AirScrobble" target="_blank" rel="noopener" class="hover:text-[#F5F5F7] transition-colors">GitHub</a>
       </nav>
       <a href="/connect" class="px-3.5 py-1.5 rounded-full bg-[#F33809] hover:bg-[#FF4A1C] text-white text-xs font-semibold transition-colors">Connect Apple Music</a>
     </div>
-    <div id="scroll-progress" class="h-[1.5px] bg-[#F33809] w-0 transition-[width] duration-75 ease-out"></div>
+    <div id="scroll-progress" aria-hidden="true" class="h-[1.5px] bg-[#F33809] w-0 transition-[width] duration-75 ease-out"></div>
   </header>
 
-  <main class="flex-1 max-w-5xl w-full mx-auto px-6 py-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+  <main id="main-content" tabindex="-1" class="flex-1 max-w-5xl w-full mx-auto px-6 py-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
     <aside class="lg:col-span-3 lg:sticky lg:top-20 space-y-4">
       <div class="space-y-2">
         <h1 class="text-lg font-semibold tracking-[-0.02em] text-[#F5F5F7]">Documentation</h1>
+        <label for="wikiSearch" class="sr-only">Filter documentation sections</label>
         <input id="wikiSearch" type="search" class="field" placeholder="Filter sections...">
       </div>
       <nav class="space-y-0.5" aria-label="Wiki sections">
@@ -126,7 +148,7 @@
         <a href="#security" class="toc-link">Security, RBAC &amp; RAM</a>
         <a href="#troubleshooting" class="toc-link">Troubleshooting</a>
       </nav>
-      <div class="pt-3 border-t border-white/[0.08] space-y-1.5 text-xs text-[#6E6E73]">
+      <div class="pt-3 border-t border-white/[0.08] space-y-1.5 text-xs text-[#8E8E93]">
         <a href="https://github.com/kashcotton/AirScrobble/tree/main/docs/wiki" target="_blank" rel="noopener" class="block hover:text-[#F5F5F7] transition-colors">Markdown Wiki on GitHub &rarr;</a>
         <a href="https://ko-fi.com/kashcotton" target="_blank" rel="noopener" class="block hover:text-[#F5F5F7] transition-colors">Support on Ko-fi &rarr;</a>
       </div>
@@ -484,7 +506,7 @@ environment:
   </main>
 
   <footer class="border-t border-white/[0.08] py-7">
-    <div class="max-w-5xl mx-auto px-6 flex flex-wrap items-center justify-between gap-4 text-xs text-[#6E6E73]">
+    <div class="max-w-5xl mx-auto px-6 flex flex-wrap items-center justify-between gap-4 text-xs text-[#8E8E93]">
       <div class="flex items-center gap-2">
         <img src="/logo.svg" alt="AirScrobble" class="w-4 h-4 rounded-[4px]">
         <span>Built by <a href="https://kashcotton.com" target="_blank" rel="noopener" class="text-[#A1A1A6] hover:text-[#F5F5F7] transition-colors">kashcotton.com</a></span>

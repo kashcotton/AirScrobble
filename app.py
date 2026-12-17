@@ -725,8 +725,14 @@ def badge_svg():
             f'<text x="104" y="83" fill="rgba(255,255,255,0.46)" font-family="-apple-system,BlinkMacSystemFont,Helvetica Neue,Arial,sans-serif" font-size="12" font-weight="500">{html.escape(meta_text)}</text>'
         )
 
+    aria_desc = html.escape(
+        f"{'Now playing' if is_syncing else 'Last played'} {raw_track} by {raw_artist}"
+        if raw_track
+        else "AirScrobble idle"
+    )
     svg = (
-        '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="440" height="104" viewBox="0 0 440 104">'
+        f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="440" height="104" viewBox="0 0 440 104" role="img" aria-label="{aria_desc}">'
+        f'<title>{aria_desc}</title>'
         '<defs>'
         '<clipPath id="cardClip"><rect width="440" height="104" rx="22"/></clipPath>'
         '<clipPath id="artClip"><rect x="16" y="16" width="72" height="72" rx="12"/></clipPath>'

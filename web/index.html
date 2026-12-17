@@ -197,6 +197,19 @@
       outline: 2px solid #F33809;
       outline-offset: 2px;
     }
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 0;
+      z-index: 100;
+      background: #F5F5F7;
+      color: #000000;
+      padding: 0.5rem 1rem;
+      border-radius: 9999px;
+      font-size: 0.8125rem;
+      font-weight: 600;
+    }
+    .skip-link:focus { left: 1rem; top: 0.75rem; }
     .reveal {
       opacity: 0;
       transform: translateY(28px) scale(0.985);
@@ -228,10 +241,11 @@
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
+  <a href="#main-content" class="skip-link">Skip to main content</a>
   <header class="nav-bar sticky top-0 z-50">
     <div class="max-w-5xl mx-auto px-6 h-12 flex items-center justify-between gap-4">
-      <a href="/" class="flex items-center gap-2.5 text-[15px] font-semibold tracking-[-0.02em] text-[#F5F5F7]">
-        <img src="/logo.svg" alt="AirScrobble" class="w-6 h-6 rounded-[6px]">
+      <a href="/" aria-current="page" class="flex items-center gap-2.5 text-[15px] font-semibold tracking-[-0.02em] text-[#F5F5F7]">
+        <img src="/logo.svg" alt="" aria-hidden="true" class="w-6 h-6 rounded-[6px]">
         AirScrobble
       </a>
       <nav class="hidden md:flex items-center gap-6 text-xs font-medium text-[#A1A1A6]" aria-label="Main">
@@ -248,7 +262,7 @@
     <div id="scroll-progress" class="h-[1.5px] bg-[#F33809] w-0 transition-[width] duration-75 ease-out"></div>
   </header>
 
-  <main class="flex-1">
+  <main id="main-content" tabindex="-1" class="flex-1">
     <section class="max-w-5xl mx-auto px-6 pt-20 pb-16 text-center">
       <div class="flex justify-center mb-7">
         <img src="/logo.svg" alt="AirScrobble" class="w-20 h-20 rounded-[20px]">
@@ -264,7 +278,7 @@
         <a href="#deploy" class="btn-apple-primary">Deploy with Docker</a>
         <a href="https://github.com/kashcotton/AirScrobble" target="_blank" rel="noopener" class="btn-apple-secondary">View on GitHub</a>
       </div>
-      <p class="mt-5 text-xs text-[#6E6E73]">
+      <p class="mt-5 text-xs text-[#8E8E93]">
         Runs natively on Linux amd64 &amp; arm64 (Raspberry Pi 5, VPS, NAS) · Docker Compose · Coolify · Portainer
       </p>
     </section>
@@ -411,10 +425,10 @@
           <h2 class="text-3xl font-bold tracking-[-0.03em]">Deploy in minutes.</h2>
           <p class="mt-2 text-sm text-[#A1A1A6]">Choose Docker Compose, Coolify, or Portainer on any amd64 or arm64 server.</p>
         </div>
-        <div class="inline-flex items-center p-1 rounded-full bg-[#161618] border border-white/10" role="tablist">
-          <button type="button" class="tab-btn" role="tab" aria-selected="true" data-tab="compose">Docker Compose</button>
-          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="coolify">Coolify</button>
-          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="portainer">Portainer</button>
+        <div class="inline-flex items-center p-1 rounded-full bg-[#161618] border border-white/10" role="tablist" aria-label="Deployment methods">
+          <button type="button" id="tab-btn-compose" class="tab-btn" role="tab" aria-selected="true" aria-controls="tab-compose" data-tab="compose">Docker Compose</button>
+          <button type="button" id="tab-btn-coolify" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-coolify" data-tab="coolify">Coolify</button>
+          <button type="button" id="tab-btn-portainer" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-portainer" data-tab="portainer">Portainer</button>
         </div>
       </div>
 
@@ -585,7 +599,7 @@ docker compose up -d --build</pre>
   </main>
 
   <footer class="border-t border-white/[0.08] py-7">
-    <div class="max-w-5xl mx-auto px-6 flex flex-wrap items-center justify-between gap-4 text-xs text-[#6E6E73]">
+    <div class="max-w-5xl mx-auto px-6 flex flex-wrap items-center justify-between gap-4 text-xs text-[#8E8E93]">
       <div class="flex items-center gap-2">
         <img src="/logo.svg" alt="AirScrobble" class="w-4 h-4 rounded-[4px]">
         <span>Built by <a href="https://kashcotton.com" target="_blank" rel="noopener" class="text-[#A1A1A6] hover:text-[#F5F5F7] transition-colors">kashcotton.com</a></span>
@@ -608,11 +622,20 @@ docker compose up -d --build</pre>
       coolify: document.getElementById('tab-coolify'),
       portainer: document.getElementById('tab-portainer'),
     };
-    tabs.forEach(btn => {
+    const tabArr = Array.from(tabs);
+    tabs.forEach((btn, idx) => {
       btn.addEventListener('click', () => {
         const key = btn.dataset.tab;
         tabs.forEach(t => t.setAttribute('aria-selected', t === btn ? 'true' : 'false'));
         Object.entries(panels).forEach(([k, el]) => el.classList.toggle('hidden', k !== key));
+      });
+      btn.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+          e.preventDefault();
+          const next = tabArr[(idx + (e.key === 'ArrowRight' ? 1 : -1) + tabArr.length) % tabArr.length];
+          next.focus();
+          next.click();
+        }
       });
     });
 
