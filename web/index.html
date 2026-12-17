@@ -463,9 +463,9 @@ docker compose up -d --build</pre>
         </div>
 
         <div class="surface p-6 space-y-3">
-          <h3 class="text-base font-semibold">3. Last.fm &amp; ListenBrainz</h3>
+          <h3 class="text-base font-semibold">3. Last.fm &amp; ListenBrainz (No Pro Needed)</h3>
           <p class="text-sm text-[#A1A1A6] leading-relaxed">
-            Use Last.fm as an <strong class="text-[#F5F5F7]">inbound source</strong> for YouTube Music, Tidal, Qobuz, SoundCloud, Plex, Jellyfin, Navidrome, Deezer, or Bandcamp — and optionally connect the <strong class="text-[#F5F5F7]">Last.fm Scrobbler</strong> or <strong class="text-[#F5F5F7]">ListenBrainz</strong> token to scrobble Apple Music plays automatically with zero duplicates.
+            Use Last.fm as an <strong class="text-[#F5F5F7]">inbound source</strong> for YouTube Music, Tidal, Qobuz, SoundCloud, Plex, Jellyfin, Navidrome, Deezer, or Bandcamp. Because Last.fm now requires Last.fm Pro for new API keys, just leave the API Key blank and AirScrobble automatically uses our hosted portal key at <code class="text-[#F5F5F7]">airscrobble.pages.dev</code> — or use <strong class="text-[#F5F5F7]">ListenBrainz</strong> (username only, 100% free).
           </p>
         </div>
 
@@ -556,7 +556,7 @@ docker compose up -d --build</pre>
           AirScrobble is an independent, community-maintained open-source project developed by individual contributors, not a commercial entity or incorporated company. It is <strong class="text-[#D1D1D6]">not affiliated with, endorsed by, sponsored by, or officially connected with</strong> Apple Inc. (Apple Music, MusicKit), Spotify AB (Spotify, Spotify Blend), Last.fm Ltd., MetaBrainz Foundation (ListenBrainz), Discord Inc., Meta Platforms, Inc. (Instagram), Tunesimo, Google LLC (YouTube Music), Tidal, Qobuz, SoundCloud, Plex, Jellyfin, Navidrome, Deezer, Bandcamp, Amazon Music, Cloudflare, Inc., or uBlock Origin. All trademarks belong to their respective owners.
         </p>
         <p>
-          This software is provided "AS IS" without warranty of any kind. Maintainers and contributors accept no liability for account restrictions, suspensions, bans, data loss, or third-party Terms of Service issues. All listening history, queues, and credentials remain on your own self-hosted hardware; this site only mints signed MusicKit Developer JWTs.
+          This software is provided "AS IS" without warranty of any kind. Maintainers and contributors accept no liability for account restrictions, suspensions, bans, data loss, or third-party Terms of Service issues. All listening history, queues, and credentials remain on your own self-hosted hardware; this site only mints signed MusicKit Developer JWTs and proxies read-only Last.fm recent tracks when no personal API key is supplied.
         </p>
       </div>
     </section>

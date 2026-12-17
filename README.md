@@ -149,11 +149,12 @@ Select one of three modes under **Apple Music (Cloud History)**:
 
 ### 3. Last.fm (Inbound Sync & Apple Music → Last.fm Scrobbling)
 
-**Using Last.fm as a source (any music platform):**
+**Using Last.fm as a source (any music platform — no Last.fm Pro required):**
 If you listen on **YouTube Music, Tidal, Qobuz, SoundCloud, Plex / Plexamp, Jellyfin, Navidrome, Deezer, Bandcamp, Amazon Music**, or any other player that scrobbles to Last.fm:
-1. Create a free API key at [last.fm/api/account/create](https://www.last.fm/api/account/create).
-2. Set **Listening Source** to **Last.fm** (or **Both** if you also use Apple Music), enter your **API Key** and **Username**, and leave **Catch up recently scrobbled tracks** enabled.
-3. Click **Save Settings** and run **Test Last.fm**.
+1. Set **Listening Source** to **Last.fm** (or **All Enabled**) and enter your **Last.fm Username**.
+2. Because Last.fm now requires Last.fm Pro to create new API keys, you can **leave the API Key field blank** — AirScrobble automatically uses our hosted portal key at `https://airscrobble.pages.dev/api/lastfm` (or enter your own existing API key if you already have one).
+3. Leave **Catch up recently scrobbled tracks** enabled, click **Save Settings**, and run **Test Last.fm**.
+4. Prefer zero third-party keys at all? Select **ListenBrainz** and enter just your free ListenBrainz username.
 
 **Scrobbling Apple Music plays to Last.fm (zero dual scrobbles):**
 1. Enter your Last.fm **API Key** and **Shared Secret** in Settings and click **Save Settings**.
@@ -206,7 +207,7 @@ The [`web/`](web/) directory is a zero-dependency Cloudflare Pages site and Page
 
 1. In Cloudflare Dashboard → **Workers & Pages → Create → Pages** *(select "Looking to deploy Pages? Get started" if it defaults to Workers)* → connect this repository.
 2. Set **Framework preset** to `None`, **Build command** empty, **Build output directory** to `.`, and **Root directory (advanced)** to `web`.
-3. Deploy once, then add three **Secret** variables under **Settings → Variables and Secrets**: `APPLE_TEAM_ID`, `APPLE_KEY_ID`, and `APPLE_PRIVATE_KEY`.
+3. Deploy once, then add four **Secret** variables under **Settings → Variables and Secrets**: `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, and *(optional)* `LASTFM_API_KEY`.
 4. Retry the latest deployment and confirm `https://<your-project>.pages.dev/api/token` returns `{"ok":true,"token":"eyJ..."}`.
 
 ---
