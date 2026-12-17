@@ -1,57 +1,79 @@
 <p align="center">
-  <img src="static/logo.svg" alt="AirScrobble" width="96" height="96">
+  <img src="static/logo.svg" alt="AirScrobble" width="88" height="88">
 </p>
 
 <h1 align="center">AirScrobble</h1>
 
 <p align="center">
-  Sync your Apple Music and Last.fm listening history to Spotify — without Spotify Premium and without leaving a Mac running 24/7.
+  Self-hosted listening bridge for Apple Music, Last.fm, and Spotify.<br>
+  Keep Spotify Blends, Discord, Instagram, and Tunesimo in sync — no Spotify Premium and no 24/7 Mac required.
 </p>
 
 <p align="center">
   <a href="https://airscrobble.pages.dev">Auth Portal</a> ·
-  <a href="#deploy">Deploy</a> ·
-  <a href="#first-time-setup">Setup Guide</a> ·
-  <a href="#environment-variables">Environment Variables</a> ·
-  <a href="#faq--troubleshooting">FAQ</a>
+  <a href="#architecture">Architecture</a> ·
+  <a href="#deployment">Deployment</a> ·
+  <a href="#configuration">Configuration</a> ·
+  <a href="#legal--disclaimers">Legal &amp; Disclaimers</a>
 </p>
 
 ---
 
-## Why AirScrobble?
+## Overview
 
-If you listen to music on Apple Music while your friends use Spotify Blends, Spotify has no idea what you've been playing. Spotify doesn't provide an API to import external listening history, its playback API requires Spotify Premium, and macOS-only tools require keeping a Mac awake all day.
+AirScrobble is an independent, self-hosted Docker application that bridges your Apple Music and Last.fm listening history to Spotify.
 
-AirScrobble runs in a self-hosted Docker container on any `amd64` or `arm64` machine (Raspberry Pi 5, VPS, NAS, or home server). It polls your cloud listening history, matches each song on Spotify, and streams it silently on a **Spotify Free** web session with **uBlock Origin Lite** built in. Once a track clears Spotify's 30-second stream threshold, Spotify counts it as a real listen and updates your daily Blends automatically.
+Spotify does not offer an API for importing external listening history, its playback control API requires Spotify Premium, and desktop-only bridges require leaving a Mac awake around the clock. AirScrobble solves this by running headless on any `amd64` or `arm64` Docker host (Raspberry Pi 5, Linux VPS, NAS, or home server): it polls your cloud listening history, matches each track on Spotify, and streams it silently inside an isolated **Spotify Free** web session with **uBlock Origin Lite** built in.
 
 <p align="center">
   <img src="docs/screenshots/dashboard.png" alt="AirScrobble Sync Monitor Dashboard" width="100%">
 </p>
 
-## How it works
+## Key Capabilities
 
-1. **Collects plays automatically:** Polls Apple Music's cloud recently played history (`GET /v1/me/recent/played/tracks`) across all your devices (iPhone, iPad, HomePod, Apple TV, Mac, Android, Web), Last.fm live/recent scrobbles, or tracks pushed via `POST /api/scrobble`.
-2. **Queues every song in SQLite:** New tracks are deduplicated and stored in a persistent queue so nothing is dropped if you listen to an album back-to-back or go offline.
-3. **Matches the exact Spotify track:** Normalizes titles and artists and scores candidates to pick the real song rather than a cover or radio station.
-4. **Streams silently on Spotify Free:** Runs native Google Chrome (with Widevine DRM on both `amd64` and `arm64`) inside the container, routed to a silent PulseAudio null-sink so Spotify's internal volume stays at 100% while producing zero sound on your host.
-5. **Blocks ads out of the box:** **uBlock Origin Lite (MV3)** is baked into the Docker image alongside Spotify network-level ad blocking, plus a fallback wait if an ad ever slips through.
-6. **Updates Blends, Discord, Instagram, and Tunesimo:** By default (`PLAYBACK_LENGTH=full`), AirScrobble plays each track in full so live Spotify integrations like **Discord ("Listening to Spotify")**, **Instagram**, and **Tunesimo** stay active for the entire song—and transitions cleanly to the next song as soon as you switch tracks (after clearing the 30s stream threshold). Switch to `fast` mode in Settings if you only want 42-second Blend syncs.
+| Capability | Details |
+| :--- | :--- |
+| **Spotify Free Playback** | Drives native Google Chrome (with Widevine DRM on both `amd64` and `arm64`) routed to a silent PulseAudio null-sink. No Spotify Premium subscription required. |
+| **Full-Song & Fast Modes** | Streams full tracks by default so **Discord ("Listening to Spotify")**, **Instagram**, **Tunesimo**, and **Spotify Blends** stay live; transitions cleanly when you switch songs after clearing the 30-second stream threshold. |
+| **Built-in Ad Blocking** | Bundles **uBlock Origin Lite (MV3)** in the container image alongside Spotify network-level route blocking and an automatic ad-wait fallback. |
+| **Headless Apple Music** | Polls Apple Music cloud history (`GET /v1/me/recent/played/tracks`) across iPhone, iPad, HomePod, Apple TV, Mac, Android, and Web — no Mac required. |
+| **One-Click MusicKit Auth** | Authorize via official Apple MusicKit JS at [airscrobble.pages.dev](https://airscrobble.pages.dev/connect) with zero Apple Developer account required, or bring your own `.p8` MusicKit key. |
+| **Last.fm & Webhooks** | Supports Last.fm live Now Playing and recent-scrobble catch-up, plus a bearer-authenticated `POST /api/scrobble` endpoint for iOS Shortcuts and scripts. |
+| **Persistent SQLite Queue** | Deduplicates and queues every track so back-to-back albums and offline listening sessions are never dropped. |
+| **Blends Tracker** | Save Spotify Blend links, inspect tracklists in the dashboard, and jump straight to any track in Apple Music. |
 
 <p align="center">
   <img src="docs/screenshots/blends.png" alt="AirScrobble Spotify Blends Tracker" width="100%">
 </p>
 
-## Supported platforms
+## Architecture
 
-- **Linux `amd64` (`x86_64`):** Any VPS, home server, or desktop running Docker.
-- **Linux `arm64` (`aarch64`):** Raspberry Pi 5, AWS Graviton, Oracle ARM, and Apple Silicon Docker.
-- **macOS 14+ (optional native app):** Standalone Swift app in [`Sources/AirScrobble/`](Sources/AirScrobble/).
+```
+Apple Music Cloud / Last.fm / Webhook
+                │
+                ▼
+     SQLite Queue (deduped)
+                │
+                ▼
+   Spotify Track Matcher (title + artist scoring)
+                │
+                ▼
+Headless Google Chrome (amd64 & arm64 + Widevine + uBOL)
+   └─► Silent PulseAudio Null-Sink (volume 100%, 0 audio on host)
+                │
+                ▼
+   Spotify Blends · Discord · Instagram · Tunesimo
+```
+
+- **Decoupled workers:** Source polling and Spotify playback run on separate background threads so polling never stalls playback and playback never delays detection.
+- **Session resilience:** Short-lived Spotify access tokens refresh automatically inside the browser session, rotated `sp_dc` cookies are persisted back to SQLite, and optional webhook alerts notify you if a session ever requires re-authentication.
+- **Reverse-proxy ready:** Built-in Werkzeug `ProxyFix` middleware works cleanly behind Traefik, Caddy, Nginx, or Cloudflare Tunnel.
 
 ---
 
-## Deploy
+## Deployment
 
-### Option 1: Docker Compose (VPS, Raspberry Pi 5, Home Server)
+### Docker Compose (VPS, Raspberry Pi 5, Home Server)
 
 ```sh
 git clone https://github.com/kashcotton/AirScrobble.git
@@ -59,7 +81,7 @@ cd AirScrobble
 cp .env.example .env
 ```
 
-Edit `.env` and set your own `DASHBOARD_USERNAME`, `DASHBOARD_PASSWORD`, and `FLASK_SECRET_KEY`, then build and start:
+Update `DASHBOARD_USERNAME`, `DASHBOARD_PASSWORD`, and `FLASK_SECRET_KEY` in `.env`, then start the container:
 
 ```sh
 docker compose up -d --build
@@ -67,77 +89,63 @@ docker compose up -d --build
 
 Open `http://<your-server-ip>:5000` and sign in.
 
-### Option 2: Coolify
+### Coolify
 
-AirScrobble includes a dedicated [`coolify-compose.yml`](coolify-compose.yml) and built-in `ProxyFix` middleware for HTTPS behind Coolify's Traefik/Caddy proxy.
+AirScrobble ships with [`coolify-compose.yml`](coolify-compose.yml) pre-configured for Coolify.
 
-1. In Coolify, click **+ New Resource** and choose **Public Git Repository** (or **Git Repository with GitHub App** for auto-deploys on push).
+1. In Coolify, select **+ New Resource** → **Public Git Repository** (or **Git Repository with GitHub App** for automatic deployments).
 2. Enter `https://github.com/kashcotton/AirScrobble`.
-3. Set **Build Pack** to **Docker Compose**.
-4. Set **Docker Compose Location** to `/coolify-compose.yml`.
-5. Coolify automatically generates `DASHBOARD_PASSWORD` and `FLASK_SECRET_KEY`, creates persistent volumes (`/app/data` and `/app/browser_data`), configures `shm_size: 1gb` for Chrome, and routes HTTPS to port `5000`.
-6. Check **Environment Variables** to view your generated `DASHBOARD_PASSWORD`, set your domain under **Domains**, and click **Deploy**.
+3. Set **Build Pack** to **Docker Compose** and **Docker Compose Location** to `/coolify-compose.yml`.
+4. Coolify automatically generates `DASHBOARD_PASSWORD` and `FLASK_SECRET_KEY`, attaches persistent volumes (`/app/data`, `/app/browser_data`), allocates `shm_size: 1gb` for Chrome, and routes HTTPS to port `5000`.
+5. Review **Environment Variables** to note your generated `DASHBOARD_PASSWORD`, assign your domain under **Domains**, and click **Deploy**.
 
-> **Proxying from a VPS to a Raspberry Pi 5 over Tailscale / Headscale:** Leave **Domains** blank on the Pi 5 resource, add `BIND_IP=<YOUR_PI_TAILSCALE_IP>` (for example `100.64.0.1`) in Environment Variables so port `5000` binds only to your mesh interface, and point your VPS Traefik/Nginx proxy to `http://<YOUR_PI_TAILSCALE_IP>:5000`.
+> **Tailscale / Headscale VPS-to-Pi proxy:** Leave **Domains** empty on the Pi 5 resource, set `BIND_IP=<PI_MESH_IP>` (e.g. `100.64.0.1`) in Environment Variables, and proxy your VPS domain to `http://<PI_MESH_IP>:5000`.
 
-### Option 3: Portainer
+### Portainer
 
-Deploy [`portainer-stack.yml`](portainer-stack.yml) as a Portainer Stack (uses the prebuilt multi-arch `ghcr.io/kashcotton/airscrobble:latest` image). Change `DASHBOARD_USERNAME`, `DASHBOARD_PASSWORD`, and `FLASK_SECRET_KEY` before deploying.
+Deploy [`portainer-stack.yml`](portainer-stack.yml) as a Portainer Stack using the multi-arch `ghcr.io/kashcotton/airscrobble:latest` image (`linux/amd64` and `linux/arm64`). Replace the default credentials before deploying.
 
 ---
 
-## First-time setup
+## Configuration
 
-Sign in to your AirScrobble dashboard and open **Settings**.
+Sign in to the web dashboard and open **Settings**.
 
 <p align="center">
-  <img src="docs/screenshots/settings.png" alt="AirScrobble Settings Page" width="100%">
+  <img src="docs/screenshots/settings.png" alt="AirScrobble Settings" width="100%">
 </p>
 
-### 1. Connect Apple Music
+### 1. Apple Music
 
-Choose whichever mode fits you best under **Apple Music (Cloud History)**:
+Select one of three modes under **Apple Music (Cloud History)**:
 
-#### Option A — One-Click Auth Portal (Easiest, no Apple Developer account required)
-1. Leave Apple Music mode on **AirScrobble Auth Portal (1-Click)** (defaults to `https://airscrobble.pages.dev`).
-2. Click **Connect Apple Music**.
-3. Sign in with Apple in the official MusicKit popup. You'll be redirected straight back to Settings with your **Music User Token** filled in automatically.
-4. Click **Save Settings**, then click **Test Apple Music**.
+- **AirScrobble Auth Portal (Recommended — 1-Click, no Apple Developer account):**
+  1. Leave the Auth Portal URL at `https://airscrobble.pages.dev`.
+  2. Click **Connect Apple Music** and complete Apple's official MusicKit sign-in.
+  3. You are returned to Settings with **Music User Token** pre-filled. Click **Save Settings** and run **Test Apple Music**.
+- **Own MusicKit Key (Apple Developer account):**
+  1. In the [Apple Developer Portal](https://developer.apple.com/account), copy your 10-character **Team ID** under **Membership details**.
+  2. Under **Identifiers → `+` → Media IDs**, register a Media ID with **MusicKit** enabled.
+  3. Under **Keys → `+`**, create a **MusicKit** key linked to that Media ID, copy the 10-character **Key ID**, and download the `.p8` file.
+  4. Enter your Team ID, Key ID, and `.p8` key in Settings, click **Save Settings**, then click **Connect Apple Music**.
+- **Web Token Fallback:**
+  1. Sign in to [music.apple.com](https://music.apple.com), open DevTools (`F12`) → **Application** → **Cookies**, and copy `media-user-token`.
+  2. Paste it into **Music User Token**, click **Save Settings**, and run **Test Apple Music**.
 
-> `airscrobble.pages.dev` only serves signed MusicKit Developer JWTs and runs Apple's client-side sign-in. Your user token is returned via a URL fragment (`#apple_user_token=...`) and is never stored on the portal.
+### 2. Spotify
 
-#### Option B — Own MusicKit Key (If you have an Apple Developer account)
-1. In the [Apple Developer Portal](https://developer.apple.com/account), note your 10-character **Team ID** under **Membership details**.
-2. Go to **Certificates, Identifiers & Profiles → Identifiers → `+` → Media IDs**, enable **MusicKit**, and register a Media ID (for example `media.com.yourdomain.airscrobble`).
-3. Go to **Keys → `+`**, enable **MusicKit**, click **Configure** to link your Media ID, register the key, copy the 10-character **Key ID**, and download the `.p8` file.
-4. In AirScrobble Settings, switch Apple Music mode to **Own MusicKit Key**, enter your **Team ID**, **Key ID**, and `.p8` private key, and click **Save Settings**.
-5. Click **Connect Apple Music**, authorize in Apple's popup, click **Save Settings**, and run **Test Apple Music**.
+1. Sign in to [open.spotify.com](https://open.spotify.com), open DevTools (`F12`) → **Application** → **Cookies**, and copy the **`sp_dc`** cookie.
+2. Paste `sp_dc` under **Spotify Playback** and keep mode on **Free Web Player (Recommended)** (or select **Premium Web API** if you have Premium and want to target an active Spotify Connect device).
+3. *(Optional)* Provide a Spotify **Client ID** and **Client Secret** from the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) as an additional search-token fallback.
+4. Click **Save Settings** and run **Test Spotify**.
 
-#### Option C — Web Token Fallback
-1. Switch Apple Music mode to **Web Token Fallback**.
-2. Sign in to [music.apple.com](https://music.apple.com), open DevTools (`F12`) → **Application** → **Cookies** → `https://music.apple.com`, and copy `media-user-token`.
-3. Paste it into **Music User Token**, click **Save Settings**, and run **Test Apple Music**.
+### 3. Last.fm (Optional)
 
-### 2. Connect Spotify (Free or Premium)
+Create an API key at [last.fm/api/account/create](https://www.last.fm/api/account/create), enter your **API Key** and **Username**, and leave **Catch up recently scrobbled tracks** enabled to capture scrobbles from apps such as Marvis Pro, QuietScrob, Finale, or Cider.
 
-1. Sign in to [open.spotify.com](https://open.spotify.com) in your browser.
-2. Open DevTools (`F12`) → **Application** → **Cookies** → `https://open.spotify.com` and copy the **`sp_dc`** cookie value.
-3. Paste `sp_dc` into **Settings → Spotify Playback** and leave playback mode on **Free Web Player (Recommended)**.
-   - If you have Spotify Premium and prefer controlling an existing Spotify Connect device directly, you can switch to **Premium Web API**.
-4. *(Optional)* Add a Spotify **Client ID** and **Client Secret** from the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) as a backup token for track search.
-5. Click **Save Settings** and run **Test Spotify**.
+### 4. Webhook Push (iOS Shortcuts / Scripts)
 
-### 3. Connect Last.fm (Optional)
-
-Great if you use Last.fm or scrobble Apple Music through apps like Marvis Pro, QuietScrob, Finale, or Cider:
-
-1. Create an API key at [last.fm/api/account/create](https://www.last.fm/api/account/create).
-2. Set **Listening Source** to **Last.fm** (or **Both**) and enter your **API Key** and **Username**.
-3. Leave **Catch up recently scrobbled tracks** checked so completed scrobbles are queued even when not caught live.
-
-### 4. Push tracks via Webhook (iOS Shortcuts / Scripts)
-
-AirScrobble generates a bearer token automatically under **Settings → Playback Timing & Alerts**. Push any track straight into the queue:
+Use the generated bearer token under **Settings → Playback Timing & Alerts**:
 
 ```sh
 curl -X POST https://your-airscrobble-url/api/scrobble \
@@ -146,15 +154,13 @@ curl -X POST https://your-airscrobble-url/api/scrobble \
   -d '{"track": "Nights", "artist": "Frank Ocean", "source": "shortcut"}'
 ```
 
-### 5. Token expiry alerts (Optional)
+### 5. Expiry Alerts (Optional)
 
-Paste an [ntfy.sh](https://ntfy.sh) topic URL, a Discord webhook URL, or any JSON webhook into **Expiry Alert Webhook**. If your Apple Music or Spotify session expires, AirScrobble sends an alert (rate-limited to once every 12 hours per service) and shows a banner on the dashboard.
+Enter an [ntfy.sh](https://ntfy.sh) topic URL, a Discord webhook URL, or any JSON endpoint in **Expiry Alert Webhook** to receive rate-limited notifications (at most once every 12 hours per service) if a session expires.
 
 ---
 
-## Environment variables
-
-All credentials can be configured in the web UI or passed via environment variables:
+## Environment Variables
 
 | Variable | Default | Description |
 | :--- | :--- | :--- |
@@ -166,60 +172,38 @@ All credentials can be configured in the web UI or passed via environment variab
 | `APPLE_AUTH_SERVER` | `https://airscrobble.pages.dev` | MusicKit auth portal URL for `portal` mode |
 | `SPOTIFY_MODE` | `free_web` | `free_web` (no Premium needed) or `premium_api` |
 | `PLAYBACK_LENGTH` | `full` | `full` (Discord, Instagram, Tunesimo & Blends) or `fast` (minimum seconds only) |
-| `MIN_STREAM_SECONDS` | `42` | Minimum seconds to stream before switching on a new track or in `fast` mode (30–180) |
-| `POLL_INTERVAL_SECONDS` | `15` | How often to poll sources in seconds (5–300) |
-| `BIND_IP` | `0.0.0.0` | Host IP to bind port `5000` in `coolify-compose.yml` |
-| `HOST_PORT` | `5000` | Host port to publish in `coolify-compose.yml` |
+| `MIN_STREAM_SECONDS` | `42` | Minimum stream duration before switching or in `fast` mode (30–180) |
+| `POLL_INTERVAL_SECONDS` | `15` | Source polling interval in seconds (5–300) |
+| `BIND_IP` | `0.0.0.0` | Host interface binding in `coolify-compose.yml` |
+| `HOST_PORT` | `5000` | Published host port in `coolify-compose.yml` |
 | `WEBHOOK_TOKEN` | *(auto-generated)* | Bearer token for `POST /api/scrobble` |
-| `NOTIFY_WEBHOOK_URL` | — | Optional ntfy / Discord / JSON alert URL |
+| `NOTIFY_WEBHOOK_URL` | — | Optional ntfy / Discord / JSON alert endpoint |
 
-Optional credential variables: `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `APPLE_USER_TOKEN`, `LASTFM_API_KEY`, `LASTFM_USERNAME`, `SPOTIFY_SP_DC`, `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`.
-
----
-
-## Hosting your own Auth Portal on Cloudflare Pages
-
-Want to run your own `*.pages.dev` portal with your own Apple Developer MusicKit key? The [`web/`](web/) folder is a zero-dependency Cloudflare Pages site + Pages Function ([`web/functions/api/token.js`](web/functions/api/token.js)).
-
-1. In Cloudflare Dashboard → **Workers & Pages → Create → Pages** *(click "Looking to deploy Pages? Get started" if it defaults to Workers)* → connect this GitHub repo.
-2. Configure build settings:
-   - **Framework preset:** `None`
-   - **Build command:** *(empty)*
-   - **Build output directory:** `.`
-   - **Root directory (advanced):** `web`
-3. Deploy once, then go to **Settings → Variables and Secrets → + Add** and add three **Secret** variables:
-   - `APPLE_TEAM_ID`
-   - `APPLE_KEY_ID`
-   - `APPLE_PRIVATE_KEY` (full `.p8` PEM text)
-4. Go to **Deployments → `•••` → Retry deployment**.
-5. Verify `https://<your-project>.pages.dev/api/token` returns `{"ok":true,"token":"eyJ..."}`, then point `APPLE_AUTH_SERVER` to your portal URL.
+Optional credential overrides: `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `APPLE_USER_TOKEN`, `LASTFM_API_KEY`, `LASTFM_USERNAME`, `SPOTIFY_SP_DC`, `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`.
 
 ---
 
-## FAQ & Troubleshooting
+## Self-Hosting the Auth Portal (Cloudflare Pages)
 
-- **When do my Spotify Blends update?**
-  Spotify recalculates official Blends once per day on their servers based on recent listening history. As long as AirScrobble streams your tracks past 30 seconds (default 42s), your Blends update on Spotify's next daily cycle.
-- **How long do tokens last?**
-  - Short-lived Spotify access tokens refresh continuously inside Chrome, and rotated `sp_dc` cookies are saved back to SQLite automatically (`sp_dc` typically lasts months to a year).
-  - Apple Music Developer JWTs auto-rotate automatically. Apple Music User Tokens typically last around 6 months before needing a quick 1-click reconnect in Settings.
-- **Why does Compose set `shm_size: 1gb`?**
-  Docker defaults `/dev/shm` to 64 MB, which causes headless Chrome tabs to crash during playback. `1gb` keeps Chrome stable long-term.
-- **Security note:**
-  Treat `sp_dc`, `Music-User-Token`, and `.p8` keys like passwords. Keep your AirScrobble dashboard behind HTTPS and never commit `.env` or `data/airscrobble.db`.
+The [`web/`](web/) directory is a zero-dependency Cloudflare Pages site and Pages Function ([`web/functions/api/token.js`](web/functions/api/token.js)) that signs MusicKit JWTs using Web Crypto.
+
+1. In Cloudflare Dashboard → **Workers & Pages → Create → Pages** *(select "Looking to deploy Pages? Get started" if it defaults to Workers)* → connect this repository.
+2. Set **Framework preset** to `None`, **Build command** empty, **Build output directory** to `.`, and **Root directory (advanced)** to `web`.
+3. Deploy once, then add three **Secret** variables under **Settings → Variables and Secrets**: `APPLE_TEAM_ID`, `APPLE_KEY_ID`, and `APPLE_PRIVATE_KEY`.
+4. Retry the latest deployment and confirm `https://<your-project>.pages.dev/api/token` returns `{"ok":true,"token":"eyJ..."}`.
 
 ---
 
-## Native macOS app
+## Native macOS App & Development
 
-If you prefer running locally on macOS 14+ without Docker, the Swift app in [`Sources/AirScrobble/`](Sources/AirScrobble/) can still be built directly:
+The standalone Swift macOS 14+ app remains available in [`Sources/AirScrobble/`](Sources/AirScrobble/):
 
 ```sh
 ./build-mac.sh
 open AirScrobble.app
 ```
 
-## Development & tests
+Run the test suites locally:
 
 ```sh
 pip install -r requirements.txt
@@ -227,6 +211,12 @@ python3 -m unittest test_dashboard -v
 swift test
 ```
 
-## License
+---
 
-See [LICENSE](LICENSE).
+## Legal & Disclaimers
+
+- **Independent Open-Source Project:** AirScrobble is an independent, community-maintained open-source software project developed by individual contributors, not a commercial entity or incorporated company.
+- **No Affiliation & Trademarks:** AirScrobble is **not affiliated with, endorsed by, sponsored by, or officially connected with** Apple Inc. (Apple Music, MusicKit), Spotify AB (Spotify, Spotify Blend), Last.fm Ltd., Discord Inc., Meta Platforms, Inc. (Instagram), Tunesimo, Cloudflare, Inc., or uBlock Origin. All product names, trademarks, service marks, and logos are the property of their respective owners and are referenced strictly for identification and interoperability purposes.
+- **Third-Party Terms & User Responsibility:** AirScrobble interacts with third-party platforms and web interfaces using credentials that you supply. You are solely responsible for how you deploy and operate this software, for safeguarding your own credentials (`sp_dc`, `Music-User-Token`, `.p8` keys, and API keys), and for ensuring your usage complies with the applicable Terms of Service and Acceptable Use Policies of each connected service.
+- **Privacy:** AirScrobble is self-hosted by design. All listening history, queues, and session cookies remain on your own hardware. The optional public auth portal at `airscrobble.pages.dev` only serves signed MusicKit Developer JWTs and passes your Music User Token back to your browser via a client-side URL fragment (`#apple_user_token=...`); it does not log, store, or transmit your listening history or Spotify credentials.
+- **No Warranty:** This software is provided **"AS IS"**, without warranty of any kind, express or implied, as detailed in the [LICENSE](LICENSE).
