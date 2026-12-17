@@ -632,19 +632,31 @@ class LastFmClient:
                 },
                 timeout=12,
             )
-            r.raise_for_status()
-            return r.json()
+        else:
+            portal = (auth_server or storage.get_config("apple_auth_server") or "").strip().rstrip("/")
+            if not portal:
+                raise RuntimeError("Enter a Last.fm Pro API key or use ListenBrainz (free, no API key needed).")
+            r = self._http.get(
+                f"{portal}/api/lastfm",
+                params={"user": username, "limit": limit},
+                timeout=12,
+            )
 
-        portal = (auth_server or storage.get_config("apple_auth_server") or "").strip().rstrip("/")
-        if not portal:
-            raise RuntimeError("Enter a Last.fm API key or configure the Auth Portal URL.")
-        r = self._http.get(
-            f"{portal}/api/lastfm",
-            params={"user": username, "limit": limit},
-            timeout=12,
-        )
+        body: dict[str, Any] = {}
+        try:
+            body = r.json()
+        except Exception:
+            body = {}
+
+        if body.get("error") == 33 or (r.status_code == 403 and "pro" in str(body.get("message", "")).lower()):
+            return {
+                "error": 33,
+                "message": "Last.fm requires an active Last.fm Pro subscription for API keys. Enter your own Last.fm Pro API key or use ListenBrainz (100% free, no API key needed).",
+            }
+        if "error" in body:
+            return body
         r.raise_for_status()
-        return r.json()
+        return body
 
     def poll_tracks(
         self,

@@ -126,15 +126,18 @@
 
     <section class="panel p-6 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="text-[15px] font-semibold">Last.fm</h2>
+        <h2 class="text-[15px] font-semibold">Last.fm (Requires Last.fm Pro API Key)</h2>
         {% if has_lastfm_session %}
         <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#30D158]/15 text-[#30D158]">Scrobbler connected</span>
         {% endif %}
       </div>
+      <p class="text-xs text-[#A1A1A6] leading-relaxed">
+        Last.fm now requires an active <strong class="text-[#F5F5F7]">Last.fm Pro</strong> subscription on the API key owner's account to read recent tracks. If you don't have Last.fm Pro, use <strong class="text-[#F5F5F7]">ListenBrainz</strong> below — it's 100% free with no API key required.
+      </p>
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div>
-          <label class="block text-xs font-medium text-[#A1A1A6] mb-1.5">API Key (Optional — Uses Portal)</label>
-          <input type="text" name="lastfm_api_key" value="{{ config.lastfm_api_key }}" placeholder="Leave blank to use portal" spellcheck="false" class="field font-mono text-xs">
+          <label class="block text-xs font-medium text-[#A1A1A6] mb-1.5">Last.fm Pro API Key</label>
+          <input type="text" name="lastfm_api_key" value="{{ config.lastfm_api_key }}" placeholder="Your Last.fm Pro API key" spellcheck="false" class="field font-mono text-xs">
         </div>
         <div>
           <label class="block text-xs font-medium text-[#A1A1A6] mb-1.5">Shared Secret (for Scrobbling)</label>
@@ -166,7 +169,10 @@
     </section>
 
     <section class="panel p-6 space-y-4">
-      <h2 class="text-[15px] font-semibold">ListenBrainz (Free, No API Key Needed)</h2>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-[15px] font-semibold">ListenBrainz (Recommended — Free, No API Key Needed)</h2>
+        <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#30D158]/15 text-[#30D158]">100% Free</span>
+      </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label class="block text-xs font-medium text-[#A1A1A6] mb-1.5">Username (for Inbound Sync)</label>

@@ -153,19 +153,19 @@ Select one of three modes under **Apple Music (Cloud History)**:
 3. *(Optional)* Provide a Spotify **Client ID** and **Client Secret** from the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) as an additional search-token fallback.
 4. Click **Save Settings** and run **Test Spotify**.
 
-### 3. Last.fm (Inbound Sync & Apple Music → Last.fm Scrobbling)
+### 3. ListenBrainz (Recommended — 100% Free) & Last.fm
 
-**Using Last.fm as a source (any music platform — no Last.fm Pro required):**
-If you listen on **YouTube Music, Tidal, Qobuz, SoundCloud, Plex / Plexamp, Jellyfin, Navidrome, Deezer, Bandcamp, Amazon Music**, or any other player that scrobbles to Last.fm:
-1. Set **Listening Source** to **Last.fm** (or **All Enabled**) and enter your **Last.fm Username**.
-2. Because Last.fm now requires Last.fm Pro to create new API keys, you can **leave the API Key field blank** — AirScrobble automatically uses our hosted portal key at `https://airscrobble.pages.dev/api/lastfm` (or enter your own existing API key if you already have one).
-3. Leave **Catch up recently scrobbled tracks** enabled, click **Save Settings**, and run **Test Last.fm**.
-4. Prefer zero third-party keys at all? Select **ListenBrainz** and enter just your free ListenBrainz username.
+**Using ListenBrainz (any music platform — free, zero API key needed):**
+If you listen on **YouTube Music, Tidal, Qobuz, SoundCloud, Plex / Plexamp, Jellyfin, Navidrome, Deezer, Bandcamp, Amazon Music**, or any player supported by Web Scrobbler / Pano Scrobbler / Finale / Cider:
+1. Create a free account at [listenbrainz.org](https://listenbrainz.org) and connect your scrobbler.
+2. In AirScrobble Settings, select **ListenBrainz** (or **All Enabled**), enter just your **ListenBrainz Username**, click **Save Settings**, and run **Test ListenBrainz**.
+3. *(Optional)* Paste your ListenBrainz User Token to also submit Apple Music plays to ListenBrainz automatically.
 
-**Scrobbling Apple Music plays to Last.fm (zero dual scrobbles):**
-1. Enter your Last.fm **API Key** and **Shared Secret** in Settings and click **Save Settings**.
-2. Click **Connect Last.fm Scrobbler** and authorize on Last.fm — AirScrobble saves your permanent session key automatically and enables **Scrobble Apple Music plays to Last.fm**.
-3. Built-in duplicate and loop protection checks both AirScrobble's local scrobble log and your last 5 tracks on Last.fm before scrobbling, so external scrobblers never create duplicates and outbound scrobbles never loop back into your Spotify queue.
+**Using Last.fm (requires a Last.fm Pro API key):**
+> **Note:** Last.fm now enforces an active **Last.fm Pro** subscription on the API key owner's account (`error 33`) to read `user.getRecentTracks`. If you do not have Last.fm Pro, use **ListenBrainz** above instead.
+
+1. If you have a Last.fm Pro API key, set **Listening Source** to **Last.fm** (or **All Enabled**), enter your **Last.fm Pro API Key** and **Username**, click **Save Settings**, and run **Test Last.fm**.
+2. **Scrobbling Apple Music plays to Last.fm (zero dual scrobbles):** Enter your Last.fm **API Key** and **Shared Secret**, save, then click **Connect Last.fm Scrobbler**. Built-in duplicate and loop protection checks both AirScrobble's local scrobble log and your last 5 tracks on Last.fm before scrobbling, so external scrobblers never create duplicates and outbound scrobbles never loop back into your Spotify queue.
 
 ### 4. Webhook Push (iOS Shortcuts / Scripts)
 
