@@ -1094,7 +1094,9 @@ class SpotifyPlayer:
                     };
                 }"""
             )
-            for _ in range(12):
+            stale_passes = 0
+            tab.mouse.move(640, 460)
+            for _ in range(28):
                 batch = tab.evaluate(
                     """() => {
                         const out = [];
@@ -1115,6 +1117,9 @@ class SpotifyPlayer:
                                 artwork: img ? (img.getAttribute('src') || '') : '',
                             });
                         }
+                        if (rows.length) {
+                            rows[rows.length - 1].scrollIntoView({ block: 'end' });
+                        }
                         return out;
                     }"""
                 )
@@ -1134,10 +1139,14 @@ class SpotifyPlayer:
                                 + urllib.parse.urlencode({"term": f"{row['artist']} {row['track']}"}),
                             },
                         )
-                tab.mouse.wheel(0, 1200)
+                tab.mouse.wheel(0, 900)
                 time.sleep(0.45)
-                if len(seen_map) == prev_count and len(seen_map) >= 10:
-                    break
+                if len(seen_map) == prev_count:
+                    stale_passes += 1
+                    if stale_passes >= 3:
+                        break
+                else:
+                    stale_passes = 0
             tracks = list(seen_map.values())
             if not tracks:
                 return None

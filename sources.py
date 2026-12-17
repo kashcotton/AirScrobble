@@ -344,28 +344,57 @@ class AppleMusicClient:
         title: str,
         artist: str,
     ) -> Optional[str]:
-        user_token = cfg.get("apple_user_token", "").strip()
-        dev_token = self.get_developer_token(cfg)
         target_norm = normalize_scrobble_key(artist, title)
         try:
-            r = self._http.get(
-                f"{APPLE_API_BASE}/catalog/{storefront}/search",
-                params={"types": "songs", "term": f"{artist} {title}", "limit": 5},
-                headers=self._apple_headers(dev_token, user_token),
-                timeout=12,
+            ir = self._http.get(
+                "https://itunes.apple.com/search",
+                params={
+                    "media": "music",
+                    "entity": "song",
+                    "country": (storefront or "us").lower(),
+                    "limit": 5,
+                    "term": f"{artist} {title}",
+                },
+                timeout=8,
             )
-            if r.status_code != 200:
+            if ir.status_code == 200:
+                results = ir.json().get("results") or []
+                for item in results:
+                    cand_norm = normalize_scrobble_key(item.get("artistName", ""), item.get("trackName", ""))
+                    if cand_norm == target_norm and item.get("trackId"):
+                        return str(item["trackId"])
+                if results and results[0].get("trackId"):
+                    return str(results[0]["trackId"])
+        except Exception:
+            pass
+
+        user_token = cfg.get("apple_user_token", "").strip()
+        dev_token = self.get_developer_token(cfg)
+        for attempt in range(2):
+            try:
+                r = self._http.get(
+                    f"{APPLE_API_BASE}/catalog/{storefront}/search",
+                    params={"types": "songs", "term": f"{artist} {title}", "limit": 5},
+                    headers=self._apple_headers(dev_token, user_token),
+                    timeout=12,
+                )
+                if r.status_code == 429:
+                    time.sleep(2 * (attempt + 1))
+                    continue
+                if r.status_code != 200:
+                    return None
+                songs = (r.json().get("results") or {}).get("songs", {}).get("data", [])
+                for item in songs:
+                    attrs = item.get("attributes") or {}
+                    cand_norm = normalize_scrobble_key(attrs.get("artistName", ""), attrs.get("name", ""))
+                    if cand_norm == target_norm:
+                        return str(item.get("id"))
+                if songs:
+                    return str(songs[0].get("id"))
                 return None
-            songs = (r.json().get("results") or {}).get("songs", {}).get("data", [])
-            for item in songs:
-                attrs = item.get("attributes") or {}
-                cand_norm = normalize_scrobble_key(attrs.get("artistName", ""), attrs.get("name", ""))
-                if cand_norm == target_norm:
-                    return str(item.get("id"))
-            if songs:
-                return str(songs[0].get("id"))
-        except Exception as exc:
-            log.warning("Apple catalog search failed: %s", exc)
+            except Exception as exc:
+                log.warning("Apple catalog search failed: %s", exc)
+                return None
         return None
 
     def resolve_spotify_tracks(
@@ -459,12 +488,19 @@ class AppleMusicClient:
                     "data": [{"id": sid, "type": "songs"} for sid in song_ids[:100]]
                 }
             }
-        r = self._http.post(
-            f"{APPLE_API_BASE}/me/library/playlists",
-            headers=self._apple_headers(dev_token, user_token),
-            json=payload,
-            timeout=20,
-        )
+        r = None
+        for attempt in range(4):
+            r = self._http.post(
+                f"{APPLE_API_BASE}/me/library/playlists",
+                headers=self._apple_headers(dev_token, user_token),
+                json=payload,
+                timeout=20,
+            )
+            if r.status_code == 429:
+                wait_sec = min(15, int(r.headers.get("Retry-After") or (2 ** (attempt + 1))))
+                time.sleep(wait_sec)
+                continue
+            break
         if r.status_code in (401, 403):
             raise TokenExpiredError("Apple Music token expired or unauthorized.")
         r.raise_for_status()
