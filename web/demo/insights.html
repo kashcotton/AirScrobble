@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Insights &amp; Link Converter — AirScrobble</title>
+  <meta name="theme-color" content="#000000">
+  <meta name="csrf-token" content="demo-csrf-token">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" type="image/svg+xml" href="/logo.svg">
+  <link rel="apple-touch-icon" href="/logo.svg">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/demo/mock-api.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #000000;
+      --surface: #161618;
+      --surface-subtle: #111113;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --ink: #F5F5F7;
+      --ink-muted: #A1A1A6;
+      --ink-faint: #8E8E93;
+      --accent: #F33809;
+      --green: #30D158;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--ink);
+      caret-color: var(--accent);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    ::selection {
+      background-color: #F33809;
+      color: #FFFFFF;
+    }
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+    .nav-bar {
+      background-color: rgba(0, 0, 0, 0.78);
+      backdrop-filter: saturate(180%) blur(20px);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      border-bottom: 1px solid var(--border);
+    }
+    .panel {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+    }
+    .field {
+      width: 100%;
+      background-color: #0D0D0F;
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      border-radius: 12px;
+      padding: 0.625rem 0.875rem;
+      font-size: 0.875rem;
+      color: var(--ink);
+      transition: border-color 150ms ease, background-color 150ms ease;
+    }
+    .field::placeholder {
+      color: var(--ink-faint);
+    }
+    .field:focus {
+      outline: none;
+      background-color: #111113;
+      border-color: rgba(255, 255, 255, 0.35);
+    }
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      background-color: #F5F5F7;
+      color: #000000;
+      font-size: 0.875rem;
+      font-weight: 600;
+      padding: 0.5625rem 1.25rem;
+      border-radius: 9999px;
+      transition: background-color 150ms ease, opacity 150ms ease;
+    }
+    .btn-primary:hover { background-color: #FFFFFF; }
+    .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-accent {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      background-color: #F33809;
+      color: #FFFFFF;
+      font-size: 0.875rem;
+      font-weight: 600;
+      padding: 0.5625rem 1.25rem;
+      border-radius: 9999px;
+      transition: background-color 150ms ease, opacity 150ms ease;
+    }
+    .btn-accent:hover { background-color: #FF4A1C; }
+    .btn-accent:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      background-color: rgba(255, 255, 255, 0.08);
+      color: var(--ink);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      font-size: 0.8125rem;
+      font-weight: 500;
+      padding: 0.4375rem 0.9375rem;
+      border-radius: 9999px;
+      transition: border-color 150ms ease, background-color 150ms ease;
+    }
+    .btn-secondary:hover {
+      border-color: var(--border-strong);
+      background-color: rgba(255, 255, 255, 0.14);
+    }
+    .btn-secondary:disabled { opacity: 0.45; cursor: not-allowed; }
+    a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 2px solid #F33809;
+      outline-offset: 2px;
+    }
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 0;
+      z-index: 100;
+      background: #F5F5F7;
+      color: #000000;
+      padding: 0.5rem 1rem;
+      border-radius: 9999px;
+      font-size: 0.8125rem;
+      font-weight: 600;
+    }
+    .skip-link:focus {
+      left: 1rem;
+      top: 0.75rem;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+  
+</head>
+<body class="min-h-screen flex flex-col">
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+  
+  <header class="nav-bar sticky top-0 z-50">
+    <div class="max-w-5xl mx-auto px-5 h-13 py-2.5 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-6 overflow-x-auto">
+        <a href="/demo/" class="flex items-center gap-2.5 text-[15px] font-semibold tracking-[-0.02em] text-[#F5F5F7] shrink-0">
+          <img src="/logo.svg" alt="" aria-hidden="true" class="w-6 h-6 object-contain">
+          AirScrobble
+        </a>
+        <nav class="flex items-center gap-1" aria-label="Main">
+          <a href="/demo/"  class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]">Dashboard</a>
+          <a href="/demo/pipeline"  class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]">Pipeline</a>
+          <a href="/demo/library"  class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]">Library</a>
+          <a href="/demo/blends"  class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]">Playlists &amp; Blends</a>
+          <a href="/demo/insights" aria-current="page" class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors bg-white/15 text-[#F5F5F7]">Insights</a>
+          
+          <a href="/demo/logs"  class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]">Logs</a>
+          <a href="/demo/settings"  class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]">Settings</a>
+          
+          <a href="/demo/account"  class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]">Account</a>
+        </nav>
+      </div>
+      <a href="/demo/logout" class="text-xs font-medium text-[#A1A1A6] hover:text-[#F5F5F7] transition-colors shrink-0">Sign out</a>
+    </div>
+  </header>
+  
+  <main id="main-content" tabindex="-1" class="w-full max-w-5xl mx-auto px-5 py-8 flex-1">
+    
+<div class="space-y-8">
+  <section class="space-y-4">
+    <div>
+      <h1 class="text-2xl font-bold tracking-[-0.03em]">Universal Link Converter</h1>
+      <p class="text-[13px] text-[#A1A1A6] mt-1">Paste any Spotify, Apple Music, YouTube Music, or SoundCloud track link to convert across every platform.</p>
+    </div>
+
+    <form id="convert-form" class="panel p-4 flex flex-col sm:flex-row gap-3">
+      <input id="convert-url" type="url" placeholder="Paste Spotify, Apple Music, YouTube Music, or SoundCloud track URL" class="field flex-1" required>
+      <button type="submit" id="convert-btn" class="btn-accent shrink-0">Convert Link</button>
+    </form>
+    <p id="convert-err" class="text-[13px] font-medium text-red-400 hidden"></p>
+
+    <div id="convert-result" class="hidden panel p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div class="flex items-center gap-4 min-w-0">
+        <img id="conv-art" src="" alt="" class="w-14 h-14 rounded-2xl bg-white/[0.06] border border-white/10 object-cover shrink-0">
+        <div class="min-w-0">
+          <p id="conv-track" class="text-[15px] font-semibold truncate"></p>
+          <p id="conv-artist" class="text-xs text-[#A1A1A6] truncate"></p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <a id="conv-apple" href="#" target="_blank" rel="noopener" class="btn-secondary">Apple Music</a>
+        <a id="conv-spotify" href="#" target="_blank" rel="noopener" class="btn-secondary">Spotify</a>
+        <a id="conv-yt" href="#" target="_blank" rel="noopener" class="btn-secondary">YT Music</a>
+        <a id="conv-sc" href="#" target="_blank" rel="noopener" class="btn-secondary">SoundCloud</a>
+        <button type="button" id="conv-copy" class="btn-primary">Copy Match</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="space-y-5 pt-4 border-t border-white/[0.08]">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h2 class="text-lg font-semibold tracking-[-0.02em]">Listening Insights</h2>
+        <p class="text-[13px] text-[#A1A1A6] mt-0.5">Private local analytics computed from your own AirScrobble database.</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <select id="range-select" class="field !w-auto text-xs py-1.5">
+          <option value="7">Last 7 days</option>
+          <option value="30" selected>Last 30 days</option>
+          <option value="0">All time</option>
+        </select>
+        <a href="/api/export?format=csv" class="btn-secondary">Export CSV</a>
+        <a href="/api/export?format=json" class="btn-secondary">Export JSON</a>
+      </div>
+    </div>
+
+    <div class="panel p-5 grid grid-cols-2 sm:grid-cols-4 gap-4 tabular">
+      <div>
+        <p class="text-xs text-[#A1A1A6]">Synced tracks</p>
+        <p id="m-synced" class="text-2xl font-semibold mt-0.5">0</p>
+      </div>
+      <div>
+        <p class="text-xs text-[#A1A1A6]">Active streak</p>
+        <p id="m-streak" class="text-2xl font-semibold mt-0.5">0d</p>
+      </div>
+      <div>
+        <p class="text-xs text-[#A1A1A6]">Match accuracy</p>
+        <p id="m-rate" class="text-2xl font-semibold mt-0.5">100%</p>
+      </div>
+      <div>
+        <p class="text-xs text-[#A1A1A6]">Last.fm scrobbles</p>
+        <p id="m-lfm" class="text-2xl font-semibold mt-0.5">0</p>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+      <div class="panel overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-white/[0.08]">
+          <h3 class="text-sm font-semibold">Top Artists</h3>
+        </div>
+        <div id="top-artists" class="divide-y divide-white/[0.06]">
+          <div class="px-5 py-8 text-center text-[13px] text-[#A1A1A6]">No listening data yet.</div>
+        </div>
+      </div>
+
+      <div class="panel overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-white/[0.08]">
+          <h3 class="text-sm font-semibold">Top Tracks</h3>
+        </div>
+        <div id="top-tracks" class="divide-y divide-white/[0.06]">
+          <div class="px-5 py-8 text-center text-[13px] text-[#A1A1A6]">No listening data yet.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let lastConvertedUrl = '';
+
+function escapeHtml(s) {
+  return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+$('convert-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = $('convert-btn');
+  const err = $('convert-err');
+  const box = $('convert-result');
+  btn.disabled = true;
+  btn.textContent = 'Matching...';
+  err.classList.add('hidden');
+  box.classList.add('hidden');
+  try {
+    const res = await fetch('/api/convert', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ url: $('convert-url').value.trim() }),
+    });
+    const j = await res.json();
+    if (!res.ok || !j.ok) {
+      err.textContent = j.error || 'Could not convert link.';
+      err.classList.remove('hidden');
+      return;
+    }
+    $('conv-track').textContent = j.track || '';
+    $('conv-artist').textContent = j.artist || '';
+    const art = $('conv-art');
+    if (j.artwork) { art.src = j.artwork; art.classList.remove('hidden'); }
+    else { art.classList.add('hidden'); }
+    $('conv-apple').href = j.apple_url || '#';
+    $('conv-apple').classList.toggle('hidden', !j.apple_url);
+    $('conv-spotify').href = j.spotify_url || '#';
+    $('conv-spotify').classList.toggle('hidden', !j.spotify_url);
+    $('conv-yt').href = j.ytmusic_url || '#';
+    $('conv-yt').classList.toggle('hidden', !j.ytmusic_url);
+    $('conv-sc').href = j.soundcloud_url || '#';
+    $('conv-sc').classList.toggle('hidden', !j.soundcloud_url);
+    lastConvertedUrl = j.from === 'spotify' ? (j.apple_url || '') : (j.spotify_url || j.apple_url || '');
+    box.classList.remove('hidden');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Convert Link';
+  }
+});
+
+$('conv-copy').addEventListener('click', async () => {
+  if (!lastConvertedUrl) return;
+  await navigator.clipboard.writeText(lastConvertedUrl);
+  $('conv-copy').textContent = 'Copied';
+  setTimeout(() => $('conv-copy').textContent = 'Copy Match', 1500);
+});
+
+async function loadInsights() {
+  const days = $('range-select').value;
+  const res = await fetch('/api/insights?days=' + encodeURIComponent(days));
+  if (res.status === 401) { location.href = '/demo/login'; return; }
+  const d = await res.json();
+
+  $('m-synced').textContent = d.total_synced || 0;
+  $('m-streak').textContent = (d.streak_days || 0) + 'd';
+  $('m-rate').textContent = (d.match_rate ?? 100) + '%';
+  $('m-lfm').textContent = d.scrobbled_lastfm || 0;
+
+  const artists = d.top_artists || [];
+  const maxArtist = artists.length ? artists[0].plays : 1;
+  $('top-artists').innerHTML = artists.length ? artists.map(a => `
+    <div class="px-5 py-3 space-y-1.5">
+      <div class="flex items-center justify-between text-[13px]">
+        <span class="font-medium truncate">${escapeHtml(a.artist)}</span>
+        <span class="text-xs text-[#A1A1A6] tabular shrink-0">${a.plays}</span>
+      </div>
+      <div class="h-1.5 bg-white/10 rounded-full overflow-hidden">
+        <div class="h-full bg-[#F33809] rounded-full" style="width: ${Math.max(6, Math.round((a.plays / maxArtist) * 100))}%"></div>
+      </div>
+    </div>
+  `).join('') : '<div class="px-5 py-8 text-center text-[13px] text-[#A1A1A6]">No listening data for this window yet.</div>';
+
+  const tracks = d.top_tracks || [];
+  const maxTrack = tracks.length ? tracks[0].plays : 1;
+  $('top-tracks').innerHTML = tracks.length ? tracks.map(t => `
+    <div class="px-5 py-3 space-y-1.5">
+      <div class="flex items-center justify-between gap-3 text-[13px]">
+        <div class="min-w-0">
+          <p class="font-medium truncate">${escapeHtml(t.track)}</p>
+          <p class="text-xs text-[#A1A1A6] truncate">${escapeHtml(t.artist)}</p>
+        </div>
+        <span class="text-xs text-[#A1A1A6] tabular shrink-0">${t.plays}</span>
+      </div>
+      <div class="h-1.5 bg-white/10 rounded-full overflow-hidden">
+        <div class="h-full bg-[#30D158] rounded-full" style="width: ${Math.max(6, Math.round((t.plays / maxTrack) * 100))}%"></div>
+      </div>
+    </div>
+  `).join('') : '<div class="px-5 py-8 text-center text-[13px] text-[#A1A1A6]">No listening data for this window yet.</div>';
+}
+
+$('range-select').addEventListener('change', loadInsights);
+loadInsights();
+</script>
+
+  </main>
+  <script>
+    (() => {
+      const origFetch = window.fetch.bind(window);
+      const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+      const csrfToken = csrfMeta ? csrfMeta.getAttribute('content') : '';
+      window.fetch = (input, init = {}) => {
+        const method = (init.method || 'GET').toUpperCase();
+        if (csrfToken && method !== 'GET' && method !== 'HEAD') {
+          const headers = new Headers(init.headers || {});
+          if (!headers.has('X-CSRF-Token')) headers.set('X-CSRF-Token', csrfToken);
+          init = { ...init, headers };
+        }
+        return origFetch(input, init);
+      };
+    })();
+  </script>
+</body>
+</html>

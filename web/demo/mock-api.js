@@ -1,0 +1,576 @@
+(() => {
+  const realFetch = window.fetch.bind(window);
+  const DEMO_KEY = 'airscrobble_demo_state_v1';
+  const AUTH_KEY = 'airscrobble_demo_authed';
+  const FALLBACK_ART = '/apple-touch-icon.png';
+
+  const isLoginPage = location.pathname.endsWith('/login') || location.pathname.endsWith('/login.html');
+  if (!isLoginPage && sessionStorage.getItem(AUTH_KEY) !== '1') {
+    location.replace('/demo/login');
+    return;
+  }
+
+  function defaultState() {
+    const nowIso = new Date().toISOString();
+    return {
+      paused: false,
+      currentIndex: 0,
+      elapsed: 84,
+      target: 267,
+      tracks: [
+        { norm_key: 'snow patrol::chasing cars', track: 'Chasing Cars', artist: 'Snow Patrol', album: 'Eyes Open', artwork: FALLBACK_ART, isrc: 'GBUM70600956', source: 'apple_music', spotify_id: '5hnyJvgoWiQUYZttV4wXy6', spotify_uri: 'spotify:track:5hnyJvgoWiQUYZttV4wXy6', in_apple: true, in_spotify: true, in_ytmusic: true, in_soundcloud: false, dur: 267, plays: 42 },
+        { norm_key: 'frank ocean::nights', track: 'Nights', artist: 'Frank Ocean', album: 'Blonde', artwork: FALLBACK_ART, isrc: 'QZ5C81600014', source: 'apple_music', spotify_id: '7eqoqGkKwgOaWNNHx90uEZ', spotify_uri: 'spotify:track:7eqoqGkKwgOaWNNHx90uEZ', in_apple: true, in_spotify: true, in_ytmusic: true, in_soundcloud: true, dur: 307, plays: 38 },
+        { norm_key: 'tame impala::the less i know the better', track: 'The Less I Know The Better', artist: 'Tame Impala', album: 'Currents', artwork: FALLBACK_ART, isrc: 'AUUM71500303', source: 'plex', spotify_id: '6K4t31amVTZDgR3sKmwUJJ', spotify_uri: 'spotify:track:6K4t31amVTZDgR3sKmwUJJ', in_apple: true, in_spotify: false, in_ytmusic: true, in_soundcloud: false, dur: 216, plays: 31 },
+        { norm_key: 'childish gambino::redbone', track: 'Redbone', artist: 'Childish Gambino', album: 'Awaken, My Love!', artwork: FALLBACK_ART, isrc: 'USYAH1600083', source: 'subsonic', spotify_id: '0wXuerDYiBnERgIpbb3JBR', spotify_uri: 'spotify:track:0wXuerDYiBnERgIpbb3JBR', in_apple: false, in_spotify: true, in_ytmusic: false, in_soundcloud: true, dur: 326, plays: 29 },
+        { norm_key: 'radiohead::weird fishes arpeggi', track: 'Weird Fishes / Arpeggi', artist: 'Radiohead', album: 'In Rainbows', artwork: FALLBACK_ART, isrc: 'GBSTK0700004', source: 'jellyfin', spotify_id: '4wajJ1o7jWIg62YqpkHC7S', spotify_uri: 'spotify:track:4wajJ1o7jWIg62YqpkHC7S', in_apple: true, in_spotify: false, in_ytmusic: true, in_soundcloud: false, dur: 318, plays: 24 },
+        { norm_key: 'tyler the creator::see you again', track: 'See You Again', artist: 'Tyler, The Creator', album: 'Flower Boy', artwork: FALLBACK_ART, isrc: 'USQX91701273', source: 'apple_music', spotify_id: '7KA4W4McWYRpgf0fWsJZWB', spotify_uri: 'spotify:track:7KA4W4McWYRpgf0fWsJZWB', in_apple: true, in_spotify: true, in_ytmusic: false, in_soundcloud: true, dur: 180, plays: 22 },
+        { norm_key: 'daft punk::instant crush', track: 'Instant Crush', artist: 'Daft Punk', album: 'Random Access Memories', artwork: FALLBACK_ART, isrc: 'USQX91300105', source: 'webscrobbler', spotify_id: '2cGxRwrMyEAp8dEbuZaVv6', spotify_uri: 'spotify:track:2cGxRwrMyEAp8dEbuZaVv6', in_apple: true, in_spotify: true, in_ytmusic: true, in_soundcloud: false, dur: 337, plays: 19 },
+        { norm_key: 'sza::snooze', track: 'Snooze', artist: 'SZA', album: 'SOS', artwork: FALLBACK_ART, isrc: 'USRC12204591', source: 'apple_music', spotify_id: '4iZ4pt7kvcaH6Yo8UoZ4s2', spotify_uri: 'spotify:track:4iZ4pt7kvcaH6Yo8UoZ4s2', in_apple: true, in_spotify: true, in_ytmusic: true, in_soundcloud: false, dur: 201, plays: 17 },
+      ],
+      queue: [
+        { id: 102, source: 'apple_music', track: 'Nights', artist: 'Frank Ocean', album: 'Blonde', artwork: FALLBACK_ART, status: 'pending', created_at: nowIso },
+      ],
+      history: [
+        { id: 101, source: 'apple_music', track: 'Chasing Cars', artist: 'Snow Patrol', album: 'Eyes Open', artwork: FALLBACK_ART, spotify_uri: 'spotify:track:5hnyJvgoWiQUYZttV4wXy6', status: 'synced', completed: nowIso, created: nowIso },
+        { id: 100, source: 'plex', track: 'The Less I Know The Better', artist: 'Tame Impala', album: 'Currents', artwork: FALLBACK_ART, spotify_uri: 'spotify:track:6K4t31amVTZDgR3sKmwUJJ', status: 'synced', completed: nowIso, created: nowIso },
+        { id: 99, source: 'subsonic', track: 'Redbone', artist: 'Childish Gambino', album: 'Awaken, My Love!', artwork: FALLBACK_ART, spotify_uri: 'spotify:track:0wXuerDYiBnERgIpbb3JBR', status: 'synced', completed: nowIso, created: nowIso },
+        { id: 98, source: 'jellyfin', track: 'Weird Fishes / Arpeggi', artist: 'Radiohead', album: 'In Rainbows', artwork: FALLBACK_ART, spotify_uri: 'spotify:track:4wajJ1o7jWIg62YqpkHC7S', status: 'synced', completed: nowIso, created: nowIso },
+      ],
+      blends: [
+        { id: '37i9dQZF1EJdemo01', name: 'Kash + Alex', url: 'https://open.spotify.com/playlist/37i9dQZF1EJdemo01', track_count: 50, last_checked: nowIso, tracks: [
+          { track: 'Chasing Cars', artist: 'Snow Patrol', apple_url: 'https://music.apple.com/search?term=Chasing%20Cars%20Snow%20Patrol' },
+          { track: 'Nights', artist: 'Frank Ocean', apple_url: 'https://music.apple.com/search?term=Nights%20Frank%20Ocean' },
+          { track: 'The Less I Know The Better', artist: 'Tame Impala', apple_url: 'https://music.apple.com/search?term=Tame%20Impala' },
+          { track: 'Redbone', artist: 'Childish Gambino', apple_url: 'https://music.apple.com/search?term=Redbone%20Childish%20Gambino' },
+        ]},
+      ],
+      playlists: [
+        { id: '37i9dQZF1EJdemo01', name: 'Kash + Alex Blend', description: 'Auto-synced daily Spotify Blend mirrored to Apple Music', cover_url: FALLBACK_ART, spotify_url: 'https://open.spotify.com/playlist/37i9dQZF1EJdemo01', apple_playlist_id: 'p.demo1', auto_sync: true, matched_count: 50, total_count: 50, last_synced: nowIso, error: '' },
+        { id: '37i9dQZF1DXdemo02', name: 'Late Night Drive', description: 'Mirrored from Spotify via batched ISRC matching', cover_url: FALLBACK_ART, spotify_url: 'https://open.spotify.com/playlist/37i9dQZF1DXdemo02', apple_playlist_id: 'p.demo2', auto_sync: true, matched_count: 35, total_count: 36, last_synced: nowIso, error: '' },
+      ],
+      clients: { spotify: true, lastfm: false, listenbrainz: true, maloja: true },
+      presets: { tf_strip_video_tags: true, tf_strip_remaster: true, tf_strip_feat: false },
+      transformers: [
+        { id: 1, name: 'Strip Live Suffix', field: 'track', pattern: '\\s*\\(Live[^)]*\\)', replacement: '', enabled: true, priority: 100 },
+      ],
+      dlq: [
+        { id: 1, client: 'maloja', source: 'plex', track: 'Life On Earth', artist: 'Snow Patrol', album: 'Wildness', error: 'Connection timed out (auto-retry in 48s)', attempts: 1 },
+      ],
+      discord: {
+        enabled: true,
+        client_id: '1324567890123456789',
+        display_mode: 'artist',
+        button1_enabled: true,
+        button1_label: 'Listen on Apple Music',
+        button1_platform: 'apple_music',
+        button2_enabled: true,
+        button2_label: 'AirScrobble on GitHub',
+        button2_url: 'https://github.com/kashcotton/AirScrobble',
+        presence_url: 'https://airscrobble.pages.dev/demo/api/discord/presence?token=demo',
+      },
+      users: [
+        { id: 1, username: 'demo', role: 'admin', created_at: nowIso, last_login: nowIso },
+        { id: 2, username: 'alex', role: 'user', created_at: nowIso, last_login: nowIso },
+      ],
+      logs: [
+        { time: '22:01:02', level: 'INFO', logger: 'airscrobble', message: 'Starting AirScrobble worker (AES-256-GCM active, low-RAM profile)' },
+        { time: '22:01:03', level: 'INFO', logger: 'airscrobble.spotify', message: 'Loaded Chromium extensions: /app/extensions/ubol' },
+        { time: '22:01:05', level: 'INFO', logger: 'airscrobble.spotify', message: 'Matched via Songlink: Chasing Cars — Snow Patrol (5hnyJvgoWiQUYZttV4wXy6)' },
+        { time: '22:01:06', level: 'INFO', logger: 'airscrobble.pipeline', message: 'Scrobbled to listenbrainz & maloja: Chasing Cars — Snow Patrol' },
+      ],
+    };
+  }
+
+  function loadState() {
+    try {
+      const raw = sessionStorage.getItem(DEMO_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (_) {}
+    const s = defaultState();
+    saveState(s);
+    return s;
+  }
+
+  function saveState(s) {
+    try { sessionStorage.setItem(DEMO_KEY, JSON.stringify(s)); } catch (_) {}
+  }
+
+  let state = loadState();
+
+  function addLog(level, message) {
+    const t = new Date().toTimeString().slice(0, 8);
+    state.logs.push({ time: t, level, logger: 'airscrobble', message });
+    if (state.logs.length > 100) state.logs.shift();
+    saveState(state);
+  }
+
+  async function hydrateArtwork() {
+    let changed = false;
+    await Promise.all(state.tracks.map(async (tr) => {
+      if (tr.artwork && tr.artwork !== FALLBACK_ART) return;
+      try {
+        const res = await realFetch('https://itunes.apple.com/search?media=music&entity=song&limit=1&term=' + encodeURIComponent(tr.artist + ' ' + tr.track));
+        if (!res.ok) return;
+        const j = await res.json();
+        const hit = (j.results || [])[0];
+        if (hit && hit.artworkUrl100) {
+          const art = hit.artworkUrl100.replace('100x100bb', '600x600bb');
+          tr.artwork = art;
+          state.queue.forEach(q => { if (q.track === tr.track) q.artwork = art; });
+          state.history.forEach(h => { if (h.track === tr.track) h.artwork = art; });
+          if (tr.track === 'Nights' && state.playlists[0]) state.playlists[0].cover_url = art;
+          if (tr.track === 'The Less I Know The Better' && state.playlists[1]) state.playlists[1].cover_url = art;
+          changed = true;
+        }
+      } catch (_) {}
+    }));
+    if (changed) {
+      saveState(state);
+      emitStatusEvent();
+    }
+  }
+
+  function currentTrack() {
+    return state.tracks[state.currentIndex % state.tracks.length];
+  }
+
+  function buildStatus() {
+    const cur = currentTrack();
+    return {
+      state: state.paused ? 'paused' : 'syncing',
+      source: cur.source,
+      track: cur.track,
+      artist: cur.artist,
+      album: cur.album,
+      artwork: cur.artwork,
+      spotify_uri: cur.spotify_uri,
+      detail: state.paused ? 'Syncing paused by user' : 'Streaming full track on Spotify Free',
+      elapsed: state.elapsed,
+      target: cur.dur,
+      error: '',
+      configured: true,
+      source_mode: 'all',
+      spotify_mode: 'free_web',
+      sync_paused: state.paused,
+      adblock_extensions: 1,
+      stats: {
+        pending: state.queue.length,
+        synced: state.history.length + 20,
+        failed: 0,
+        scrobbled_lastfm: 18,
+        dlq_count: state.dlq.length,
+      },
+      token_health: {
+        apple_music: { ok: true, message: 'Connected' },
+        spotify: { ok: true, message: 'Connected (Free + uBOL)' },
+        listenbrainz: { ok: true, message: 'Connected' },
+      },
+    };
+  }
+
+  const sseListeners = new Set();
+  function emitStatusEvent() {
+    const payload = JSON.stringify(buildStatus());
+    sseListeners.forEach(es => {
+      if (typeof es.onmessage === 'function') {
+        try { es.onmessage({ data: payload }); } catch (_) {}
+      }
+      es._handlers.forEach(fn => {
+        try { fn({ data: payload }); } catch (_) {}
+      });
+    });
+  }
+
+  class MockEventSource {
+    constructor(url) {
+      this.url = url;
+      this.readyState = 1;
+      this.onmessage = null;
+      this.onerror = null;
+      this._handlers = [];
+      sseListeners.add(this);
+      setTimeout(() => emitStatusEvent(), 60);
+    }
+    addEventListener(type, fn) {
+      if (type === 'message') this._handlers.push(fn);
+    }
+    close() {
+      this.readyState = 2;
+      sseListeners.delete(this);
+    }
+  }
+  window.EventSource = MockEventSource;
+
+  setInterval(() => {
+    if (isLoginPage || state.paused) return;
+    const cur = currentTrack();
+    state.elapsed += 1;
+    if (state.elapsed >= cur.dur) {
+      state.currentIndex = (state.currentIndex + 1) % state.tracks.length;
+      state.elapsed = 0;
+      const nxt = currentTrack();
+      state.history.unshift({
+        id: Date.now(),
+        source: nxt.source,
+        track: nxt.track,
+        artist: nxt.artist,
+        album: nxt.album,
+        artwork: nxt.artwork,
+        spotify_uri: nxt.spotify_uri,
+        status: 'synced',
+        completed: new Date().toISOString(),
+        created: new Date().toISOString(),
+      });
+      if (state.history.length > 20) state.history.pop();
+    }
+    saveState(state);
+    emitStatusEvent();
+  }, 1000);
+
+  function jsonResp(obj, status = 200) {
+    return new Response(JSON.stringify(obj), {
+      status,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
+  function applyTransformers(t, a, al) {
+    let track = t || '';
+    let artist = a || '';
+    let album = al || '';
+    if (state.presets.tf_strip_video_tags) {
+      track = track.replace(/\s*[\(\[]\s*(?:official\s+(?:music\s+)?video|official\s+audio|lyric\s+video|hd|4k)\s*[\)\]]/gi, '').trim();
+    }
+    if (state.presets.tf_strip_remaster) {
+      track = track.replace(/\s*[\(\[]\s*(?:\d{4}\s+)?(?:remaster(?:ed)?(?:\s+\d{4})?|deluxe(?:\s+edition)?)\s*[\)\]]/gi, '').trim();
+      album = album.replace(/\s*[\(\[]\s*(?:\d{4}\s+)?(?:remaster(?:ed)?(?:\s+\d{4})?|deluxe(?:\s+edition)?)\s*[\)\]]/gi, '').trim();
+    }
+    if (state.presets.tf_strip_feat) {
+      track = track.replace(/\s*[\(\[]\s*(?:feat\.?|ft\.?)\s+[^\)\]]+[\)\]]/gi, '').trim();
+    }
+    state.transformers.forEach(r => {
+      if (!r.enabled || !r.pattern) return;
+      try {
+        const rx = new RegExp(r.pattern, 'gi');
+        if (r.field === 'track' || r.field === 'all') track = track.replace(rx, r.replacement || '').trim();
+        if (r.field === 'artist' || r.field === 'all') artist = artist.replace(rx, r.replacement || '').trim();
+        if (r.field === 'album' || r.field === 'all') album = album.replace(rx, r.replacement || '').trim();
+      } catch (_) {}
+    });
+    return { track, artist, album };
+  }
+
+  window.fetch = async (input, init = {}) => {
+    const rawUrl = typeof input === 'string' ? input : (input && input.url) || '';
+    const u = new URL(rawUrl, location.origin);
+    if (!u.pathname.startsWith('/api/')) {
+      return realFetch(input, init);
+    }
+
+    const method = (init.method || 'GET').toUpperCase();
+    let body = {};
+    if (init.body && typeof init.body === 'string') {
+      try { body = JSON.parse(init.body); } catch (_) {}
+    }
+    const p = u.pathname;
+
+    if (p === '/api/status') return jsonResp(buildStatus());
+    if (p === '/api/queue') return jsonResp({ items: state.queue });
+    if (p === '/api/queue/clear' && method === 'POST') {
+      state.queue = [];
+      saveState(state);
+      emitStatusEvent();
+      return jsonResp({ ok: true });
+    }
+    if (p.startsWith('/api/queue/') && method === 'DELETE') {
+      const id = Number(p.split('/').pop());
+      state.queue = state.queue.filter(x => x.id !== id);
+      saveState(state);
+      return jsonResp({ ok: true });
+    }
+    if (p === '/api/history') return jsonResp({ items: state.history });
+    if (p === '/api/control/pause' && method === 'POST') {
+      state.paused = !state.paused;
+      addLog('INFO', state.paused ? 'Syncing paused by demo user.' : 'Syncing resumed.');
+      saveState(state);
+      emitStatusEvent();
+      return jsonResp({ ok: true, paused: state.paused });
+    }
+    if (p === '/api/control/skip' && method === 'POST') {
+      state.currentIndex = (state.currentIndex + 1) % state.tracks.length;
+      state.elapsed = 0;
+      const nxt = currentTrack();
+      addLog('INFO', `Skipped to: ${nxt.track} — ${nxt.artist}`);
+      saveState(state);
+      emitStatusEvent();
+      return jsonResp({ ok: true });
+    }
+    if (p === '/api/override' && method === 'POST') {
+      addLog('INFO', `Saved custom Spotify URL override for ${body.track || 'track'}.`);
+      return jsonResp({ ok: true });
+    }
+    if (p === '/api/convert' && method === 'POST') {
+      const cur = currentTrack();
+      return jsonResp({
+        ok: true,
+        from: 'spotify',
+        track: cur.track,
+        artist: cur.artist,
+        artwork: cur.artwork,
+        apple_url: 'https://music.apple.com/search?term=' + encodeURIComponent(cur.track + ' ' + cur.artist),
+        spotify_url: 'https://open.spotify.com/track/' + cur.spotify_id,
+        ytmusic_url: 'https://music.youtube.com/search?q=' + encodeURIComponent(cur.track + ' ' + cur.artist),
+        soundcloud_url: 'https://soundcloud.com/search?q=' + encodeURIComponent(cur.track + ' ' + cur.artist),
+      });
+    }
+    if (p === '/api/library') {
+      const flt = u.searchParams.get('filter') || 'all';
+      const q = (u.searchParams.get('q') || '').toLowerCase();
+      let items = state.tracks.filter(t => {
+        if (flt === 'both') return t.in_apple && t.in_spotify;
+        if (flt === 'apple_only') return t.in_apple && !t.in_spotify;
+        if (flt === 'spotify_only') return t.in_spotify && !t.in_apple;
+        if (flt === 'ytmusic') return t.in_ytmusic;
+        if (flt === 'soundcloud') return t.in_soundcloud;
+        return true;
+      });
+      if (q) items = items.filter(t => (t.track + ' ' + t.artist + ' ' + t.album).toLowerCase().includes(q));
+      const stats = {
+        total: state.tracks.length,
+        both: state.tracks.filter(t => t.in_apple && t.in_spotify).length,
+        spotify_only: state.tracks.filter(t => t.in_spotify && !t.in_apple).length,
+        apple_only: state.tracks.filter(t => t.in_apple && !t.in_spotify).length,
+        ytmusic: state.tracks.filter(t => t.in_ytmusic).length,
+        soundcloud: state.tracks.filter(t => t.in_soundcloud).length,
+      };
+      return jsonResp({ items, stats });
+    }
+    if (p === '/api/library/sync' && method === 'POST') {
+      state.tracks.forEach(t => { t.in_apple = true; t.in_spotify = true; });
+      saveState(state);
+      addLog('INFO', 'Synced missing library tracks across Apple Music & Spotify.');
+      return jsonResp({ ok: true, synced: 3, message: 'Synced missing tracks across platforms.' });
+    }
+    if (p === '/api/library/import' || p === '/api/library/import-external' || p === '/api/library/enrich-art' || p === '/api/library/queue') {
+      if (p === '/api/library/enrich-art') await hydrateArtwork();
+      return jsonResp({ ok: true, imported: 8, enriched: 8, message: 'Completed in demo sandbox.' });
+    }
+    if (p === '/api/blends') {
+      if (method === 'POST') {
+        state.blends.unshift({ id: 'demo_' + Date.now(), name: 'New Spotify Blend', url: body.url || 'https://open.spotify.com', track_count: 50, last_checked: new Date().toISOString(), tracks: state.blends[0].tracks });
+        saveState(state);
+        return jsonResp({ ok: true });
+      }
+      return jsonResp({ items: state.blends });
+    }
+    if (p.startsWith('/api/blends/')) return jsonResp({ ok: true });
+    if (p === '/api/playlists') {
+      if (method === 'POST') {
+        state.playlists.unshift({ id: 'pl_' + Date.now(), name: 'Synced Spotify Playlist', description: 'Mirrored to Apple Music', cover_url: currentTrack().artwork, spotify_url: body.url || '', apple_playlist_id: 'p.new', auto_sync: true, matched_count: 25, total_count: 25, last_synced: new Date().toISOString(), error: '' });
+        saveState(state);
+        return jsonResp({ ok: true });
+      }
+      return jsonResp({ items: state.playlists });
+    }
+    if (p.startsWith('/api/playlists/')) return jsonResp({ ok: true, matched_count: 50, total_count: 50 });
+    if (p === '/api/insights') {
+      return jsonResp({
+        total_synced: 648,
+        streak_days: 19,
+        match_rate: 99,
+        scrobbled_lastfm: 142,
+        top_artists: state.tracks.slice(0, 6).map(t => ({ artist: t.artist, plays: t.plays })),
+        top_tracks: state.tracks.slice(0, 6).map(t => ({ track: t.track, artist: t.artist, plays: t.plays })),
+      });
+    }
+    if (p === '/api/logs') {
+      const lvl = u.searchParams.get('level') || 'ALL';
+      const items = lvl === 'ALL' ? state.logs : state.logs.filter(l => l.level === lvl);
+      return jsonResp({ items });
+    }
+    if (p === '/api/settings' && method === 'POST') {
+      addLog('INFO', 'Saved settings and encrypted secrets with AES-256-GCM.');
+      return jsonResp({ ok: true });
+    }
+    if (p === '/api/test-apple') return jsonResp({ ok: true, latest: 'Chasing Cars — Snow Patrol', count: 15 });
+    if (p === '/api/test-spotify') return jsonResp({ ok: true, account: 'demo_spotify', product: 'free' });
+    if (p === '/api/test-listenbrainz') return jsonResp({ ok: true, latest: 'Chasing Cars — Snow Patrol' });
+    if (p === '/api/test-lastfm') return jsonResp({ ok: true, latest: 'Connected (Demo)' });
+    if (p === '/api/pipeline/overview') {
+      return jsonResp({
+        sources: [
+          { id: 'apple_music', name: 'Apple Music', mode: 'poll', configured: true, enabled: true, stat: { status: 'active', captured_count: 148, last_event: 'Chasing Cars — Snow Patrol' } },
+          { id: 'plex', name: 'Plex', mode: 'poll + webhook', configured: true, enabled: true, stat: { status: 'active', captured_count: 62, last_event: 'The Less I Know The Better' } },
+          { id: 'jellyfin', name: 'Jellyfin', mode: 'poll + webhook', configured: true, enabled: true, stat: { status: 'active', captured_count: 31, last_event: 'Weird Fishes / Arpeggi' } },
+          { id: 'subsonic', name: 'Navidrome / Subsonic', mode: 'poll', configured: true, enabled: true, stat: { status: 'active', captured_count: 44, last_event: 'Redbone — Childish Gambino' } },
+          { id: 'lastfm', name: 'Last.fm Inbound', mode: 'poll', configured: false, enabled: false, stat: {} },
+          { id: 'listenbrainz', name: 'ListenBrainz / Koito', mode: 'poll', configured: true, enabled: true, stat: { status: 'active', captured_count: 89, last_event: 'Connected' } },
+          { id: 'webscrobbler', name: 'WebScrobbler', mode: 'webhook', configured: true, enabled: true, stat: { status: 'active', captured_count: 19, last_event: 'Instant Crush — Daft Punk' } },
+          { id: 'webhook', name: 'iOS Shortcuts / API', mode: 'webhook', configured: true, enabled: true, stat: { status: 'active', captured_count: 12, last_event: 'Ready' } },
+        ],
+        clients: [
+          { id: 'spotify', name: 'Spotify (Free & Blends)', configured: true, enabled: state.clients.spotify, stat: { status: 'active', detail: 'Streaming full track', delivered_count: 248, failed_count: 0 } },
+          { id: 'lastfm', name: 'Last.fm Scrobbler', configured: true, enabled: state.clients.lastfm, stat: { status: 'idle', detail: 'Disabled', delivered_count: 0, failed_count: 0 } },
+          { id: 'listenbrainz', name: 'ListenBrainz / Koito', configured: true, enabled: state.clients.listenbrainz, stat: { status: 'active', detail: 'Scrobbled: Chasing Cars', delivered_count: 248, failed_count: 0 } },
+          { id: 'maloja', name: 'Maloja', configured: true, enabled: state.clients.maloja, stat: { status: 'active', detail: 'Connected', delivered_count: 245, failed_count: state.dlq.length } },
+        ],
+        config: {
+          plex_url: 'http://100.64.0.1:32400', plex_user: 'demo', plex_enabled: true, has_plex_token: true,
+          jellyfin_url: 'http://100.64.0.1:8096', jellyfin_user: 'demo', jellyfin_enabled: true, has_jellyfin_key: true,
+          subsonic_url: 'http://100.64.0.1:4533', subsonic_user: 'demo', subsonic_enabled: true, has_subsonic_password: true,
+          maloja_url: 'http://100.64.0.1:42010', maloja_enabled: true, has_maloja_key: true,
+        },
+        webhooks: {
+          plex: 'https://your-airscrobble/api/webhook/plex?token=demo-token',
+          jellyfin: 'https://your-airscrobble/api/webhook/jellyfin?token=demo-token',
+          webscrobbler: 'https://your-airscrobble/api/webhook/webscrobbler?token=demo-token',
+          generic: 'https://your-airscrobble/api/scrobble?token=demo-token',
+        },
+        presets: state.presets,
+        transformers: state.transformers,
+        dlq: state.dlq,
+        discord: state.discord,
+      });
+    }
+    if (p === '/api/pipeline/clients' && method === 'POST') {
+      state.clients[body.id] = !!body.enabled;
+      saveState(state);
+      return jsonResp({ ok: true });
+    }
+    if (p === '/api/pipeline/sources' || p === '/api/pipeline/discord') {
+      if (p === '/api/pipeline/discord') {
+        state.discord = {
+          ...state.discord,
+          enabled: !!body.discord_rpc_enabled,
+          client_id: body.discord_client_id || state.discord.client_id,
+          display_mode: body.discord_display_mode || state.discord.display_mode,
+          button1_enabled: !!body.discord_button1_enabled,
+          button1_label: body.discord_button1_label || state.discord.button1_label,
+          button1_platform: body.discord_button1_platform || state.discord.button1_platform,
+          button2_enabled: !!body.discord_button2_enabled,
+          button2_label: body.discord_button2_label || state.discord.button2_label,
+          button2_url: body.discord_button2_url || state.discord.button2_url,
+        };
+        saveState(state);
+      }
+      return jsonResp({ ok: true });
+    }
+    if (p.startsWith('/api/pipeline/test/')) return jsonResp({ ok: true, message: 'Connected successfully (demo).' });
+    if (p === '/api/pipeline/transformers/presets' && method === 'POST') {
+      state.presets = { ...state.presets, ...body };
+      saveState(state);
+      return jsonResp({ ok: true });
+    }
+    if (p === '/api/pipeline/transformers/test' && method === 'POST') {
+      return jsonResp(applyTransformers(body.track, body.artist, body.album));
+    }
+    if (p === '/api/pipeline/transformers' && method === 'POST') {
+      state.transformers.push({ id: Date.now(), name: body.name || 'Custom Rule', field: body.field || 'track', pattern: body.pattern || '', replacement: body.replacement || '', enabled: true, priority: 100 });
+      saveState(state);
+      return jsonResp({ ok: true });
+    }
+    if (p.startsWith('/api/pipeline/transformers/') && p.endsWith('/toggle')) {
+      const id = Number(p.split('/')[4]);
+      const r = state.transformers.find(x => x.id === id);
+      if (r) r.enabled = !!body.enabled;
+      saveState(state);
+      return jsonResp({ ok: true });
+    }
+    if (p.startsWith('/api/pipeline/transformers/') && method === 'DELETE') {
+      const id = Number(p.split('/').pop());
+      state.transformers = state.transformers.filter(x => x.id !== id);
+      saveState(state);
+      return jsonResp({ ok: true });
+    }
+    if (p === '/api/pipeline/dlq/retry-all' && method === 'POST') {
+      const n = state.dlq.length;
+      state.dlq = [];
+      saveState(state);
+      return jsonResp({ ok: true, recovered: n, remaining: 0 });
+    }
+    if (p.startsWith('/api/pipeline/dlq/') && p.endsWith('/retry')) {
+      const id = Number(p.split('/')[4]);
+      state.dlq = state.dlq.filter(x => x.id !== id);
+      saveState(state);
+      return jsonResp({ ok: true, message: 'Recovered from Dead Letter Queue.' });
+    }
+    if (p.startsWith('/api/pipeline/dlq') && method === 'DELETE') {
+      if (p === '/api/pipeline/dlq') state.dlq = [];
+      else state.dlq = state.dlq.filter(x => x.id !== Number(p.split('/').pop()));
+      saveState(state);
+      return jsonResp({ ok: true });
+    }
+    if (p === '/api/users') {
+      if (method === 'POST') {
+        state.users.push({ id: Date.now(), username: body.username || 'newuser', role: body.role || 'user', created_at: new Date().toISOString(), last_login: null });
+        saveState(state);
+        return jsonResp({ ok: true });
+      }
+      return jsonResp({ items: state.users });
+    }
+    if (p.startsWith('/api/users/') && method === 'DELETE') {
+      const id = Number(p.split('/').pop());
+      state.users = state.users.filter(u => u.id !== id);
+      saveState(state);
+      return jsonResp({ ok: true });
+    }
+    if (p.startsWith('/api/users/') && p.endsWith('/role')) {
+      const id = Number(p.split('/')[3]);
+      const u = state.users.find(x => x.id === id);
+      if (u) u.role = body.role || 'user';
+      saveState(state);
+      return jsonResp({ ok: true });
+    }
+    if (p.startsWith('/api/users/') && p.endsWith('/password')) return jsonResp({ ok: true });
+    if (p === '/api/account/profile') return jsonResp({ ok: true, username: body.username || 'demo' });
+
+    return jsonResp({ ok: true });
+  };
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const bar = document.createElement('div');
+    bar.className = 'w-full bg-[#111113] border-b border-white/[0.08] px-4 py-1.5 text-xs text-[#D1D1D6] flex flex-wrap items-center justify-between gap-2';
+    bar.innerHTML =
+      '<div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-[#30D158]"></span><span><strong class="text-[#F5F5F7]">AirScrobble Live Demo</strong> — Exact app running in your browser</span></div>' +
+      '<div class="flex items-center gap-4"><a href="/" class="text-[#A1A1A6] hover:text-[#F5F5F7]">Back to website</a><a href="/#deploy" class="text-[#F33809] font-semibold hover:underline">Deploy Your Own &rarr;</a></div>';
+    document.body.insertBefore(bar, document.body.firstChild);
+
+    if (isLoginPage) {
+      const form = document.querySelector('form');
+      const uIn = document.getElementById('username');
+      const pIn = document.getElementById('password');
+      if (uIn && !uIn.value) uIn.value = 'demo';
+      if (pIn && !pIn.value) pIn.value = 'airscrobble';
+      if (form) {
+        const hint = document.createElement('div');
+        hint.className = 'mt-5 pt-4 border-t border-white/[0.08] text-xs text-[#A1A1A6] flex items-center justify-between gap-2';
+        hint.innerHTML = '<span>Demo: <code class="text-[#F5F5F7]">demo</code> / <code class="text-[#F5F5F7]">airscrobble</code></span><button type="button" id="demoFastLogin" class="text-[#F33809] font-semibold hover:underline">Instant Login</button>';
+        form.parentElement.appendChild(hint);
+        document.getElementById('demoFastLogin').addEventListener('click', () => {
+          sessionStorage.setItem(AUTH_KEY, '1');
+          location.href = '/demo/';
+        });
+        form.addEventListener('submit', (e) => {
+          e.preventDefault();
+          if (uIn.value.trim() === 'demo' && pIn.value === 'airscrobble') {
+            sessionStorage.setItem(AUTH_KEY, '1');
+            location.href = '/demo/';
+          } else {
+            alert('Use demo credentials: username "demo" and password "airscrobble".');
+          }
+        });
+      }
+      return;
+    }
+
+    document.querySelectorAll('a[href="/demo/logout"]').forEach(a => {
+      a.addEventListener('click', (e) => {
+        e.preventDefault();
+        sessionStorage.removeItem(AUTH_KEY);
+        location.href = '/demo/login';
+      });
+    });
+
+    hydrateArtwork();
+  });
+})();

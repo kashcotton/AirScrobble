@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Playlists &amp; Blends — AirScrobble</title>
+  <meta name="theme-color" content="#000000">
+  <meta name="csrf-token" content="demo-csrf-token">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" type="image/svg+xml" href="/logo.svg">
+  <link rel="apple-touch-icon" href="/logo.svg">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/demo/mock-api.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #000000;
+      --surface: #161618;
+      --surface-subtle: #111113;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --ink: #F5F5F7;
+      --ink-muted: #A1A1A6;
+      --ink-faint: #8E8E93;
+      --accent: #F33809;
+      --green: #30D158;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--ink);
+      caret-color: var(--accent);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    ::selection {
+      background-color: #F33809;
+      color: #FFFFFF;
+    }
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+    .nav-bar {
+      background-color: rgba(0, 0, 0, 0.78);
+      backdrop-filter: saturate(180%) blur(20px);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      border-bottom: 1px solid var(--border);
+    }
+    .panel {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+    }
+    .field {
+      width: 100%;
+      background-color: #0D0D0F;
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      border-radius: 12px;
+      padding: 0.625rem 0.875rem;
+      font-size: 0.875rem;
+      color: var(--ink);
+      transition: border-color 150ms ease, background-color 150ms ease;
+    }
+    .field::placeholder {
+      color: var(--ink-faint);
+    }
+    .field:focus {
+      outline: none;
+      background-color: #111113;
+      border-color: rgba(255, 255, 255, 0.35);
+    }
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      background-color: #F5F5F7;
+      color: #000000;
+      font-size: 0.875rem;
+      font-weight: 600;
+      padding: 0.5625rem 1.25rem;
+      border-radius: 9999px;
+      transition: background-color 150ms ease, opacity 150ms ease;
+    }
+    .btn-primary:hover { background-color: #FFFFFF; }
+    .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-accent {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      background-color: #F33809;
+      color: #FFFFFF;
+      font-size: 0.875rem;
+      font-weight: 600;
+      padding: 0.5625rem 1.25rem;
+      border-radius: 9999px;
+      transition: background-color 150ms ease, opacity 150ms ease;
+    }
+    .btn-accent:hover { background-color: #FF4A1C; }
+    .btn-accent:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      background-color: rgba(255, 255, 255, 0.08);
+      color: var(--ink);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      font-size: 0.8125rem;
+      font-weight: 500;
+      padding: 0.4375rem 0.9375rem;
+      border-radius: 9999px;
+      transition: border-color 150ms ease, background-color 150ms ease;
+    }
+    .btn-secondary:hover {
+      border-color: var(--border-strong);
+      background-color: rgba(255, 255, 255, 0.14);
+    }
+    .btn-secondary:disabled { opacity: 0.45; cursor: not-allowed; }
+    a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 2px solid #F33809;
+      outline-offset: 2px;
+    }
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 0;
+      z-index: 100;
+      background: #F5F5F7;
+      color: #000000;
+      padding: 0.5rem 1rem;
+      border-radius: 9999px;
+      font-size: 0.8125rem;
+      font-weight: 600;
+    }
+    .skip-link:focus {
+      left: 1rem;
+      top: 0.75rem;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+  
+</head>
+<body class="min-h-screen flex flex-col">
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+  
+  <header class="nav-bar sticky top-0 z-50">
+    <div class="max-w-5xl mx-auto px-5 h-13 py-2.5 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-6 overflow-x-auto">
+        <a href="/demo/" class="flex items-center gap-2.5 text-[15px] font-semibold tracking-[-0.02em] text-[#F5F5F7] shrink-0">
+          <img src="/logo.svg" alt="" aria-hidden="true" class="w-6 h-6 object-contain">
+          AirScrobble
+        </a>
+        <nav class="flex items-center gap-1" aria-label="Main">
+          <a href="/demo/"  class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]">Dashboard</a>
+          <a href="/demo/pipeline"  class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]">Pipeline</a>
+          <a href="/demo/library"  class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]">Library</a>
+          <a href="/demo/blends" aria-current="page" class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors bg-white/15 text-[#F5F5F7]">Playlists &amp; Blends</a>
+          <a href="/demo/insights"  class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]">Insights</a>
+          
+          <a href="/demo/logs"  class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]">Logs</a>
+          <a href="/demo/settings"  class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]">Settings</a>
+          
+          <a href="/demo/account"  class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]">Account</a>
+        </nav>
+      </div>
+      <a href="/demo/logout" class="text-xs font-medium text-[#A1A1A6] hover:text-[#F5F5F7] transition-colors shrink-0">Sign out</a>
+    </div>
+  </header>
+  
+  <main id="main-content" tabindex="-1" class="w-full max-w-5xl mx-auto px-5 py-8 flex-1">
+    
+<div class="space-y-8">
+  <section class="space-y-4">
+    <div>
+      <h1 class="text-2xl font-bold tracking-[-0.03em]">Spotify → Apple Music Playlist Sync</h1>
+      <p class="text-[13px] text-[#A1A1A6] mt-1">Mirror any Spotify playlist or Blend directly into your Apple Music library. Name, description, and new tracks sync automatically every 30 minutes.</p>
+    </div>
+
+    <form id="add-sync-form" class="panel p-4 flex flex-col sm:flex-row gap-3">
+      <input id="sync-url" type="text" placeholder="Paste any Spotify playlist or Blend URL, URI, or ID" class="field flex-1" required>
+      <button type="submit" id="add-sync-btn" class="btn-accent shrink-0">Sync to Apple Music</button>
+    </form>
+    <p id="sync-msg" class="text-[13px] font-medium hidden"></p>
+
+    <div id="sync-container" class="space-y-3">
+      <div class="panel p-8 text-center text-[13px] text-[#A1A1A6]">Loading synced playlists...</div>
+    </div>
+  </section>
+
+  <section class="space-y-4 pt-4 border-t border-white/[0.08]">
+    <div>
+      <h2 class="text-lg font-semibold tracking-[-0.02em]">Saved Blends Viewer</h2>
+      <p class="text-[13px] text-[#A1A1A6] mt-1">Inspect Spotify Blend tracklists and open individual songs in Apple Music.</p>
+    </div>
+
+    <form id="add-blend-form" class="panel p-4 flex flex-col sm:flex-row gap-3">
+      <input id="blend-url" type="text" placeholder="Paste a Spotify Blend playlist URL, URI, or ID" class="field flex-1" required>
+      <button type="submit" id="add-blend-btn" class="btn-secondary shrink-0">Add Blend</button>
+    </form>
+    <p id="blend-msg" class="text-[13px] font-medium hidden"></p>
+
+    <div id="blends-container" class="space-y-4">
+      <div class="panel p-8 text-center text-[13px] text-[#A1A1A6]">Loading Blends...</div>
+    </div>
+  </section>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+function escapeHtml(s) {
+  return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+async function loadSyncedPlaylists() {
+  const res = await fetch('/api/playlists');
+  if (res.status === 401) { location.href = '/demo/login'; return; }
+  const data = await res.json();
+  const items = data.items || [];
+  const container = $('sync-container');
+
+  if (!items.length) {
+    container.innerHTML = '<div class="panel p-8 text-center text-[13px] text-[#A1A1A6]">No playlists linked yet. Paste a Spotify playlist URL above to create and auto-sync it in Apple Music.</div>';
+    return;
+  }
+
+  container.innerHTML = items.map(p => `
+    <div class="panel p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div class="flex items-start gap-4 min-w-0">
+        ${p.cover_url ? `<img src="${escapeHtml(p.cover_url)}" alt="" class="w-16 h-16 rounded-2xl object-cover bg-white/[0.06] border border-white/10 shrink-0">` : `<div class="w-16 h-16 rounded-2xl bg-white/[0.06] border border-white/10 shrink-0"></div>`}
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <h3 class="text-[15px] font-semibold truncate">${escapeHtml(p.name)}</h3>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium ${p.auto_sync ? 'bg-[#30D158]/15 text-[#30D158]' : 'bg-white/10 text-[#A1A1A6]'}">${p.auto_sync ? 'Auto-sync on' : 'Manual'}</span>
+          </div>
+          ${p.description ? `<p class="text-xs text-[#A1A1A6] mt-0.5 line-clamp-2">${escapeHtml(p.description)}</p>` : ''}
+          <p class="text-xs text-[#8E8E93] mt-1 tabular">${p.matched_count || 0} / ${p.total_count || 0} tracks matched${p.error ? ' · <span class="text-red-400">' + escapeHtml(p.error) + '</span>' : ''}</p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <button type="button" onclick="syncPlaylistNow('${escapeHtml(p.id)}')" class="btn-secondary">Sync Now</button>
+        <button type="button" onclick="toggleAutoSync('${escapeHtml(p.id)}', ${p.auto_sync ? 'false' : 'true'})" class="btn-secondary">${p.auto_sync ? 'Pause Auto' : 'Enable Auto'}</button>
+        ${p.cover_url ? `<a href="${escapeHtml(p.cover_url)}" target="_blank" rel="noopener" download class="btn-secondary">Cover Art</a>` : ''}
+        <button type="button" onclick="rebuildPlaylist('${escapeHtml(p.id)}')" class="btn-secondary">Rebuild</button>
+        <button type="button" onclick="deleteSyncedPlaylist('${escapeHtml(p.id)}')" class="btn-secondary text-red-400">Remove</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+$('add-sync-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = $('add-sync-btn');
+  const msg = $('sync-msg');
+  btn.disabled = true;
+  btn.textContent = 'Syncing...';
+  msg.classList.add('hidden');
+  try {
+    const res = await fetch('/api/playlists', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ url: $('sync-url').value.trim() }),
+    });
+    const j = await res.json();
+    if (!j.ok) {
+      msg.textContent = j.error || 'Could not sync playlist.';
+      msg.className = 'text-[13px] font-medium text-red-400';
+    } else {
+      $('sync-url').value = '';
+      msg.textContent = 'Synced ' + j.name + ' (' + j.matched_count + '/' + j.total_count + ' tracks) to Apple Music.';
+      msg.className = 'text-[13px] font-medium text-[#30D158]';
+    }
+    loadSyncedPlaylists();
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Sync to Apple Music';
+  }
+});
+
+async function syncPlaylistNow(id) {
+  const msg = $('sync-msg');
+  msg.textContent = 'Syncing playlist to Apple Music...';
+  msg.className = 'text-[13px] font-medium text-[#A1A1A6]';
+  const res = await fetch('/api/playlists/' + id + '/sync', { method: 'POST' });
+  const j = await res.json();
+  msg.textContent = j.ok ? ('Synced ' + j.name + ' (' + (j.added_count || 0) + ' new tracks added).') : (j.error || 'Sync failed.');
+  msg.className = 'text-[13px] font-medium ' + (j.ok ? 'text-[#30D158]' : 'text-red-400');
+  loadSyncedPlaylists();
+}
+
+async function rebuildPlaylist(id) {
+  const msg = $('sync-msg');
+  msg.textContent = 'Rebuilding fresh Apple Music playlist...';
+  msg.className = 'text-[13px] font-medium text-[#A1A1A6]';
+  const res = await fetch('/api/playlists/' + id + '/rebuild', { method: 'POST' });
+  const j = await res.json();
+  msg.textContent = j.ok ? ('Rebuilt ' + j.name + ' (' + j.matched_count + '/' + j.total_count + ' tracks).') : (j.error || 'Rebuild failed.');
+  msg.className = 'text-[13px] font-medium ' + (j.ok ? 'text-[#30D158]' : 'text-red-400');
+  loadSyncedPlaylists();
+}
+
+async function toggleAutoSync(id, enabled) {
+  await fetch('/api/playlists/' + id + '/toggle', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ auto_sync: enabled }),
+  });
+  loadSyncedPlaylists();
+}
+
+async function deleteSyncedPlaylist(id) {
+  await fetch('/api/playlists/' + id, { method: 'DELETE' });
+  loadSyncedPlaylists();
+}
+
+async function loadBlends() {
+  const res = await fetch('/api/blends');
+  if (res.status === 401) { location.href = '/demo/login'; return; }
+  const data = await res.json();
+  const items = data.items || [];
+  const container = $('blends-container');
+
+  if (!items.length) {
+    container.innerHTML = '<div class="panel p-8 text-center text-[13px] text-[#A1A1A6]">No Blends saved yet. Join a Blend in Spotify, copy its share link, and paste it above.</div>';
+    return;
+  }
+
+  container.innerHTML = items.map(b => `
+    <section class="panel overflow-hidden">
+      <div class="px-5 py-4 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 class="text-[15px] font-semibold">${escapeHtml(b.name)}</h3>
+          <p class="text-xs text-[#A1A1A6] mt-0.5 tabular">${b.track_count || 0} tracks${b.error ? ' · ' + escapeHtml(b.error) : ''}</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <a href="${escapeHtml(b.url)}" target="_blank" rel="noopener" class="btn-secondary">Open Spotify</a>
+          <button type="button" onclick="refreshBlend('${escapeHtml(b.id)}')" class="btn-secondary">Refresh</button>
+          <button type="button" onclick="deleteBlend('${escapeHtml(b.id)}')" class="btn-secondary text-red-400">Remove</button>
+        </div>
+      </div>
+      ${(b.tracks && b.tracks.length) ? `
+        <div class="divide-y divide-white/[0.06] max-h-96 overflow-y-auto">
+          ${b.tracks.map(t => `
+            <div class="px-5 py-2.5 flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                ${t.artwork ? `<img src="${escapeHtml(t.artwork)}" alt="" class="w-9 h-9 rounded-lg object-cover bg-white/[0.06] shrink-0">` : ''}
+                <div class="min-w-0">
+                  <p class="text-[13px] font-medium truncate">${escapeHtml(t.track)}</p>
+                  <p class="text-xs text-[#A1A1A6] truncate">${escapeHtml(t.artist)}</p>
+                </div>
+              </div>
+              <a href="${escapeHtml(t.apple_url)}" target="_blank" rel="noopener" class="text-xs font-medium text-[#A1A1A6] hover:text-[#F5F5F7] shrink-0">Apple Music</a>
+            </div>
+          `).join('')}
+        </div>
+      ` : '<div class="px-5 py-6 text-[13px] text-[#A1A1A6]">No tracks loaded yet. Click Refresh once Spotify is connected.</div>'}
+    </section>
+  `).join('');
+}
+
+$('add-blend-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = $('add-blend-btn');
+  const msg = $('blend-msg');
+  btn.disabled = true;
+  msg.classList.add('hidden');
+  try {
+    const res = await fetch('/api/blends', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ url: $('blend-url').value.trim() }),
+    });
+    const j = await res.json();
+    if (!j.ok) {
+      msg.textContent = j.error || 'Could not add Blend.';
+      msg.className = 'text-[13px] font-medium text-red-400';
+    } else {
+      $('blend-url').value = '';
+      msg.textContent = j.warning ? ('Saved, but refresh pending: ' + j.warning) : ('Added ' + j.name);
+      msg.className = 'text-[13px] font-medium ' + (j.warning ? 'text-amber-300' : 'text-[#30D158]');
+      loadBlends();
+    }
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+async function refreshBlend(id) {
+  await fetch('/api/blends/' + id + '/refresh', { method: 'POST' });
+  loadBlends();
+}
+
+async function deleteBlend(id) {
+  await fetch('/api/blends/' + id, { method: 'DELETE' });
+  loadBlends();
+}
+
+loadSyncedPlaylists();
+loadBlends();
+</script>
+
+  </main>
+  <script>
+    (() => {
+      const origFetch = window.fetch.bind(window);
+      const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+      const csrfToken = csrfMeta ? csrfMeta.getAttribute('content') : '';
+      window.fetch = (input, init = {}) => {
+        const method = (init.method || 'GET').toUpperCase();
+        if (csrfToken && method !== 'GET' && method !== 'HEAD') {
+          const headers = new Headers(init.headers || {});
+          if (!headers.has('X-CSRF-Token')) headers.set('X-CSRF-Token', csrfToken);
+          init = { ...init, headers };
+        }
+        return origFetch(input, init);
+      };
+    })();
+  </script>
+</body>
+</html>

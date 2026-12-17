@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pipeline — AirScrobble</title>
+  <meta name="theme-color" content="#000000">
+  <meta name="csrf-token" content="demo-csrf-token">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" type="image/svg+xml" href="/logo.svg">
+  <link rel="apple-touch-icon" href="/logo.svg">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/demo/mock-api.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #000000;
+      --surface: #161618;
+      --surface-subtle: #111113;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --ink: #F5F5F7;
+      --ink-muted: #A1A1A6;
+      --ink-faint: #8E8E93;
+      --accent: #F33809;
+      --green: #30D158;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--ink);
+      caret-color: var(--accent);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    ::selection {
+      background-color: #F33809;
+      color: #FFFFFF;
+    }
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+    .nav-bar {
+      background-color: rgba(0, 0, 0, 0.78);
+      backdrop-filter: saturate(180%) blur(20px);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      border-bottom: 1px solid var(--border);
+    }
+    .panel {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+    }
+    .field {
+      width: 100%;
+      background-color: #0D0D0F;
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      border-radius: 12px;
+      padding: 0.625rem 0.875rem;
+      font-size: 0.875rem;
+      color: var(--ink);
+      transition: border-color 150ms ease, background-color 150ms ease;
+    }
+    .field::placeholder {
+      color: var(--ink-faint);
+    }
+    .field:focus {
+      outline: none;
+      background-color: #111113;
+      border-color: rgba(255, 255, 255, 0.35);
+    }
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      background-color: #F5F5F7;
+      color: #000000;
+      font-size: 0.875rem;
+      font-weight: 600;
+      padding: 0.5625rem 1.25rem;
+      border-radius: 9999px;
+      transition: background-color 150ms ease, opacity 150ms ease;
+    }
+    .btn-primary:hover { background-color: #FFFFFF; }
+    .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-accent {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      background-color: #F33809;
+      color: #FFFFFF;
+      font-size: 0.875rem;
+      font-weight: 600;
+      padding: 0.5625rem 1.25rem;
+      border-radius: 9999px;
+      transition: background-color 150ms ease, opacity 150ms ease;
+    }
+    .btn-accent:hover { background-color: #FF4A1C; }
+    .btn-accent:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      background-color: rgba(255, 255, 255, 0.08);
+      color: var(--ink);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      font-size: 0.8125rem;
+      font-weight: 500;
+      padding: 0.4375rem 0.9375rem;
+      border-radius: 9999px;
+      transition: border-color 150ms ease, background-color 150ms ease;
+    }
+    .btn-secondary:hover {
+      border-color: var(--border-strong);
+      background-color: rgba(255, 255, 255, 0.14);
+    }
+    .btn-secondary:disabled { opacity: 0.45; cursor: not-allowed; }
+    a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 2px solid #F33809;
+      outline-offset: 2px;
+    }
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 0;
+      z-index: 100;
+      background: #F5F5F7;
+      color: #000000;
+      padding: 0.5rem 1rem;
+      border-radius: 9999px;
+      font-size: 0.8125rem;
+      font-weight: 600;
+    }
+    .skip-link:focus {
+      left: 1rem;
+      top: 0.75rem;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+  
+</head>
+<body class="min-h-screen flex flex-col">
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+  
+  <header class="nav-bar sticky top-0 z-50">
+    <div class="max-w-5xl mx-auto px-5 h-13 py-2.5 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-6 overflow-x-auto">
+        <a href="/demo/" class="flex items-center gap-2.5 text-[15px] font-semibold tracking-[-0.02em] text-[#F5F5F7] shrink-0">
+          <img src="/logo.svg" alt="" aria-hidden="true" class="w-6 h-6 object-contain">
+          AirScrobble
+        </a>
+        <nav class="flex items-center gap-1" aria-label="Main">
+          <a href="/demo/"  class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]">Dashboard</a>
+          <a href="/demo/pipeline" aria-current="page" class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors bg-white/15 text-[#F5F5F7]">Pipeline</a>
+          <a href="/demo/library"  class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]">Library</a>
+          <a href="/demo/blends"  class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]">Playlists &amp; Blends</a>
+          <a href="/demo/insights"  class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]">Insights</a>
+          
+          <a href="/demo/logs"  class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]">Logs</a>
+          <a href="/demo/settings"  class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]">Settings</a>
+          
+          <a href="/demo/account"  class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]">Account</a>
+        </nav>
+      </div>
+      <a href="/demo/logout" class="text-xs font-medium text-[#A1A1A6] hover:text-[#F5F5F7] transition-colors shrink-0">Sign out</a>
+    </div>
+  </header>
+  
+  <main id="main-content" tabindex="-1" class="w-full max-w-5xl mx-auto px-5 py-8 flex-1">
+    
+<div class="space-y-8">
+  <div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-semibold tracking-[-0.025em] text-[#F5F5F7]">Multi-Scrobble Pipeline</h1>
+      <p class="text-sm text-[#A1A1A6] mt-1">Route plays from any media server or streaming app through metadata transformers to every scrobble destination.</p>
+    </div>
+    <button onclick="loadOverview()" class="btn-secondary text-xs">Refresh</button>
+  </div>
+
+  <div id="toast" role="status" aria-live="polite" class="hidden rounded-xl px-4 py-3 text-sm border"></div>
+
+  <section class="space-y-3">
+    <div class="flex items-center justify-between">
+      <h2 class="text-sm font-semibold text-[#F5F5F7]">Sources</h2>
+      <span class="text-xs text-[#8E8E93]">Inbound polling &amp; webhooks</span>
+    </div>
+    <div id="sourcesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+  </section>
+
+  <section class="space-y-3">
+    <div class="flex items-center justify-between">
+      <h2 class="text-sm font-semibold text-[#F5F5F7]">Clients</h2>
+      <span class="text-xs text-[#8E8E93]">Simultaneous fan-out destinations</span>
+    </div>
+    <div id="clientsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+  </section>
+
+  
+  <section class="surface p-6 space-y-5">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="text-base font-semibold text-[#F5F5F7]">Media Servers &amp; Clients</h2>
+        <p class="text-xs text-[#A1A1A6] mt-0.5">Connect Plex, Jellyfin, Navidrome / Subsonic, and Maloja. All tokens are encrypted with AES-256-GCM.</p>
+      </div>
+      <button onclick="saveIntegrations()" class="btn-primary text-xs">Save Connections</button>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="rounded-xl bg-black/40 border border-white/[0.08] p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-sm font-semibold text-[#F5F5F7]">Plex Media Server</span>
+          <label class="flex items-center gap-2 text-xs text-[#A1A1A6] cursor-pointer">
+            <input id="plexEnabled" type="checkbox" class="accent-[#F33809]">
+            Poll enabled
+          </label>
+        </div>
+        <input id="plexUrl" type="url" class="field text-xs" placeholder="http://100.64.x.x:32400">
+        <input id="plexToken" type="password" class="field text-xs" placeholder="X-Plex-Token (leave blank to keep)">
+        <div class="flex gap-2">
+          <input id="plexUser" type="text" class="field text-xs" placeholder="Filter username (optional)">
+          <button type="button" onclick="testService('plex')" class="btn-secondary text-xs shrink-0">Test</button>
+        </div>
+      </div>
+
+      <div class="rounded-xl bg-black/40 border border-white/[0.08] p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-sm font-semibold text-[#F5F5F7]">Jellyfin</span>
+          <label class="flex items-center gap-2 text-xs text-[#A1A1A6] cursor-pointer">
+            <input id="jellyfinEnabled" type="checkbox" class="accent-[#F33809]">
+            Poll enabled
+          </label>
+        </div>
+        <input id="jellyfinUrl" type="url" class="field text-xs" placeholder="http://100.64.x.x:8096">
+        <input id="jellyfinKey" type="password" class="field text-xs" placeholder="API Key (leave blank to keep)">
+        <div class="flex gap-2">
+          <input id="jellyfinUser" type="text" class="field text-xs" placeholder="Filter username (optional)">
+          <button type="button" onclick="testService('jellyfin')" class="btn-secondary text-xs shrink-0">Test</button>
+        </div>
+      </div>
+
+      <div class="rounded-xl bg-black/40 border border-white/[0.08] p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-sm font-semibold text-[#F5F5F7]">Navidrome / Subsonic</span>
+          <label class="flex items-center gap-2 text-xs text-[#A1A1A6] cursor-pointer">
+            <input id="subsonicEnabled" type="checkbox" class="accent-[#F33809]">
+            Poll enabled
+          </label>
+        </div>
+        <input id="subsonicUrl" type="url" class="field text-xs" placeholder="http://100.64.x.x:4533">
+        <input id="subsonicUser" type="text" class="field text-xs" placeholder="Username">
+        <div class="flex gap-2">
+          <input id="subsonicPass" type="password" class="field text-xs" placeholder="Password (leave blank to keep)">
+          <button type="button" onclick="testService('subsonic')" class="btn-secondary text-xs shrink-0">Test</button>
+        </div>
+      </div>
+
+      <div class="rounded-xl bg-black/40 border border-white/[0.08] p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-sm font-semibold text-[#F5F5F7]">Maloja (Outbound Client)</span>
+          <label class="flex items-center gap-2 text-xs text-[#A1A1A6] cursor-pointer">
+            <input id="malojaEnabled" type="checkbox" class="accent-[#F33809]">
+            Scrobble enabled
+          </label>
+        </div>
+        <input id="malojaUrl" type="url" class="field text-xs" placeholder="http://100.64.x.x:42010">
+        <div class="flex gap-2">
+          <input id="malojaKey" type="password" class="field text-xs" placeholder="API Key (leave blank to keep)">
+          <button type="button" onclick="testService('maloja')" class="btn-secondary text-xs shrink-0">Test</button>
+        </div>
+        <p class="text-[11px] text-[#8E8E93]">Receives scrobbles from Apple Music, Plex, Jellyfin, Navidrome, and WebScrobbler.</p>
+      </div>
+    </div>
+
+    <div class="pt-3 border-t border-white/[0.08] space-y-2.5">
+      <div class="text-xs font-medium text-[#A1A1A6]">Webhook Endpoints (authenticated via your encrypted webhook token)</div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
+        <div class="flex items-center justify-between gap-2 rounded-lg bg-black/50 border border-white/[0.07] px-3 py-2">
+          <span class="text-[#A1A1A6] shrink-0">WebScrobbler</span>
+          <code id="whWebscrobbler" class="text-[#F5F5F7] truncate font-mono text-[11px]"></code>
+          <button type="button" onclick="copyText('whWebscrobbler')" class="text-[#F33809] font-medium shrink-0">Copy</button>
+        </div>
+        <div class="flex items-center justify-between gap-2 rounded-lg bg-black/50 border border-white/[0.07] px-3 py-2">
+          <span class="text-[#A1A1A6] shrink-0">Plex Webhook</span>
+          <code id="whPlex" class="text-[#F5F5F7] truncate font-mono text-[11px]"></code>
+          <button type="button" onclick="copyText('whPlex')" class="text-[#F33809] font-medium shrink-0">Copy</button>
+        </div>
+        <div class="flex items-center justify-between gap-2 rounded-lg bg-black/50 border border-white/[0.07] px-3 py-2">
+          <span class="text-[#A1A1A6] shrink-0">Jellyfin Webhook</span>
+          <code id="whJellyfin" class="text-[#F5F5F7] truncate font-mono text-[11px]"></code>
+          <button type="button" onclick="copyText('whJellyfin')" class="text-[#F33809] font-medium shrink-0">Copy</button>
+        </div>
+        <div class="flex items-center justify-between gap-2 rounded-lg bg-black/50 border border-white/[0.07] px-3 py-2">
+          <span class="text-[#A1A1A6] shrink-0">Generic / iOS</span>
+          <code id="whGeneric" class="text-[#F5F5F7] truncate font-mono text-[11px]"></code>
+          <button type="button" onclick="copyText('whGeneric')" class="text-[#F33809] font-medium shrink-0">Copy</button>
+        </div>
+      </div>
+    </div>
+  </section>
+  
+
+  <section class="surface p-6 space-y-5">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="text-base font-semibold text-[#F5F5F7]">Discord Rich Presence</h2>
+        <p class="text-xs text-[#A1A1A6] mt-0.5">Show native "Listening to AirScrobble" status on Discord with album artwork, live timestamps, and up to two custom link buttons.</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <a href="/api/discord/companion.py" class="btn-secondary text-xs">Download Companion (.py)</a>
+        
+        <button onclick="saveDiscordRpc()" class="btn-primary text-xs">Save Discord</button>
+        
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="rounded-xl bg-black/40 border border-white/[0.08] p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-sm font-semibold text-[#F5F5F7]">Connection</span>
+          <label class="flex items-center gap-2 text-xs text-[#A1A1A6] cursor-pointer">
+            <input id="dcEnabled" type="checkbox" class="accent-[#F33809]" >
+            Enabled
+          </label>
+        </div>
+        <input id="dcClientId" type="text" class="field text-xs font-mono" placeholder="Discord Application Client ID" >
+        <select id="dcDisplayMode" class="field text-xs" >
+          <option value="artist">Status header: Listening to Artist</option>
+          <option value="song">Status header: Listening to Song</option>
+          <option value="app">Status header: Listening to AirScrobble</option>
+        </select>
+        <p class="text-[11px] text-[#8E8E93] leading-relaxed">
+          Create an app named <span class="text-[#A1A1A6]">AirScrobble</span> at <a href="https://discord.com/developers/applications" target="_blank" rel="noopener" class="text-[#F5F5F7] underline">discord.com/developers/applications</a> and paste its Application ID here. Run <code class="text-[#A1A1A6]">python3 airscrobble-rpc.py</code> on your Mac/PC (zero packages required) or mount your local Discord IPC socket.
+        </p>
+      </div>
+
+      <div class="rounded-xl bg-black/40 border border-white/[0.08] p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-sm font-semibold text-[#F5F5F7]">Custom Buttons</span>
+          <span class="text-[11px] text-[#8E8E93]">Max 2 buttons</span>
+        </div>
+        <div class="space-y-2">
+          <label class="flex items-center gap-2 text-xs text-[#A1A1A6] cursor-pointer">
+            <input id="dcBtn1Enabled" type="checkbox" class="accent-[#F33809]" >
+            Button 1: Song link
+          </label>
+          <div class="grid grid-cols-2 gap-2">
+            <input id="dcBtn1Label" type="text" maxlength="32" class="field text-xs" placeholder="Listen to Track" >
+            <select id="dcBtn1Platform" class="field text-xs" >
+              <option value="spotify">Spotify</option>
+              <option value="apple_music">Apple Music</option>
+              <option value="ytmusic">YouTube Music</option>
+              <option value="soundcloud">SoundCloud</option>
+              <option value="tidal">Tidal</option>
+              <option value="lastfm">Last.fm</option>
+              <option value="songlink">Songlink (All Apps)</option>
+            </select>
+          </div>
+        </div>
+        <div class="space-y-2 pt-2 border-t border-white/[0.06]">
+          <label class="flex items-center gap-2 text-xs text-[#A1A1A6] cursor-pointer">
+            <input id="dcBtn2Enabled" type="checkbox" class="accent-[#F33809]" >
+            Button 2: Custom / GitHub link
+          </label>
+          <div class="grid grid-cols-2 gap-2">
+            <input id="dcBtn2Label" type="text" maxlength="32" class="field text-xs" placeholder="AirScrobble on GitHub" >
+            <input id="dcBtn2Url" type="url" class="field text-xs" placeholder="https://github.com/kashcotton/AirScrobble" >
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="surface p-6 space-y-5">
+    <div>
+      <h2 class="text-base font-semibold text-[#F5F5F7]">Metadata Transformers</h2>
+      <p class="text-xs text-[#A1A1A6] mt-0.5">Clean messy track titles, artist names, and albums before scrobbling.</p>
+    </div>
+
+    <div class="flex flex-wrap gap-5 text-xs text-[#F5F5F7]">
+      <label class="flex items-center gap-2 cursor-pointer">
+        <input id="tfVideo" type="checkbox" class="accent-[#F33809]" onchange="savePresets()" >
+        Strip YouTube / video tags <span class="text-[#8E8E93]">(Official Video, Audio, HD)</span>
+      </label>
+      <label class="flex items-center gap-2 cursor-pointer">
+        <input id="tfRemaster" type="checkbox" class="accent-[#F33809]" onchange="savePresets()" >
+        Strip Remaster &amp; Deluxe tags
+      </label>
+      <label class="flex items-center gap-2 cursor-pointer">
+        <input id="tfFeat" type="checkbox" class="accent-[#F33809]" onchange="savePresets()" >
+        Strip featuring credits <span class="text-[#8E8E93]">(feat. / ft.)</span>
+      </label>
+    </div>
+
+    
+    <form id="addRuleForm" class="grid grid-cols-1 md:grid-cols-12 gap-2.5 pt-3 border-t border-white/[0.08]">
+      <input id="ruleName" type="text" class="field text-xs md:col-span-3" placeholder="Rule name">
+      <select id="ruleField" class="field text-xs md:col-span-2">
+        <option value="track">Track</option>
+        <option value="artist">Artist</option>
+        <option value="album">Album</option>
+        <option value="all">All fields</option>
+      </select>
+      <input id="rulePattern" type="text" class="field text-xs font-mono md:col-span-3" placeholder="Regex pattern" required>
+      <input id="ruleReplace" type="text" class="field text-xs font-mono md:col-span-2" placeholder="Replacement">
+      <button type="submit" class="btn-primary text-xs md:col-span-2">Add Rule</button>
+    </form>
+    
+
+    <div id="rulesList" class="divide-y divide-white/[0.06]"></div>
+
+    <div class="pt-4 border-t border-white/[0.08] space-y-2.5">
+      <div class="text-xs font-medium text-[#A1A1A6]">Live Transformer Playground</div>
+      <div class="grid grid-cols-1 md:grid-cols-10 gap-2.5">
+        <input id="testTrack" type="text" class="field text-xs md:col-span-4" value="Nights (2016 Remastered) (Official Audio)">
+        <input id="testArtist" type="text" class="field text-xs md:col-span-3" value="Frank Ocean">
+        <input id="testAlbum" type="text" class="field text-xs md:col-span-2" value="Blonde (Deluxe Edition)">
+        <button type="button" onclick="runTransformTest()" class="btn-secondary text-xs md:col-span-1">Test</button>
+      </div>
+      <div id="testResult" class="hidden rounded-lg bg-black/50 border border-white/[0.07] px-3.5 py-2.5 text-xs font-mono text-[#30D158]"></div>
+    </div>
+  </section>
+
+  <section class="surface p-6 space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="text-base font-semibold text-[#F5F5F7]">Dead Letter Queue</h2>
+        <p class="text-xs text-[#A1A1A6] mt-0.5">Failed scrobble deliveries are preserved here and retried automatically with exponential backoff.</p>
+      </div>
+      
+      <div class="flex items-center gap-2">
+        <button onclick="retryAllDlq()" class="btn-primary text-xs">Retry All</button>
+        <button onclick="clearDlq()" class="btn-secondary text-xs text-red-400">Clear</button>
+      </div>
+      
+    </div>
+    <div id="dlqList" class="divide-y divide-white/[0.06]"></div>
+  </section>
+</div>
+
+<script>
+const isAdmin = true;
+
+function showToast(msg, ok = true) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'rounded-xl px-4 py-3 text-sm border ' + (ok
+    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+    : 'bg-red-500/10 border-red-500/30 text-red-300');
+  setTimeout(() => el.classList.add('hidden'), 4500);
+}
+
+function esc(s) {
+  const d = document.createElement('div');
+  d.textContent = s == null ? '' : String(s);
+  return d.innerHTML;
+}
+
+function copyText(id) {
+  const txt = document.getElementById(id).textContent;
+  navigator.clipboard.writeText(txt).then(() => showToast('Webhook URL copied to clipboard.'));
+}
+
+async function loadOverview() {
+  const res = await fetch('/api/pipeline/overview');
+  const d = await res.json();
+
+  document.getElementById('sourcesGrid').innerHTML = d.sources.map(s => {
+    const active = s.configured && s.enabled;
+    const isErr = s.stat && s.stat.status === 'error';
+    const dot = isErr ? 'bg-red-500' : (active ? 'bg-[#30D158]' : 'bg-[#48484A]');
+    const captured = (s.stat && s.stat.captured_count) || 0;
+    const last = (s.stat && s.stat.last_event) || (active ? 'Listening' : 'Not configured');
+    return `
+      <div class="surface p-4 flex flex-col justify-between gap-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2 h-2 rounded-full ${dot} shrink-0"></span>
+            <span class="text-sm font-semibold text-[#F5F5F7] truncate">${esc(s.name)}</span>
+          </div>
+          <span class="text-[10px] uppercase tracking-wider text-[#8E8E93] shrink-0">${esc(s.mode)}</span>
+        </div>
+        <div class="text-xs text-[#A1A1A6] truncate">${esc(last)}</div>
+        <div class="flex items-center justify-between text-[11px] text-[#8E8E93] pt-1 border-t border-white/[0.06]">
+          <span>Captured</span>
+          <span class="font-mono text-[#F5F5F7]">${captured}</span>
+        </div>
+      </div>`;
+  }).join('');
+
+  document.getElementById('clientsGrid').innerHTML = d.clients.map(c => {
+    const active = c.configured && c.enabled;
+    const isErr = c.stat && c.stat.status === 'error';
+    const dot = isErr ? 'bg-red-500' : (active ? 'bg-[#30D158]' : 'bg-[#48484A]');
+    const delivered = (c.stat && c.stat.delivered_count) || 0;
+    const failed = (c.stat && c.stat.failed_count) || 0;
+    return `
+      <div class="surface p-4 flex flex-col justify-between gap-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2 h-2 rounded-full ${dot} shrink-0"></span>
+            <span class="text-sm font-semibold text-[#F5F5F7] truncate">${esc(c.name)}</span>
+          </div>
+          ${isAdmin ? `<input type="checkbox" class="accent-[#F33809] cursor-pointer" ${c.enabled ? 'checked' : ''} onchange="toggleClient('${c.id}', this.checked)">` : ''}
+        </div>
+        <div class="text-xs text-[#A1A1A6] truncate">${esc((c.stat && c.stat.detail) || (c.configured ? (c.enabled ? 'Ready' : 'Disabled') : 'Not configured'))}</div>
+        <div class="flex items-center justify-between text-[11px] text-[#8E8E93] pt-1 border-t border-white/[0.06]">
+          <span>Delivered: <span class="font-mono text-[#F5F5F7]">${delivered}</span></span>
+          <span>Failed: <span class="font-mono ${failed ? 'text-red-400' : 'text-[#A1A1A6]'}">${failed}</span></span>
+        </div>
+      </div>`;
+  }).join('');
+
+  if (isAdmin) {
+    document.getElementById('plexUrl').value = d.config.plex_url || '';
+    document.getElementById('plexUser').value = d.config.plex_user || '';
+    document.getElementById('plexEnabled').checked = !!d.config.plex_enabled;
+    document.getElementById('plexToken').placeholder = d.config.has_plex_token ? 'Encrypted token saved (enter to replace)' : 'X-Plex-Token';
+
+    document.getElementById('jellyfinUrl').value = d.config.jellyfin_url || '';
+    document.getElementById('jellyfinUser').value = d.config.jellyfin_user || '';
+    document.getElementById('jellyfinEnabled').checked = !!d.config.jellyfin_enabled;
+    document.getElementById('jellyfinKey').placeholder = d.config.has_jellyfin_key ? 'Encrypted API key saved (enter to replace)' : 'API Key';
+
+    document.getElementById('subsonicUrl').value = d.config.subsonic_url || '';
+    document.getElementById('subsonicUser').value = d.config.subsonic_user || '';
+    document.getElementById('subsonicEnabled').checked = !!d.config.subsonic_enabled;
+    document.getElementById('subsonicPass').placeholder = d.config.has_subsonic_password ? 'Encrypted password saved (enter to replace)' : 'Password';
+
+    document.getElementById('malojaUrl').value = d.config.maloja_url || '';
+    document.getElementById('malojaEnabled').checked = !!d.config.maloja_enabled;
+    document.getElementById('malojaKey').placeholder = d.config.has_maloja_key ? 'Encrypted API key saved (enter to replace)' : 'API Key';
+
+    document.getElementById('whWebscrobbler').textContent = d.webhooks.webscrobbler;
+    document.getElementById('whPlex').textContent = d.webhooks.plex;
+    document.getElementById('whJellyfin').textContent = d.webhooks.jellyfin;
+    document.getElementById('whGeneric').textContent = d.webhooks.generic;
+  }
+
+  if (d.discord) {
+    document.getElementById('dcEnabled').checked = !!d.discord.enabled;
+    document.getElementById('dcClientId').value = d.discord.client_id || '';
+    document.getElementById('dcDisplayMode').value = d.discord.display_mode || 'artist';
+    document.getElementById('dcBtn1Enabled').checked = !!d.discord.button1_enabled;
+    document.getElementById('dcBtn1Label').value = d.discord.button1_label || 'Listen to Track';
+    document.getElementById('dcBtn1Platform').value = d.discord.button1_platform || 'spotify';
+    document.getElementById('dcBtn2Enabled').checked = !!d.discord.button2_enabled;
+    document.getElementById('dcBtn2Label').value = d.discord.button2_label || 'AirScrobble on GitHub';
+    document.getElementById('dcBtn2Url').value = d.discord.button2_url || 'https://github.com/kashcotton/AirScrobble';
+  }
+
+  document.getElementById('tfVideo').checked = !!d.presets.tf_strip_video_tags;
+  document.getElementById('tfRemaster').checked = !!d.presets.tf_strip_remaster;
+  document.getElementById('tfFeat').checked = !!d.presets.tf_strip_feat;
+
+  const rulesEl = document.getElementById('rulesList');
+  if (!d.transformers.length) {
+    rulesEl.innerHTML = '<div class="py-3 text-xs text-[#8E8E93]">No custom regex rules yet.</div>';
+  } else {
+    rulesEl.innerHTML = d.transformers.map(r => `
+      <div class="py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div class="space-y-0.5">
+          <div class="flex items-center gap-2">
+            <span class="font-semibold text-[#F5F5F7]">${esc(r.name)}</span>
+            <span class="px-2 py-0.5 rounded-full bg-white/[0.06] text-[#A1A1A6] text-[10px] uppercase">${esc(r.field)}</span>
+          </div>
+          <div class="font-mono text-[11px] text-[#A1A1A6]">/${esc(r.pattern)}/ &rarr; "${esc(r.replacement)}"</div>
+        </div>
+        ${isAdmin ? `
+        <div class="flex items-center gap-2">
+          <input type="checkbox" class="accent-[#F33809] cursor-pointer" ${r.enabled ? 'checked' : ''} onchange="toggleRule(${r.id}, this.checked)">
+          <button onclick="deleteRule(${r.id})" class="btn-secondary text-[11px] text-red-400">Delete</button>
+        </div>` : ''}
+      </div>`).join('');
+  }
+
+  const dlqEl = document.getElementById('dlqList');
+  if (!d.dlq.length) {
+    dlqEl.innerHTML = '<div class="py-4 text-xs text-[#8E8E93]">Dead Letter Queue is empty. All deliveries are healthy.</div>';
+  } else {
+    dlqEl.innerHTML = d.dlq.map(item => `
+      <div class="py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div class="space-y-0.5 min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded-full bg-red-500/15 text-red-300 text-[10px] uppercase font-medium">${esc(item.client)}</span>
+            <span class="font-semibold text-[#F5F5F7] truncate">${esc(item.track)} &mdash; ${esc(item.artist)}</span>
+          </div>
+          <div class="text-[11px] text-[#A1A1A6] truncate">${esc(item.error)} &middot; Attempts: ${item.attempts}</div>
+        </div>
+        ${isAdmin ? `
+        <div class="flex items-center gap-2 shrink-0">
+          <button onclick="retryDlq(${item.id})" class="btn-secondary text-[11px]">Retry</button>
+          <button onclick="deleteDlq(${item.id})" class="btn-secondary text-[11px] text-red-400">Dismiss</button>
+        </div>` : ''}
+      </div>`).join('');
+  }
+}
+
+async function saveIntegrations() {
+  const payload = {
+    plex_url: document.getElementById('plexUrl').value,
+    plex_token: document.getElementById('plexToken').value,
+    plex_user: document.getElementById('plexUser').value,
+    plex_enabled: document.getElementById('plexEnabled').checked,
+    jellyfin_url: document.getElementById('jellyfinUrl').value,
+    jellyfin_api_key: document.getElementById('jellyfinKey').value,
+    jellyfin_user: document.getElementById('jellyfinUser').value,
+    jellyfin_enabled: document.getElementById('jellyfinEnabled').checked,
+    subsonic_url: document.getElementById('subsonicUrl').value,
+    subsonic_user: document.getElementById('subsonicUser').value,
+    subsonic_password: document.getElementById('subsonicPass').value,
+    subsonic_enabled: document.getElementById('subsonicEnabled').checked,
+    maloja_url: document.getElementById('malojaUrl').value,
+    maloja_api_key: document.getElementById('malojaKey').value,
+    maloja_enabled: document.getElementById('malojaEnabled').checked,
+  };
+  const res = await fetch('/api/pipeline/sources', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const d = await res.json();
+  showToast(d.ok ? 'Connections saved and encrypted.' : (d.error || 'Save failed.'), !!d.ok);
+  loadOverview();
+}
+
+async function testService(service) {
+  await saveIntegrations();
+  const res = await fetch('/api/pipeline/test/' + service, { method: 'POST' });
+  const d = await res.json();
+  showToast(d.message || (d.ok ? 'Connected.' : 'Connection failed.'), !!d.ok);
+}
+
+async function toggleClient(id, enabled) {
+  await fetch('/api/pipeline/clients', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id, enabled }),
+  });
+  showToast('Client routing updated.');
+  loadOverview();
+}
+
+async function saveDiscordRpc() {
+  const res = await fetch('/api/pipeline/discord', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      discord_rpc_enabled: document.getElementById('dcEnabled').checked,
+      discord_client_id: document.getElementById('dcClientId').value,
+      discord_display_mode: document.getElementById('dcDisplayMode').value,
+      discord_button1_enabled: document.getElementById('dcBtn1Enabled').checked,
+      discord_button1_label: document.getElementById('dcBtn1Label').value,
+      discord_button1_platform: document.getElementById('dcBtn1Platform').value,
+      discord_button2_enabled: document.getElementById('dcBtn2Enabled').checked,
+      discord_button2_label: document.getElementById('dcBtn2Label').value,
+      discord_button2_url: document.getElementById('dcBtn2Url').value,
+    }),
+  });
+  const d = await res.json();
+  showToast(d.ok ? 'Discord Rich Presence settings saved.' : (d.error || 'Save failed.'), !!d.ok);
+  loadOverview();
+}
+
+async function savePresets() {
+  await fetch('/api/pipeline/transformers/presets', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      tf_strip_video_tags: document.getElementById('tfVideo').checked,
+      tf_strip_remaster: document.getElementById('tfRemaster').checked,
+      tf_strip_feat: document.getElementById('tfFeat').checked,
+    }),
+  });
+  showToast('Transformer presets saved.');
+}
+
+const addForm = document.getElementById('addRuleForm');
+if (addForm) {
+  addForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const res = await fetch('/api/pipeline/transformers', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: document.getElementById('ruleName').value,
+        field: document.getElementById('ruleField').value,
+        pattern: document.getElementById('rulePattern').value,
+        replacement: document.getElementById('ruleReplace').value,
+      }),
+    });
+    const d = await res.json();
+    if (d.ok) {
+      document.getElementById('ruleName').value = '';
+      document.getElementById('rulePattern').value = '';
+      document.getElementById('ruleReplace').value = '';
+      showToast('Transformer rule added.');
+      loadOverview();
+    } else {
+      showToast(d.error || 'Invalid rule.', false);
+    }
+  });
+}
+
+async function toggleRule(id, enabled) {
+  await fetch(`/api/pipeline/transformers/${id}/toggle`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ enabled }),
+  });
+  loadOverview();
+}
+
+async function deleteRule(id) {
+  await fetch(`/api/pipeline/transformers/${id}`, { method: 'DELETE' });
+  showToast('Rule deleted.');
+  loadOverview();
+}
+
+async function runTransformTest() {
+  const res = await fetch('/api/pipeline/transformers/test', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      track: document.getElementById('testTrack').value,
+      artist: document.getElementById('testArtist').value,
+      album: document.getElementById('testAlbum').value,
+    }),
+  });
+  const d = await res.json();
+  const out = document.getElementById('testResult');
+  out.textContent = `Track: ${d.track}  |  Artist: ${d.artist}  |  Album: ${d.album}`;
+  out.classList.remove('hidden');
+}
+
+async function retryDlq(id) {
+  const res = await fetch(`/api/pipeline/dlq/${id}/retry`, { method: 'POST' });
+  const d = await res.json();
+  showToast(d.message || (d.ok ? 'Recovered.' : 'Retry failed.'), !!d.ok);
+  loadOverview();
+}
+
+async function retryAllDlq() {
+  const res = await fetch('/api/pipeline/dlq/retry-all', { method: 'POST' });
+  const d = await res.json();
+  showToast(`Recovered ${d.recovered} item(s). ${d.remaining} remaining.`);
+  loadOverview();
+}
+
+async function deleteDlq(id) {
+  await fetch(`/api/pipeline/dlq/${id}`, { method: 'DELETE' });
+  loadOverview();
+}
+
+async function clearDlq() {
+  if (!confirm('Clear all items in the Dead Letter Queue?')) return;
+  await fetch('/api/pipeline/dlq', { method: 'DELETE' });
+  showToast('Dead Letter Queue cleared.');
+  loadOverview();
+}
+
+loadOverview();
+</script>
+
+  </main>
+  <script>
+    (() => {
+      const origFetch = window.fetch.bind(window);
+      const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+      const csrfToken = csrfMeta ? csrfMeta.getAttribute('content') : '';
+      window.fetch = (input, init = {}) => {
+        const method = (init.method || 'GET').toUpperCase();
+        if (csrfToken && method !== 'GET' && method !== 'HEAD') {
+          const headers = new Headers(init.headers || {});
+          if (!headers.has('X-CSRF-Token')) headers.set('X-CSRF-Token', csrfToken);
+          init = { ...init, headers };
+        }
+        return origFetch(input, init);
+      };
+    })();
+  </script>
+</body>
+</html>

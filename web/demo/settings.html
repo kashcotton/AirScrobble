@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Settings — AirScrobble</title>
+  <meta name="theme-color" content="#000000">
+  <meta name="csrf-token" content="demo-csrf-token">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" type="image/svg+xml" href="/logo.svg">
+  <link rel="apple-touch-icon" href="/logo.svg">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/demo/mock-api.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #000000;
+      --surface: #161618;
+      --surface-subtle: #111113;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --ink: #F5F5F7;
+      --ink-muted: #A1A1A6;
+      --ink-faint: #8E8E93;
+      --accent: #F33809;
+      --green: #30D158;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--ink);
+      caret-color: var(--accent);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    ::selection {
+      background-color: #F33809;
+      color: #FFFFFF;
+    }
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+    .nav-bar {
+      background-color: rgba(0, 0, 0, 0.78);
+      backdrop-filter: saturate(180%) blur(20px);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      border-bottom: 1px solid var(--border);
+    }
+    .panel {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+    }
+    .field {
+      width: 100%;
+      background-color: #0D0D0F;
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      border-radius: 12px;
+      padding: 0.625rem 0.875rem;
+      font-size: 0.875rem;
+      color: var(--ink);
+      transition: border-color 150ms ease, background-color 150ms ease;
+    }
+    .field::placeholder {
+      color: var(--ink-faint);
+    }
+    .field:focus {
+      outline: none;
+      background-color: #111113;
+      border-color: rgba(255, 255, 255, 0.35);
+    }
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      background-color: #F5F5F7;
+      color: #000000;
+      font-size: 0.875rem;
+      font-weight: 600;
+      padding: 0.5625rem 1.25rem;
+      border-radius: 9999px;
+      transition: background-color 150ms ease, opacity 150ms ease;
+    }
+    .btn-primary:hover { background-color: #FFFFFF; }
+    .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-accent {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      background-color: #F33809;
+      color: #FFFFFF;
+      font-size: 0.875rem;
+      font-weight: 600;
+      padding: 0.5625rem 1.25rem;
+      border-radius: 9999px;
+      transition: background-color 150ms ease, opacity 150ms ease;
+    }
+    .btn-accent:hover { background-color: #FF4A1C; }
+    .btn-accent:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      background-color: rgba(255, 255, 255, 0.08);
+      color: var(--ink);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      font-size: 0.8125rem;
+      font-weight: 500;
+      padding: 0.4375rem 0.9375rem;
+      border-radius: 9999px;
+      transition: border-color 150ms ease, background-color 150ms ease;
+    }
+    .btn-secondary:hover {
+      border-color: var(--border-strong);
+      background-color: rgba(255, 255, 255, 0.14);
+    }
+    .btn-secondary:disabled { opacity: 0.45; cursor: not-allowed; }
+    a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 2px solid #F33809;
+      outline-offset: 2px;
+    }
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 0;
+      z-index: 100;
+      background: #F5F5F7;
+      color: #000000;
+      padding: 0.5rem 1rem;
+      border-radius: 9999px;
+      font-size: 0.8125rem;
+      font-weight: 600;
+    }
+    .skip-link:focus {
+      left: 1rem;
+      top: 0.75rem;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+  
+<script src="https://js-cdn.music.apple.com/musickit/v3/musickit.js" async></script>
+
+</head>
+<body class="min-h-screen flex flex-col">
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+  
+  <header class="nav-bar sticky top-0 z-50">
+    <div class="max-w-5xl mx-auto px-5 h-13 py-2.5 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-6 overflow-x-auto">
+        <a href="/demo/" class="flex items-center gap-2.5 text-[15px] font-semibold tracking-[-0.02em] text-[#F5F5F7] shrink-0">
+          <img src="/logo.svg" alt="" aria-hidden="true" class="w-6 h-6 object-contain">
+          AirScrobble
+        </a>
+        <nav class="flex items-center gap-1" aria-label="Main">
+          <a href="/demo/"  class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]">Dashboard</a>
+          <a href="/demo/pipeline"  class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]">Pipeline</a>
+          <a href="/demo/library"  class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]">Library</a>
+          <a href="/demo/blends"  class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]">Playlists &amp; Blends</a>
+          <a href="/demo/insights"  class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]">Insights</a>
+          
+          <a href="/demo/logs"  class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]">Logs</a>
+          <a href="/demo/settings" aria-current="page" class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors bg-white/15 text-[#F5F5F7]">Settings</a>
+          
+          <a href="/demo/account"  class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]">Account</a>
+        </nav>
+      </div>
+      <a href="/demo/logout" class="text-xs font-medium text-[#A1A1A6] hover:text-[#F5F5F7] transition-colors shrink-0">Sign out</a>
+    </div>
+  </header>
+  
+  <main id="main-content" tabindex="-1" class="w-full max-w-5xl mx-auto px-5 py-8 flex-1">
+    
+<div class="max-w-3xl space-y-6">
+  <div>
+    <h1 class="text-2xl font-bold tracking-[-0.03em]">Settings</h1>
+    <p class="text-[13px] text-[#A1A1A6] mt-1">Configure your listening sources, Spotify Free web player, scrobblers, and optional filters.</p>
+  </div>
+
+  <form id="settings-form" class="space-y-6">
+    <section class="panel p-6 space-y-4">
+      <h2 class="text-[15px] font-semibold">Listening Source</h2>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <label class="flex items-center gap-2.5 p-3 rounded-xl border border-white/10 bg-white/[0.03] cursor-pointer hover:bg-white/[0.07]">
+          <input type="radio" name="source_mode" value="apple_music" >
+          <span class="text-sm font-medium">Apple Music</span>
+        </label>
+        <label class="flex items-center gap-2.5 p-3 rounded-xl border border-white/10 bg-white/[0.03] cursor-pointer hover:bg-white/[0.07]">
+          <input type="radio" name="source_mode" value="listenbrainz" >
+          <span class="text-sm font-medium">ListenBrainz</span>
+        </label>
+        <label class="flex items-center gap-2.5 p-3 rounded-xl border border-white/10 bg-white/[0.03] cursor-pointer hover:bg-white/[0.07]">
+          <input type="radio" name="source_mode" value="lastfm" >
+          <span class="text-sm font-medium">Last.fm</span>
+        </label>
+        <label class="flex items-center gap-2.5 p-3 rounded-xl border border-white/10 bg-white/[0.03] cursor-pointer hover:bg-white/[0.07]">
+          <input type="radio" name="source_mode" value="all" checked>
+          <span class="text-sm font-medium">All Enabled</span>
+        </label>
+      </div>
+    </section>
+
+    <section class="panel p-6 space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-[15px] font-semibold">Apple Music (Cloud History)</h2>
+        <select name="apple_mode" id="apple-mode" class="field !w-auto text-xs py-1.5">
+          <option value="portal" selected>AirScrobble Auth Portal (1-Click)</option>
+          <option value="musickit" >Own MusicKit Key (Apple Developer)</option>
+          <option value="web" >Web Token Fallback</option>
+        </select>
+      </div>
+
+      <div id="portal-fields" class="space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-[#A1A1A6] mb-1.5">Auth Portal URL</label>
+          <input type="url" id="apple-auth-server" name="apple_auth_server" value="https://airscrobble.pages.dev" placeholder="https://airscrobble.pages.dev" spellcheck="false" class="field font-mono text-xs">
+        </div>
+        <div class="flex flex-wrap items-center gap-3">
+          <button type="button" id="portal-connect-btn" class="btn-accent">Connect Apple Music</button>
+          <span id="portal-msg" class="text-xs font-medium text-[#A1A1A6]">Opens official MusicKit sign-in and sends your token back here.</span>
+        </div>
+      </div>
+
+      <div id="musickit-fields" class="hidden space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-medium text-[#A1A1A6] mb-1.5">Apple Team ID</label>
+            <input type="text" name="apple_team_id" value="" placeholder="10-character Team ID" spellcheck="false" class="field font-mono text-xs">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-[#A1A1A6] mb-1.5">MusicKit Key ID</label>
+            <input type="text" name="apple_key_id" value="" placeholder="10-character Key ID" spellcheck="false" class="field font-mono text-xs">
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-[#A1A1A6] mb-1.5">MusicKit Private Key (.p8 PEM)</label>
+          <textarea name="apple_private_key" rows="3" spellcheck="false" placeholder="-----BEGIN PRIVATE KEY-----" class="field font-mono text-xs"></textarea>
+        </div>
+        <div class="flex flex-wrap items-center gap-3">
+          <button type="button" id="musickit-auth-btn" class="btn-secondary">Connect Apple Music</button>
+          <span id="musickit-msg" class="text-xs font-medium text-[#A1A1A6]">Save Team ID, Key ID, and .p8 key first, then click Connect.</span>
+        </div>
+      </div>
+
+      <div id="web-token-hint" class="hidden p-3.5 rounded-xl bg-white/[0.04] border border-white/10 text-xs text-[#A1A1A6]">
+        Sign in to <strong class="text-[#F5F5F7]">music.apple.com</strong>, open DevTools → Application → Cookies, and copy <code class="font-mono text-[#F5F5F7]">media-user-token</code> below.
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-[#A1A1A6] mb-1.5">Music User Token</label>
+        <input type="password" id="apple-user-token" name="apple_user_token" value="demo-apple-user-token" placeholder="Filled automatically by Connect Apple Music, or paste media-user-token" spellcheck="false" class="field font-mono text-xs">
+      </div>
+
+      <div class="flex items-center gap-3">
+        <button type="button" id="test-apple-btn" class="btn-secondary">Test Apple Music</button>
+        <span id="test-apple-msg" class="text-xs font-medium"></span>
+      </div>
+    </section>
+
+    <section class="panel p-6 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-[15px] font-semibold">Spotify Playback</h2>
+        <select name="spotify_mode" class="field !w-auto text-xs py-1.5">
+          <option value="free_web" selected>Free Web Player (Recommended)</option>
+          <option value="premium_api" >Premium Web API</option>
+        </select>
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-[#A1A1A6] mb-1.5">sp_dc Cookie</label>
+        <input type="password" name="spotify_sp_dc" value="demo-spotify-sp-dc" placeholder="Paste sp_dc cookie from open.spotify.com" spellcheck="false" class="field font-mono text-xs">
+        <p class="text-xs text-[#8E8E93] mt-1.5">DevTools → Application → Cookies → open.spotify.com → sp_dc. Rotated cookies are persisted automatically while running.</p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-medium text-[#A1A1A6] mb-1.5">Spotify Client ID (Optional)</label>
+          <input type="text" name="spotify_client_id" value="" placeholder="Improves search reliability" spellcheck="false" class="field font-mono text-xs">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-[#A1A1A6] mb-1.5">Spotify Client Secret (Optional)</label>
+          <input type="password" name="spotify_client_secret" placeholder="Optional" class="field font-mono text-xs">
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <button type="button" id="test-spotify-btn" class="btn-secondary">Test Spotify</button>
+        <span id="test-spotify-msg" class="text-xs font-medium"></span>
+      </div>
+    </section>
+
+    <section class="panel p-6 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-[15px] font-semibold">Last.fm (Requires Last.fm Pro API Key)</h2>
+        
+      </div>
+      <p class="text-xs text-[#A1A1A6] leading-relaxed">
+        Last.fm now requires an active <strong class="text-[#F5F5F7]">Last.fm Pro</strong> subscription on the API key owner's account to read recent tracks. If you don't have Last.fm Pro, use <strong class="text-[#F5F5F7]">ListenBrainz</strong> below — it's 100% free with no API key required.
+      </p>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div>
+          <label class="block text-xs font-medium text-[#A1A1A6] mb-1.5">Last.fm Pro API Key</label>
+          <input type="text" name="lastfm_api_key" value="" placeholder="Your Last.fm Pro API key" spellcheck="false" class="field font-mono text-xs">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-[#A1A1A6] mb-1.5">Shared Secret (for Scrobbling)</label>
+          <input type="password" name="lastfm_api_secret" placeholder="For Apple Music → Last.fm" class="field font-mono text-xs">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-[#A1A1A6] mb-1.5">Username</label>
+          <input type="text" name="lastfm_username" value="" spellcheck="false" class="field">
+        </div>
+      </div>
+      <div class="space-y-2.5 pt-1">
+        <label class="flex items-center gap-2 text-[13px] text-[#A1A1A6]">
+          <input type="checkbox" id="lastfm-catchup" checked>
+          <span>Catch up recently scrobbled tracks from Last.fm (YouTube Music, Tidal, Plex, Jellyfin, SoundCloud, etc.)</span>
+        </label>
+        <label class="flex items-center gap-2 text-[13px] text-[#F5F5F7] font-medium">
+          <input type="checkbox" id="apple-to-lastfm" >
+          <span>Scrobble Apple Music plays to Last.fm (with automatic duplicate &amp; loop protection)</span>
+        </label>
+      </div>
+      <div class="flex flex-wrap items-center gap-3 pt-1">
+        <button type="button" id="lastfm-connect-btn" class="btn-secondary">Connect Last.fm Scrobbler</button>
+        
+        <button type="button" id="test-lastfm-btn" class="btn-secondary">Test Last.fm</button>
+        <span id="test-lastfm-msg" class="text-xs font-medium"></span>
+      </div>
+    </section>
+
+    <section class="panel p-6 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-[15px] font-semibold">ListenBrainz / Koito / Maloja (Free, Custom Server Ready)</h2>
+        <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#30D158]/15 text-[#30D158]">100% Free</span>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-[#A1A1A6] mb-1.5">API Base URL (ListenBrainz, Koito, Maloja, or Custom)</label>
+        <input type="url" name="listenbrainz_url" value="https://api.listenbrainz.org/1" placeholder="https://api.listenbrainz.org/1 or https://koito.yourdomain.com/apis/listenbrainz/1" spellcheck="false" class="field font-mono text-xs">
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-medium text-[#A1A1A6] mb-1.5">Username (for Inbound Sync)</label>
+          <input type="text" name="listenbrainz_username" value="demo_listener" placeholder="Your ListenBrainz username" spellcheck="false" class="field">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-[#A1A1A6] mb-1.5">User Token (Optional — Outbound Scrobbling)</label>
+          <input type="password" name="listenbrainz_token" placeholder="Saved — leave blank to keep" class="field font-mono text-xs">
+        </div>
+      </div>
+      <div class="space-y-2">
+        <label class="flex items-center gap-2 text-[13px] text-[#A1A1A6]">
+          <input type="checkbox" id="listenbrainz-catchup" checked>
+          <span>Catch up recently scrobbled listens from ListenBrainz</span>
+        </label>
+        <label class="flex items-center gap-2 text-[13px] text-[#F5F5F7] font-medium">
+          <input type="checkbox" id="apple-to-listenbrainz" checked>
+          <span>Submit Apple Music plays to ListenBrainz automatically</span>
+        </label>
+      </div>
+      <div class="flex items-center gap-3">
+        <button type="button" id="test-lb-btn" class="btn-secondary">Test ListenBrainz</button>
+        <span id="test-lb-msg" class="text-xs font-medium"></span>
+      </div>
+    </section>
+
+    <section class="panel p-6 space-y-4">
+      <h2 class="text-[15px] font-semibold">Playback Timing, Optional Filters &amp; Alerts</h2>
+      <div>
+        <label class="block text-xs font-medium text-[#A1A1A6] mb-1.5">Playback Length</label>
+        <select name="playback_length" class="field">
+          <option value="full" selected>Full song (Discord, Instagram, Tunesimo &amp; Blends)</option>
+          <option value="fast" >Fast sync (Minimum stream seconds only)</option>
+        </select>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div>
+          <label class="block text-xs font-medium text-[#A1A1A6] mb-1.5">Minimum stream seconds (30–180)</label>
+          <input type="number" name="min_stream_seconds" value="42" min="30" max="180" class="field tabular">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-[#A1A1A6] mb-1.5">Poll interval seconds (5–300)</label>
+          <input type="number" name="poll_interval" value="5" min="5" max="300" class="field tabular">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-[#A1A1A6] mb-1.5">Idle Chrome sleep minutes (0 = off)</label>
+          <input type="number" name="idle_sleep_minutes" value="20" min="0" max="1440" class="field tabular">
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-[#A1A1A6] mb-1.5">Ignore Filters (Optional — Comma-Separated Artists or Keywords)</label>
+        <input type="text" name="ignore_keywords" value="White Noise, Rain Sounds" placeholder="Leave blank to sync everything, e.g. White Noise, Rain Sounds" class="field">
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-medium text-[#A1A1A6] mb-1.5">Quiet Hours Start (24h, Optional)</label>
+          <input type="text" name="quiet_hours_start" value="" placeholder="23:00" class="field font-mono text-xs">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-[#A1A1A6] mb-1.5">Quiet Hours End (24h, Optional)</label>
+          <input type="text" name="quiet_hours_end" value="" placeholder="07:00" class="field font-mono text-xs">
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-[#A1A1A6] mb-1.5">Expiry Alert Webhook (Optional)</label>
+        <input type="url" name="notify_webhook_url" value="" placeholder="ntfy.sh topic URL, Discord webhook, or JSON endpoint" class="field">
+      </div>
+      <div class="pt-3 border-t border-white/[0.08] space-y-1.5">
+        <label class="block text-xs font-medium text-[#A1A1A6]">Push Scrobble &amp; Link Converter Webhook Token</label>
+        <div class="flex items-center gap-2">
+          <input id="webhook-token" type="text" readonly value="demo-webhook-token-1234" class="field font-mono text-xs">
+          <button type="button" id="copy-webhook-btn" class="btn-secondary shrink-0">Copy</button>
+        </div>
+        <p class="text-xs text-[#8E8E93]">Use <code class="font-mono text-[#A1A1A6]">Authorization: Bearer &lt;token&gt;</code> with <code class="font-mono text-[#A1A1A6]">POST /api/scrobble</code> or <code class="font-mono text-[#A1A1A6]">POST /api/convert</code>.</p>
+      </div>
+      <div class="pt-3 border-t border-white/[0.08] space-y-2">
+        <label class="block text-xs font-medium text-[#A1A1A6]">Live "Now Playing" SVG Badge (GitHub README / Website)</label>
+        <div class="flex items-center gap-2">
+          <input id="badge-md" type="text" readonly value="" class="field font-mono text-xs">
+          <button type="button" id="copy-badge-btn" class="btn-secondary shrink-0">Copy</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel p-6 space-y-4">
+      <h2 class="text-[15px] font-semibold">Backup &amp; Restore Database</h2>
+      <p class="text-xs text-[#A1A1A6]">Download a consistent SQLite backup of your settings, unified library, synced playlists, and listening insights — or restore on a new server.</p>
+      <div class="flex flex-wrap items-center gap-3">
+        <a href="/api/backup" class="btn-secondary">Download Backup (.db)</a>
+        <label class="btn-secondary cursor-pointer">
+          <span>Restore Backup (.db)</span>
+          <input type="file" id="restore-file" accept=".db" class="hidden">
+        </label>
+        <span id="restore-msg" class="text-xs font-medium"></span>
+      </div>
+    </section>
+
+    <div class="flex items-center gap-4">
+      <button type="submit" id="save-btn" class="btn-primary">Save Settings</button>
+      <span id="save-msg" class="text-[13px] font-medium"></span>
+    </div>
+  </form>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const form = $('settings-form');
+
+function toggleAppleMode() {
+  const mode = $('apple-mode').value;
+  $('portal-fields').classList.toggle('hidden', mode !== 'portal');
+  $('musickit-fields').classList.toggle('hidden', mode !== 'musickit');
+  $('web-token-hint').classList.toggle('hidden', mode !== 'web');
+}
+$('apple-mode').addEventListener('change', toggleAppleMode);
+toggleAppleMode();
+
+if (location.hash && location.hash.includes('apple_user_token=')) {
+  const hashParams = new URLSearchParams(location.hash.slice(1));
+  const returnedToken = hashParams.get('apple_user_token');
+  if (returnedToken) {
+    $('apple-user-token').value = returnedToken;
+    $('apple-mode').value = 'portal';
+    toggleAppleMode();
+    $('portal-msg').textContent = 'Apple Music token received. Click Save Settings to activate.';
+    $('portal-msg').className = 'text-xs font-medium text-[#30D158]';
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+}
+
+$('portal-connect-btn').addEventListener('click', () => {
+  const base = ($('apple-auth-server').value || 'https://airscrobble.pages.dev').trim().replace(/\/+$/, '');
+  const returnUrl = location.origin + location.pathname;
+  location.href = base + '/connect?return=' + encodeURIComponent(returnUrl);
+});
+
+form.addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = $('save-btn');
+  const msg = $('save-msg');
+  btn.disabled = true;
+  const payload = Object.fromEntries(new FormData(form));
+  payload.lastfm_catchup = $('lastfm-catchup').checked ? '1' : '0';
+  payload.apple_to_lastfm = $('apple-to-lastfm').checked ? '1' : '0';
+  payload.listenbrainz_catchup = $('listenbrainz-catchup').checked ? '1' : '0';
+  payload.apple_to_listenbrainz = $('apple-to-listenbrainz').checked ? '1' : '0';
+  if (!payload.apple_private_key) delete payload.apple_private_key;
+  if (!payload.spotify_client_secret) delete payload.spotify_client_secret;
+  if (!payload.lastfm_api_secret) delete payload.lastfm_api_secret;
+  if (!payload.listenbrainz_token) delete payload.listenbrainz_token;
+
+  try {
+    const r = await fetch('/api/settings', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(payload),
+    });
+    if (r.status === 401) { location.href = '/demo/login'; return; }
+    const j = await r.json();
+    msg.textContent = j.ok ? 'Settings saved. Workers restarting.' : 'Failed to save settings.';
+    msg.className = 'text-[13px] font-medium ' + (j.ok ? 'text-[#30D158]' : 'text-red-400');
+  } catch {
+    msg.textContent = 'Network error.';
+    msg.className = 'text-[13px] font-medium text-red-400';
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$('musickit-auth-btn').addEventListener('click', async () => {
+  const msg = $('musickit-msg');
+  msg.textContent = 'Fetching Developer Token...';
+  msg.className = 'text-xs font-medium text-[#A1A1A6]';
+  try {
+    const res = await fetch('/api/apple/dev-token');
+    const data = await res.json();
+    if (!data.ok || !data.token) {
+      msg.textContent = data.error || 'Save your Team ID, Key ID, and .p8 key first.';
+      msg.className = 'text-xs font-medium text-red-400';
+      return;
+    }
+    if (!window.MusicKit) {
+      msg.textContent = 'MusicKit JS failed to load. Check network access to apple.com.';
+      msg.className = 'text-xs font-medium text-red-400';
+      return;
+    }
+    const music = await window.MusicKit.configure({
+      developerToken: data.token,
+      app: { name: 'AirScrobble', build: '2.0.0' },
+    });
+    const userToken = await music.authorize();
+    if (userToken) {
+      $('apple-user-token').value = userToken;
+      msg.textContent = 'Authorized. Click Save Settings to persist.';
+      msg.className = 'text-xs font-medium text-[#30D158]';
+    }
+  } catch (err) {
+    msg.textContent = err && err.message ? err.message : 'Authorization cancelled or failed.';
+    msg.className = 'text-xs font-medium text-red-400';
+  }
+});
+
+$('test-apple-btn').addEventListener('click', async () => {
+  const msg = $('test-apple-msg');
+  msg.textContent = 'Testing...';
+  msg.className = 'text-xs font-medium text-[#A1A1A6]';
+  const payload = Object.fromEntries(new FormData(form));
+  const r = await fetch('/api/test-apple', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(payload),
+  });
+  const j = await r.json();
+  msg.textContent = j.ok ? ('Connected — latest: ' + j.latest) : (j.error || 'Failed');
+  msg.className = 'text-xs font-medium ' + (j.ok ? 'text-[#30D158]' : 'text-red-400');
+});
+
+$('test-spotify-btn').addEventListener('click', async () => {
+  const msg = $('test-spotify-msg');
+  msg.textContent = 'Testing...';
+  msg.className = 'text-xs font-medium text-[#A1A1A6]';
+  const r = await fetch('/api/test-spotify', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ spotify_sp_dc: form.spotify_sp_dc.value.trim() }),
+  });
+  const j = await r.json();
+  msg.textContent = j.ok ? ('Connected: ' + j.account + ' (' + j.product + ')') : (j.error || 'Failed');
+  msg.className = 'text-xs font-medium ' + (j.ok ? 'text-[#30D158]' : 'text-red-400');
+});
+
+$('lastfm-connect-btn').addEventListener('click', async () => {
+  const msg = $('test-lastfm-msg');
+  msg.textContent = 'Preparing Last.fm authorization...';
+  msg.className = 'text-xs font-medium text-[#A1A1A6]';
+  const r = await fetch('/api/lastfm/auth-url');
+  const j = await r.json();
+  if (!j.ok || !j.url) {
+    msg.textContent = j.error || 'Save your Last.fm API Key and Shared Secret first.';
+    msg.className = 'text-xs font-medium text-red-400';
+    return;
+  }
+  location.href = j.url;
+});
+
+const discBtn = $('lastfm-disconnect-btn');
+if (discBtn) {
+  discBtn.addEventListener('click', async () => {
+    await fetch('/api/lastfm/disconnect', { method: 'POST' });
+    location.reload();
+  });
+}
+
+const qsParams = new URLSearchParams(location.search);
+if (qsParams.get('lastfm_connected') === '1') {
+  $('test-lastfm-msg').textContent = 'Last.fm scrobbler connected.';
+  $('test-lastfm-msg').className = 'text-xs font-medium text-[#30D158]';
+  history.replaceState(null, '', location.pathname);
+} else if (qsParams.get('lastfm_error')) {
+  $('test-lastfm-msg').textContent = qsParams.get('lastfm_error');
+  $('test-lastfm-msg').className = 'text-xs font-medium text-red-400';
+  history.replaceState(null, '', location.pathname);
+}
+
+$('test-lastfm-btn').addEventListener('click', async () => {
+  const msg = $('test-lastfm-msg');
+  msg.textContent = 'Testing...';
+  msg.className = 'text-xs font-medium text-[#A1A1A6]';
+  const r = await fetch('/api/test-lastfm', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      api_key: form.lastfm_api_key.value.trim(),
+      username: form.lastfm_username.value.trim(),
+    }),
+  });
+  const j = await r.json();
+  msg.textContent = j.ok ? 'Connected' : (j.error || 'Failed');
+  msg.className = 'text-xs font-medium ' + (j.ok ? 'text-[#30D158]' : 'text-red-400');
+});
+
+$('test-lb-btn').addEventListener('click', async () => {
+  const msg = $('test-lb-msg');
+  msg.textContent = 'Testing...';
+  msg.className = 'text-xs font-medium text-[#A1A1A6]';
+  const r = await fetch('/api/test-listenbrainz', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      listenbrainz_url: form.listenbrainz_url.value.trim(),
+      listenbrainz_username: form.listenbrainz_username.value.trim(),
+      listenbrainz_token: form.listenbrainz_token.value.trim(),
+    }),
+  });
+  const j = await r.json();
+  msg.textContent = j.ok ? ('Connected: ' + j.username) : (j.error || 'Failed');
+  msg.className = 'text-xs font-medium ' + (j.ok ? 'text-[#30D158]' : 'text-red-400');
+});
+
+$('copy-webhook-btn').addEventListener('click', async () => {
+  await navigator.clipboard.writeText($('webhook-token').value);
+  $('copy-webhook-btn').textContent = 'Copied';
+  setTimeout(() => $('copy-webhook-btn').textContent = 'Copy', 1500);
+});
+
+const badgeToken = 'demo-badge-token-5678';
+if ($('badge-md') && badgeToken) {
+  $('badge-md').value = '![Now Playing](' + location.origin + '/badge.svg?token=' + badgeToken + ')';
+}
+$('copy-badge-btn').addEventListener('click', async () => {
+  await navigator.clipboard.writeText($('badge-md').value);
+  $('copy-badge-btn').textContent = 'Copied';
+  setTimeout(() => $('copy-badge-btn').textContent = 'Copy', 1500);
+});
+
+$('restore-file').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const msg = $('restore-msg');
+  msg.textContent = 'Restoring...';
+  msg.className = 'text-xs font-medium text-[#A1A1A6]';
+  const fd = new FormData();
+  fd.append('file', file);
+  const r = await fetch('/api/restore', { method: 'POST', body: fd });
+  const j = await r.json();
+  msg.textContent = j.ok ? 'Database restored. Reloading...' : (j.error || 'Restore failed.');
+  msg.className = 'text-xs font-medium ' + (j.ok ? 'text-[#30D158]' : 'text-red-400');
+  if (j.ok) setTimeout(() => location.reload(), 1200);
+});
+</script>
+
+  </main>
+  <script>
+    (() => {
+      const origFetch = window.fetch.bind(window);
+      const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+      const csrfToken = csrfMeta ? csrfMeta.getAttribute('content') : '';
+      window.fetch = (input, init = {}) => {
+        const method = (init.method || 'GET').toUpperCase();
+        if (csrfToken && method !== 'GET' && method !== 'HEAD') {
+          const headers = new Headers(init.headers || {});
+          if (!headers.has('X-CSRF-Token')) headers.set('X-CSRF-Token', csrfToken);
+          init = { ...init, headers };
+        }
+        return origFetch(input, init);
+      };
+    })();
+  </script>
+</body>
+</html>

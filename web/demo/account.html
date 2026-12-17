@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Account &amp; Security — AirScrobble</title>
+  <meta name="theme-color" content="#000000">
+  <meta name="csrf-token" content="demo-csrf-token">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" type="image/svg+xml" href="/logo.svg">
+  <link rel="apple-touch-icon" href="/logo.svg">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/demo/mock-api.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #000000;
+      --surface: #161618;
+      --surface-subtle: #111113;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --ink: #F5F5F7;
+      --ink-muted: #A1A1A6;
+      --ink-faint: #8E8E93;
+      --accent: #F33809;
+      --green: #30D158;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--ink);
+      caret-color: var(--accent);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    ::selection {
+      background-color: #F33809;
+      color: #FFFFFF;
+    }
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+    .nav-bar {
+      background-color: rgba(0, 0, 0, 0.78);
+      backdrop-filter: saturate(180%) blur(20px);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      border-bottom: 1px solid var(--border);
+    }
+    .panel {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+    }
+    .field {
+      width: 100%;
+      background-color: #0D0D0F;
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      border-radius: 12px;
+      padding: 0.625rem 0.875rem;
+      font-size: 0.875rem;
+      color: var(--ink);
+      transition: border-color 150ms ease, background-color 150ms ease;
+    }
+    .field::placeholder {
+      color: var(--ink-faint);
+    }
+    .field:focus {
+      outline: none;
+      background-color: #111113;
+      border-color: rgba(255, 255, 255, 0.35);
+    }
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      background-color: #F5F5F7;
+      color: #000000;
+      font-size: 0.875rem;
+      font-weight: 600;
+      padding: 0.5625rem 1.25rem;
+      border-radius: 9999px;
+      transition: background-color 150ms ease, opacity 150ms ease;
+    }
+    .btn-primary:hover { background-color: #FFFFFF; }
+    .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-accent {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      background-color: #F33809;
+      color: #FFFFFF;
+      font-size: 0.875rem;
+      font-weight: 600;
+      padding: 0.5625rem 1.25rem;
+      border-radius: 9999px;
+      transition: background-color 150ms ease, opacity 150ms ease;
+    }
+    .btn-accent:hover { background-color: #FF4A1C; }
+    .btn-accent:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      background-color: rgba(255, 255, 255, 0.08);
+      color: var(--ink);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      font-size: 0.8125rem;
+      font-weight: 500;
+      padding: 0.4375rem 0.9375rem;
+      border-radius: 9999px;
+      transition: border-color 150ms ease, background-color 150ms ease;
+    }
+    .btn-secondary:hover {
+      border-color: var(--border-strong);
+      background-color: rgba(255, 255, 255, 0.14);
+    }
+    .btn-secondary:disabled { opacity: 0.45; cursor: not-allowed; }
+    a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 2px solid #F33809;
+      outline-offset: 2px;
+    }
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 0;
+      z-index: 100;
+      background: #F5F5F7;
+      color: #000000;
+      padding: 0.5rem 1rem;
+      border-radius: 9999px;
+      font-size: 0.8125rem;
+      font-weight: 600;
+    }
+    .skip-link:focus {
+      left: 1rem;
+      top: 0.75rem;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+  
+</head>
+<body class="min-h-screen flex flex-col">
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+  
+  <header class="nav-bar sticky top-0 z-50">
+    <div class="max-w-5xl mx-auto px-5 h-13 py-2.5 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-6 overflow-x-auto">
+        <a href="/demo/" class="flex items-center gap-2.5 text-[15px] font-semibold tracking-[-0.02em] text-[#F5F5F7] shrink-0">
+          <img src="/logo.svg" alt="" aria-hidden="true" class="w-6 h-6 object-contain">
+          AirScrobble
+        </a>
+        <nav class="flex items-center gap-1" aria-label="Main">
+          <a href="/demo/"  class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]">Dashboard</a>
+          <a href="/demo/pipeline"  class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]">Pipeline</a>
+          <a href="/demo/library"  class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]">Library</a>
+          <a href="/demo/blends"  class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]">Playlists &amp; Blends</a>
+          <a href="/demo/insights"  class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]">Insights</a>
+          
+          <a href="/demo/logs"  class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]">Logs</a>
+          <a href="/demo/settings"  class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]">Settings</a>
+          
+          <a href="/demo/account" aria-current="page" class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors bg-white/15 text-[#F5F5F7]">Account</a>
+        </nav>
+      </div>
+      <a href="/demo/logout" class="text-xs font-medium text-[#A1A1A6] hover:text-[#F5F5F7] transition-colors shrink-0">Sign out</a>
+    </div>
+  </header>
+  
+  <main id="main-content" tabindex="-1" class="w-full max-w-5xl mx-auto px-5 py-8 flex-1">
+    
+<div class="max-w-3xl space-y-6">
+  <div>
+    <h1 class="text-2xl font-bold tracking-[-0.03em]">Account &amp; Security</h1>
+    <p class="text-[13px] text-[#A1A1A6] mt-1">Manage your credentials, encryption status, and user access.</p>
+  </div>
+
+  <section class="panel p-5 grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
+    <div>
+      <p class="text-[#8E8E93]">Secrets at rest</p>
+      <p class="text-[#30D158] font-semibold mt-0.5">AES-256-GCM</p>
+    </div>
+    <div>
+      <p class="text-[#8E8E93]">Password KDF</p>
+      <p class="text-[#30D158] font-semibold mt-0.5">scrypt (salted)</p>
+    </div>
+    <div>
+      <p class="text-[#8E8E93]">Brute-force guard</p>
+      <p class="text-[#30D158] font-semibold mt-0.5">5 tries / 15m</p>
+    </div>
+    <div>
+      <p class="text-[#8E8E93]">Session &amp; CSRF</p>
+      <p class="text-[#30D158] font-semibold mt-0.5">HttpOnly + Strict</p>
+    </div>
+  </section>
+
+  <section class="panel p-6 space-y-4">
+    <div class="flex items-center justify-between gap-2">
+      <h2 class="text-[15px] font-semibold">My Credentials</h2>
+      <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-white/10 text-[#F5F5F7] uppercase">admin</span>
+    </div>
+    <form id="profile-form" class="space-y-4">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-medium text-[#A1A1A6] mb-1.5">Username</label>
+          <input type="text" name="username" value="demo" required minlength="2" maxlength="48" class="field">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-[#A1A1A6] mb-1.5">Current Password (Required)</label>
+          <input type="password" name="current_password" required autocomplete="current-password" class="field">
+        </div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-medium text-[#A1A1A6] mb-1.5">New Password (Optional, min 8 chars)</label>
+          <input type="password" name="new_password" minlength="8" autocomplete="new-password" placeholder="Leave blank to keep current password" class="field">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-[#A1A1A6] mb-1.5">Confirm New Password</label>
+          <input type="password" name="confirm_password" minlength="8" autocomplete="new-password" placeholder="Repeat new password" class="field">
+        </div>
+      </div>
+      <div class="flex items-center gap-4">
+        <button type="submit" id="profile-btn" class="btn-primary">Update Credentials</button>
+        <span id="profile-msg" class="text-xs font-medium"></span>
+      </div>
+    </form>
+  </section>
+
+  
+  <section class="panel p-6 space-y-5">
+    <div>
+      <h2 class="text-[15px] font-semibold">User Management</h2>
+      <p class="text-xs text-[#A1A1A6] mt-0.5">Add additional users or admins. Standard users can browse Library, Blends, Insights, and Dashboard without changing server keys.</p>
+    </div>
+
+    <form id="create-user-form" class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+      <div>
+        <label class="block text-xs font-medium text-[#A1A1A6] mb-1.5">Username</label>
+        <input type="text" name="username" required minlength="2" maxlength="48" placeholder="alex" class="field text-xs">
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-[#A1A1A6] mb-1.5">Password (8+ chars)</label>
+        <input type="password" name="password" required minlength="8" placeholder="••••••••" class="field text-xs">
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-[#A1A1A6] mb-1.5">Role</label>
+        <select name="role" class="field text-xs">
+          <option value="user">User</option>
+          <option value="admin">Admin</option>
+        </select>
+      </div>
+      <button type="submit" id="create-user-btn" class="btn-accent !py-2.5">Add User</button>
+    </form>
+    <p id="users-msg" class="text-xs font-medium hidden"></p>
+
+    <div id="users-list" class="divide-y divide-white/[0.06] border-t border-white/[0.08]">
+      <div class="py-6 text-center text-xs text-[#A1A1A6]">Loading users...</div>
+    </div>
+  </section>
+  
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+function escapeHtml(s) {
+  return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+$('profile-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const msg = $('profile-msg');
+  const fd = Object.fromEntries(new FormData($('profile-form')));
+  if (fd.new_password && fd.new_password !== fd.confirm_password) {
+    msg.textContent = 'New passwords do not match.';
+    msg.className = 'text-xs font-medium text-red-400';
+    return;
+  }
+  const r = await fetch('/api/account/profile', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      username: fd.username,
+      current_password: fd.current_password,
+      new_password: fd.new_password || '',
+    }),
+  });
+  const j = await r.json();
+  msg.textContent = j.ok ? 'Credentials updated.' : (j.error || 'Update failed.');
+  msg.className = 'text-xs font-medium ' + (j.ok ? 'text-[#30D158]' : 'text-red-400');
+  if (j.ok) {
+    $('profile-form').current_password.value = '';
+    $('profile-form').new_password.value = '';
+    $('profile-form').confirm_password.value = '';
+    if (typeof loadUsers === 'function') loadUsers();
+  }
+});
+
+const usersListEl = $('users-list');
+async function loadUsers() {
+  if (!usersListEl) return;
+  const r = await fetch('/api/users');
+  if (!r.ok) return;
+  const data = await r.json();
+  const items = data.items || [];
+  usersListEl.innerHTML = items.map(u => `
+    <div class="py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span class="text-sm font-semibold text-[#F5F5F7]">${escapeHtml(u.username)}</span>
+        <span class="px-2 py-0.5 rounded-full text-[11px] font-medium ${u.role === 'admin' ? 'bg-[#F33809]/15 text-[#FF6B47]' : 'bg-white/10 text-[#A1A1A6]'}">${escapeHtml(u.role)}</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="toggleRole(${u.id}, '${u.role === 'admin' ? 'user' : 'admin'}')" class="btn-secondary !py-1 !px-3 !text-xs">${u.role === 'admin' ? 'Make User' : 'Make Admin'}</button>
+        <button type="button" onclick="resetPw(${u.id}, '${escapeHtml(u.username).replace(/'/g, "\\'")}')" class="btn-secondary !py-1 !px-3 !text-xs">Reset Password</button>
+        <button type="button" onclick="removeUser(${u.id}, '${escapeHtml(u.username).replace(/'/g, "\\'")}')" class="btn-secondary !py-1 !px-3 !text-xs text-red-400">Delete</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+const createForm = $('create-user-form');
+if (createForm) {
+  createForm.addEventListener('submit', async e => {
+    e.preventDefault();
+    const msg = $('users-msg');
+    const fd = Object.fromEntries(new FormData(createForm));
+    const r = await fetch('/api/users', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(fd),
+    });
+    const j = await r.json();
+    msg.textContent = j.ok ? ('Created user ' + j.user.username) : (j.error || 'Could not create user.');
+    msg.className = 'text-xs font-medium ' + (j.ok ? 'text-[#30D158]' : 'text-red-400');
+    if (j.ok) {
+      createForm.reset();
+      loadUsers();
+    }
+  });
+  loadUsers();
+}
+
+async function toggleRole(id, nextRole) {
+  const r = await fetch('/api/users/' + id + '/role', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ role: nextRole }),
+  });
+  const j = await r.json();
+  if (!j.ok) alert(j.error || 'Failed to update role.');
+  loadUsers();
+}
+
+async function resetPw(id, name) {
+  const pw = prompt('Enter new password (min 8 chars) for ' + name + ':');
+  if (!pw) return;
+  const r = await fetch('/api/users/' + id + '/password', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ password: pw }),
+  });
+  const j = await r.json();
+  alert(j.ok ? ('Password updated for ' + name + '.') : (j.error || 'Failed.'));
+}
+
+async function removeUser(id, name) {
+  if (!confirm('Delete user ' + name + '?')) return;
+  const r = await fetch('/api/users/' + id, { method: 'DELETE' });
+  const j = await r.json();
+  if (!j.ok) alert(j.error || 'Failed to delete user.');
+  loadUsers();
+}
+</script>
+
+  </main>
+  <script>
+    (() => {
+      const origFetch = window.fetch.bind(window);
+      const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+      const csrfToken = csrfMeta ? csrfMeta.getAttribute('content') : '';
+      window.fetch = (input, init = {}) => {
+        const method = (init.method || 'GET').toUpperCase();
+        if (csrfToken && method !== 'GET' && method !== 'HEAD') {
+          const headers = new Headers(init.headers || {});
+          if (!headers.has('X-CSRF-Token')) headers.set('X-CSRF-Token', csrfToken);
+          init = { ...init, headers };
+        }
+        return origFetch(input, init);
+      };
+    })();
+  </script>
+</body>
+</html>
