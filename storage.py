@@ -26,7 +26,9 @@ ENV_MAP = {
     "lastfm_username": "LASTFM_USERNAME",
     "lastfm_catchup": "LASTFM_CATCHUP",
     "apple_to_lastfm": "APPLE_TO_LASTFM",
+    "listenbrainz_username": "LISTENBRAINZ_USERNAME",
     "listenbrainz_token": "LISTENBRAINZ_TOKEN",
+    "listenbrainz_catchup": "LISTENBRAINZ_CATCHUP",
     "apple_to_listenbrainz": "APPLE_TO_LISTENBRAINZ",
     "ignore_keywords": "IGNORE_KEYWORDS",
     "quiet_hours_start": "QUIET_HOURS_START",
@@ -48,6 +50,7 @@ DEFAULTS = {
     "apple_auth_server": "https://airscrobble.pages.dev",
     "lastfm_catchup": "1",
     "apple_to_lastfm": "0",
+    "listenbrainz_catchup": "1",
     "apple_to_listenbrainz": "0",
     "spotify_mode": "free_web",
     "playback_length": "full",
@@ -287,6 +290,10 @@ def has_lastfm_configured(cfg: dict[str, str]) -> bool:
     return bool(cfg.get("lastfm_api_key") and cfg.get("lastfm_username"))
 
 
+def has_listenbrainz_configured(cfg: dict[str, str]) -> bool:
+    return bool(cfg.get("listenbrainz_username"))
+
+
 def is_configured(cfg: Optional[dict[str, str]] = None) -> bool:
     if cfg is None:
         cfg = get_all_config()
@@ -297,7 +304,9 @@ def is_configured(cfg: Optional[dict[str, str]] = None) -> bool:
         return has_apple_configured(cfg)
     if mode == "lastfm":
         return has_lastfm_configured(cfg)
-    return has_apple_configured(cfg) or has_lastfm_configured(cfg)
+    if mode == "listenbrainz":
+        return has_listenbrainz_configured(cfg)
+    return has_apple_configured(cfg) or has_lastfm_configured(cfg) or has_listenbrainz_configured(cfg)
 
 
 def db_set_status(
@@ -604,7 +613,7 @@ def was_recently_scrobbled(norm_key: str, window_seconds: int = 900) -> bool:
     cutoff = int(datetime.now(timezone.utc).timestamp()) - window_seconds
     with connect_db() as conn:
         row = conn.execute(
-            "SELECT 1 FROM scrobble_log WHERE norm_key = ? AND scrobbled_at >= ? AND status IN ('scrobbled', 'duplicate') LIMIT 1",
+            "SELECT 1 FROM scrobble_log WHERE norm_key = ? AND scrobbled_at >= ? AND status IN ('scrobbled', 'duplicate', 'lb_scrobbled') LIMIT 1",
             (norm_key, cutoff),
         ).fetchone()
         return row is not None

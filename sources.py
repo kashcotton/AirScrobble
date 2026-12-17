@@ -877,6 +877,92 @@ class ListenBrainzClient:
 
     def __init__(self, http: Optional[requests.Session] = None) -> None:
         self._http = http or requests.Session()
+        self._last_now_playing_key: Optional[str] = None
+
+    def poll_tracks(self, username: str, catchup: bool = True) -> list[SourceTrack]:
+        user = (username or "").strip()
+        if not user:
+            return []
+
+        results: list[SourceTrack] = []
+        try:
+            r = self._http.get(
+                f"{self.BASE}/user/{urllib.parse.quote(user)}/playing-now",
+                timeout=10,
+            )
+            if r.status_code == 200:
+                listens = (r.json().get("payload") or {}).get("listens") or []
+                if listens:
+                    meta = listens[0].get("track_metadata") or {}
+                    track_name = (meta.get("track_name") or "").strip()
+                    artist_name = (meta.get("artist_name") or "").strip()
+                    np_key = f"lb:np:{artist_name.lower()}:{track_name.lower()}"
+                    norm_key = normalize_scrobble_key(artist_name, track_name)
+                    if (
+                        track_name
+                        and artist_name
+                        and np_key != self._last_now_playing_key
+                        and not storage.was_recently_scrobbled(norm_key, window_seconds=900)
+                    ):
+                        self._last_now_playing_key = np_key
+                        results.append(
+                            SourceTrack(
+                                track=track_name,
+                                artist=artist_name,
+                                album=(meta.get("release_name") or "").strip(),
+                                source="listenbrainz",
+                                dedupe_key=f"lb:np:{int(time.time() // 60)}:{artist_name.lower()}:{track_name.lower()}",
+                            )
+                        )
+                else:
+                    self._last_now_playing_key = None
+        except Exception as exc:
+            log.warning("ListenBrainz playing-now poll failed: %s", exc)
+
+        if catchup:
+            try:
+                r = self._http.get(
+                    f"{self.BASE}/user/{urllib.parse.quote(user)}/listens",
+                    params={"count": 10},
+                    timeout=10,
+                )
+                if r.status_code == 200:
+                    listens = (r.json().get("payload") or {}).get("listens") or []
+                    seeded = storage.seen_count("listenbrainz") == 0
+                    keys_to_mark: list[str] = []
+                    caught_up: list[SourceTrack] = []
+                    for item in listens:
+                        ts = str(item.get("listened_at") or "")
+                        meta = item.get("track_metadata") or {}
+                        track_name = (meta.get("track_name") or "").strip()
+                        artist_name = (meta.get("artist_name") or "").strip()
+                        if not track_name or not artist_name or not ts:
+                            continue
+                        dkey = f"lb:{ts}:{artist_name.lower()}:{track_name.lower()}"
+                        keys_to_mark.append(dkey)
+                        norm_key = normalize_scrobble_key(artist_name, track_name)
+                        if (
+                            not seeded
+                            and not storage.is_seen("listenbrainz", dkey)
+                            and not storage.was_recently_scrobbled(norm_key, window_seconds=900)
+                        ):
+                            caught_up.append(
+                                SourceTrack(
+                                    track=track_name,
+                                    artist=artist_name,
+                                    album=(meta.get("release_name") or "").strip(),
+                                    source="listenbrainz",
+                                    dedupe_key=dkey,
+                                )
+                            )
+                    if keys_to_mark:
+                        storage.mark_seen("listenbrainz", keys_to_mark)
+                    caught_up.reverse()
+                    results = caught_up + results
+            except Exception as exc:
+                log.warning("ListenBrainz listens poll failed: %s", exc)
+
+        return results
 
     def submit_listen(
         self,
@@ -908,28 +994,50 @@ class ListenBrainzClient:
                 timeout=10,
             )
             if r.status_code == 200:
+                storage.record_scrobble(
+                    dedupe_key=f"lb_out:{ts}:{artist.lower()}:{track.lower()}",
+                    norm_key=normalize_scrobble_key(artist, track),
+                    track=track,
+                    artist=artist,
+                    status="lb_scrobbled",
+                    scrobbled_at=ts,
+                )
                 return True, "Submitted"
             return False, f"HTTP {r.status_code}"
         except Exception as exc:
             return False, str(exc)
 
-    def test_token(self, token: str) -> dict[str, Any]:
+    def test_connection(self, username: str = "", token: str = "") -> dict[str, Any]:
         tok = (token or "").strip()
-        if not tok:
-            return {"ok": False, "error": "ListenBrainz user token is required."}
-        try:
-            r = self._http.get(
-                f"{self.BASE}/validate-token",
-                headers={"Authorization": f"Token {tok}"},
-                timeout=10,
-            )
-            r.raise_for_status()
-            body = r.json()
-            if body.get("valid"):
-                return {"ok": True, "username": body.get("user_name", "")}
-            return {"ok": False, "error": body.get("message", "Invalid ListenBrainz token.")}
-        except Exception as exc:
-            return {"ok": False, "error": str(exc)}
+        user = (username or "").strip()
+        if tok:
+            try:
+                r = self._http.get(
+                    f"{self.BASE}/validate-token",
+                    headers={"Authorization": f"Token {tok}"},
+                    timeout=10,
+                )
+                r.raise_for_status()
+                body = r.json()
+                if body.get("valid"):
+                    return {"ok": True, "username": body.get("user_name", user)}
+                return {"ok": False, "error": body.get("message", "Invalid ListenBrainz token.")}
+            except Exception as exc:
+                return {"ok": False, "error": str(exc)}
+        if user:
+            try:
+                r = self._http.get(
+                    f"{self.BASE}/user/{urllib.parse.quote(user)}/listen-count",
+                    timeout=10,
+                )
+                if r.status_code == 404:
+                    return {"ok": False, "error": "ListenBrainz user not found."}
+                r.raise_for_status()
+                count = (r.json().get("payload") or {}).get("count", 0)
+                return {"ok": True, "username": f"{user} ({count} listens)"}
+            except Exception as exc:
+                return {"ok": False, "error": str(exc)}
+        return {"ok": False, "error": "Enter a ListenBrainz username or user token."}
 
 
 def send_expiry_alert(webhook_url: str, service: str, message: str) -> None:

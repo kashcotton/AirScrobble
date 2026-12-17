@@ -269,6 +269,32 @@ class AirScrobbleTests(unittest.TestCase):
         ok, _ = lb.submit_listen("tok_123", "Frank Ocean", "Nights", "Blonde")
         self.assertTrue(ok)
 
+        np_resp = Mock()
+        np_resp.status_code = 200
+        np_resp.json.return_value = {
+            "payload": {
+                "listens": [
+                    {"track_metadata": {"artist_name": "Frank Ocean", "track_name": "Nights"}}
+                ]
+            }
+        }
+        http.get.return_value = np_resp
+        self.assertEqual(lb.poll_tracks("u", catchup=False), [])
+
+        np_resp2 = Mock()
+        np_resp2.status_code = 200
+        np_resp2.json.return_value = {
+            "payload": {
+                "listens": [
+                    {"track_metadata": {"artist_name": "Radiohead", "track_name": "Reckoner"}}
+                ]
+            }
+        }
+        http.get.return_value = np_resp2
+        polled = lb.poll_tracks("u", catchup=False)
+        self.assertEqual(len(polled), 1)
+        self.assertEqual(polled[0].track, "Reckoner")
+
     def test_spotify_scoring_and_parsers(self):
         good = {"name": "Nights", "artists": [{"name": "Frank Ocean"}]}
         bad = {"name": "Nights (Karaoke Tribute)", "artists": [{"name": "Cover Band"}]}

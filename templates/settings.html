@@ -15,18 +15,22 @@
   <form id="settings-form" class="space-y-6">
     <section class="panel p-6 space-y-4">
       <h2 class="text-[15px] font-semibold">Listening Source</h2>
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <label class="flex items-center gap-2.5 p-3 rounded-xl border border-[#E4E4DE] cursor-pointer hover:bg-[#F7F7F5]">
           <input type="radio" name="source_mode" value="apple_music" {% if config.source_mode == 'apple_music' %}checked{% endif %}>
           <span class="text-sm font-medium">Apple Music</span>
+        </label>
+        <label class="flex items-center gap-2.5 p-3 rounded-xl border border-[#E4E4DE] cursor-pointer hover:bg-[#F7F7F5]">
+          <input type="radio" name="source_mode" value="listenbrainz" {% if config.source_mode == 'listenbrainz' %}checked{% endif %}>
+          <span class="text-sm font-medium">ListenBrainz</span>
         </label>
         <label class="flex items-center gap-2.5 p-3 rounded-xl border border-[#E4E4DE] cursor-pointer hover:bg-[#F7F7F5]">
           <input type="radio" name="source_mode" value="lastfm" {% if config.source_mode == 'lastfm' %}checked{% endif %}>
           <span class="text-sm font-medium">Last.fm</span>
         </label>
         <label class="flex items-center gap-2.5 p-3 rounded-xl border border-[#E4E4DE] cursor-pointer hover:bg-[#F7F7F5]">
-          <input type="radio" name="source_mode" value="both" {% if config.source_mode == 'both' %}checked{% endif %}>
-          <span class="text-sm font-medium">Both</span>
+          <input type="radio" name="source_mode" value="all" {% if config.source_mode in ('both', 'all') %}checked{% endif %}>
+          <span class="text-sm font-medium">All Enabled</span>
         </label>
       </div>
     </section>
@@ -163,15 +167,27 @@
     </section>
 
     <section class="panel p-6 space-y-4">
-      <h2 class="text-[15px] font-semibold">ListenBrainz (Open-Source Scrobbling)</h2>
-      <div>
-        <label class="block text-[13px] font-medium text-[#575752] mb-1.5">ListenBrainz User Token</label>
-        <input type="password" name="listenbrainz_token" placeholder="{{ 'Saved — leave blank to keep' if has_listenbrainz_token else 'Paste token from listenbrainz.org/settings' }}" class="field font-mono text-xs">
+      <h2 class="text-[15px] font-semibold">ListenBrainz (Free, No API Key Needed)</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-[13px] font-medium text-[#575752] mb-1.5">Username (for Inbound Sync)</label>
+          <input type="text" name="listenbrainz_username" value="{{ config.listenbrainz_username }}" placeholder="Your ListenBrainz username" spellcheck="false" class="field">
+        </div>
+        <div>
+          <label class="block text-[13px] font-medium text-[#575752] mb-1.5">User Token (Optional — for Outbound Scrobbling)</label>
+          <input type="password" name="listenbrainz_token" placeholder="{{ 'Saved — leave blank to keep' if has_listenbrainz_token else 'Paste token from listenbrainz.org/settings' }}" class="field font-mono text-xs">
+        </div>
       </div>
-      <label class="flex items-center gap-2 text-[13px] text-[#141413] font-medium">
-        <input type="checkbox" id="apple-to-listenbrainz" {% if config.apple_to_listenbrainz == '1' %}checked{% endif %}>
-        <span>Submit Apple Music plays to ListenBrainz automatically</span>
-      </label>
+      <div class="space-y-2">
+        <label class="flex items-center gap-2 text-[13px] text-[#575752]">
+          <input type="checkbox" id="listenbrainz-catchup" {% if config.listenbrainz_catchup != '0' %}checked{% endif %}>
+          <span>Catch up recently scrobbled listens from ListenBrainz (YouTube Music, Tidal, Plex, Jellyfin, etc.)</span>
+        </label>
+        <label class="flex items-center gap-2 text-[13px] text-[#141413] font-medium">
+          <input type="checkbox" id="apple-to-listenbrainz" {% if config.apple_to_listenbrainz == '1' %}checked{% endif %}>
+          <span>Submit Apple Music plays to ListenBrainz automatically</span>
+        </label>
+      </div>
       <div class="flex items-center gap-3">
         <button type="button" id="test-lb-btn" class="btn-secondary">Test ListenBrainz</button>
         <span id="test-lb-msg" class="text-xs font-medium"></span>
@@ -275,6 +291,7 @@ form.addEventListener('submit', async e => {
   const payload = Object.fromEntries(new FormData(form));
   payload.lastfm_catchup = $('lastfm-catchup').checked ? '1' : '0';
   payload.apple_to_lastfm = $('apple-to-lastfm').checked ? '1' : '0';
+  payload.listenbrainz_catchup = $('listenbrainz-catchup').checked ? '1' : '0';
   payload.apple_to_listenbrainz = $('apple-to-listenbrainz').checked ? '1' : '0';
   if (!payload.apple_private_key) delete payload.apple_private_key;
   if (!payload.spotify_client_secret) delete payload.spotify_client_secret;
@@ -418,7 +435,10 @@ $('test-lb-btn').addEventListener('click', async () => {
   const r = await fetch('/api/test-listenbrainz', {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({ listenbrainz_token: form.listenbrainz_token.value.trim() }),
+    body: JSON.stringify({
+      listenbrainz_username: form.listenbrainz_username.value.trim(),
+      listenbrainz_token: form.listenbrainz_token.value.trim(),
+    }),
   });
   const j = await r.json();
   msg.textContent = j.ok ? ('Connected: ' + j.username) : (j.error || 'Failed');

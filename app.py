@@ -198,6 +198,8 @@ def api_save_settings():
         "lastfm_username",
         "lastfm_catchup",
         "apple_to_lastfm",
+        "listenbrainz_username",
+        "listenbrainz_catchup",
         "apple_to_listenbrainz",
         "ignore_keywords",
         "quiet_hours_start",
@@ -317,8 +319,9 @@ def api_lastfm_disconnect():
 @login_required
 def api_test_listenbrainz():
     data = request.json or {}
+    user = str(data.get("listenbrainz_username", "")).strip() or storage.get_config("listenbrainz_username")
     tok = str(data.get("listenbrainz_token", "")).strip() or storage.get_config("listenbrainz_token")
-    return jsonify(_listenbrainz_client.test_token(tok))
+    return jsonify(_listenbrainz_client.test_connection(username=user, token=tok))
 
 
 @app.route("/api/insights")
@@ -653,7 +656,7 @@ def source_poller_loop() -> None:
         ignore_keywords = cfg.get("ignore_keywords", "")
         added = 0
 
-        if mode in ("apple_music", "both") and storage.has_apple_configured(cfg):
+        if mode in ("apple_music", "both", "all") and storage.has_apple_configured(cfg):
             try:
                 tracks = _apple_client.poll_new_tracks(cfg)
                 storage.set_token_health("apple_music", True, "Connected")
@@ -716,7 +719,7 @@ def source_poller_loop() -> None:
             except Exception as exc:
                 log.warning("Apple Music poll failed: %s", exc)
 
-        if mode in ("lastfm", "both") and storage.has_lastfm_configured(cfg):
+        if mode in ("lastfm", "both", "all") and storage.has_lastfm_configured(cfg):
             try:
                 catchup = cfg.get("lastfm_catchup", "1") != "0"
                 tracks = _lastfm_client.poll_tracks(
@@ -739,6 +742,29 @@ def source_poller_loop() -> None:
                         added += 1
             except Exception as exc:
                 log.warning("Last.fm poll failed: %s", exc)
+
+        if mode in ("listenbrainz", "both", "all") and storage.has_listenbrainz_configured(cfg):
+            try:
+                lb_catchup = cfg.get("listenbrainz_catchup", "1") != "0"
+                tracks = _listenbrainz_client.poll_tracks(
+                    cfg["listenbrainz_username"],
+                    catchup=lb_catchup,
+                )
+                storage.set_token_health("listenbrainz", True, "Connected")
+                for t in tracks:
+                    if sources.is_ignored_track(t.artist, t.track, ignore_keywords):
+                        continue
+                    if storage.enqueue_track(
+                        source=t.source,
+                        track=t.track,
+                        artist=t.artist,
+                        album=t.album,
+                        artwork=t.artwork,
+                        dedupe_key=t.dedupe_key,
+                    ):
+                        added += 1
+            except Exception as exc:
+                log.warning("ListenBrainz poll failed: %s", exc)
 
         if added > 0:
             log.info("Queued %d new track(s).", added)
