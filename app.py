@@ -186,6 +186,7 @@ def api_save_settings():
         "spotify_sp_dc",
         "spotify_mode",
         "spotify_client_id",
+        "playback_length",
         "min_stream_seconds",
         "poll_interval",
         "notify_webhook_url",
@@ -409,6 +410,7 @@ def playback_worker_loop() -> None:
 
         storage.reset_stale_playing()
         spotify_mode = cfg.get("spotify_mode", "free_web")
+        full_track = cfg.get("playback_length", "full") != "fast"
         notify_url = cfg.get("notify_webhook_url", "")
         try:
             target_sec = min(180, max(30, int(cfg.get("min_stream_seconds", "42"))))
@@ -482,7 +484,7 @@ def playback_worker_loop() -> None:
                         _restart_event.wait(timeout=target_sec)
 
                 if not ok:
-                    def on_progress(sec: int, detail: str) -> None:
+                    def on_progress(sec: int, goal: int, detail: str) -> None:
                         storage.db_set_status(
                             "syncing",
                             source=source,
@@ -493,7 +495,7 @@ def playback_worker_loop() -> None:
                             spotify_uri=track_uri,
                             detail=detail,
                             elapsed=sec,
-                            target=target_sec,
+                            target=goal,
                         )
 
                     ok = _spotify_player.play_track_free(
@@ -501,6 +503,8 @@ def playback_worker_loop() -> None:
                         target_seconds=target_sec,
                         stop_event=_restart_event,
                         on_progress=on_progress,
+                        full_track=full_track,
+                        has_next_fn=storage.has_pending_tracks,
                     )
 
                 if ok:

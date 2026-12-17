@@ -4,7 +4,7 @@
 
 ## Overview
 
-AirScrobble solves a common gap for Apple Music listeners whose friends use Spotify Blends. Spotify does not offer an API to import external listening history, and its official playback API requires Spotify Premium. AirScrobble runs in a self-hosted Docker container, polls Apple Music cloud history (or Last.fm / webhook pushes), matches each song to its exact Spotify track, and streams it silently on a persistent Spotify Free web session with uBlock Origin Lite (MV3) built in. Once each track plays past Spotify's 30-second stream threshold (default 42 seconds), Spotify counts it as a real listen and updates daily Spotify Blends.
+AirScrobble solves a common gap for Apple Music listeners whose friends use Spotify Blends, Discord "Listening to Spotify" Rich Presence, Instagram live music status, or Tunesimo. Spotify does not offer an API to import external listening history, and its official playback API requires Spotify Premium. AirScrobble runs in a self-hosted Docker container, polls Apple Music cloud history (or Last.fm / webhook pushes), matches each song to its exact Spotify track, and streams it silently in full on a persistent Spotify Free web session with uBlock Origin Lite (MV3) built in—keeping Discord, Instagram, Tunesimo, and daily Spotify Blends in sync automatically.
 
 ## Key Capabilities
 

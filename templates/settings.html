@@ -144,6 +144,14 @@
 
     <section class="panel p-6 space-y-4">
       <h2 class="text-[15px] font-semibold">Playback Timing &amp; Alerts</h2>
+      <div>
+        <label class="block text-[13px] font-medium text-[#575752] mb-1.5">Playback Length</label>
+        <select name="playback_length" class="field">
+          <option value="full" {% if config.playback_length != 'fast' %}selected{% endif %}>Full song (Discord, Instagram, Tunesimo &amp; Blends)</option>
+          <option value="fast" {% if config.playback_length == 'fast' %}selected{% endif %}>Fast sync (Minimum stream seconds only)</option>
+        </select>
+        <p class="text-xs text-[#73736D] mt-1">Full song keeps Spotify live for the entire track for Discord, Instagram, and Tunesimo, and switches early once minimum seconds pass if a newer song arrives.</p>
+      </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label class="block text-[13px] font-medium text-[#575752] mb-1.5">Minimum stream seconds (30–180)</label>

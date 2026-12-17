@@ -426,6 +426,17 @@ class SpotifyPlayer:
             pass
         return 0
 
+    def _playback_duration(self) -> int:
+        if not self._page:
+            return 0
+        try:
+            dur = self._page.locator('[data-testid="playback-duration"]').first
+            if dur.is_visible(timeout=500):
+                return parse_mmss(dur.inner_text(timeout=500))
+        except Exception:
+            pass
+        return 0
+
     def _ensure_unmuted(self) -> None:
         if not self._page:
             return
@@ -462,7 +473,9 @@ class SpotifyPlayer:
         track_id: str,
         target_seconds: int,
         stop_event: threading.Event,
-        on_progress: Optional[Callable[[int, str], None]] = None,
+        on_progress: Optional[Callable[[int, int, str], None]] = None,
+        full_track: bool = True,
+        has_next_fn: Optional[Callable[[], bool]] = None,
     ) -> bool:
         if not self._page:
             return False
@@ -483,19 +496,37 @@ class SpotifyPlayer:
             self._sync_rotated_sp_dc()
 
             started = time.monotonic()
-            max_wait = max(target_seconds + 75, 110)
+            track_duration = 0
             played_seconds = 0
             last_pos = -1
             stalled_ticks = 0
 
-            while not stop_event.is_set() and (time.monotonic() - started) < max_wait:
+            while not stop_event.is_set():
                 if self._is_playing_ad():
                     if on_progress:
-                        on_progress(played_seconds, "Waiting for ad")
+                        on_progress(played_seconds, track_duration or target_seconds, "Waiting for ad")
                     time.sleep(2)
                     continue
 
+                if track_duration == 0:
+                    dur = self._playback_duration()
+                    if dur >= 30:
+                        track_duration = min(dur, 600)
+
+                has_backlog = bool(has_next_fn and has_next_fn())
+                if full_track and not has_backlog and track_duration > target_seconds:
+                    effective_target = max(target_seconds, track_duration - 2)
+                else:
+                    effective_target = target_seconds
+
+                max_wait = max(effective_target + 90, 120)
+                if (time.monotonic() - started) >= max_wait:
+                    break
+
                 pos = self._playback_seconds()
+                if played_seconds >= target_seconds and 0 < pos < 5 and last_pos >= target_seconds:
+                    return True
+
                 if pos > last_pos and pos > 0:
                     played_seconds = max(played_seconds, pos)
                     stalled_ticks = 0
@@ -507,10 +538,14 @@ class SpotifyPlayer:
                     stalled_ticks += 1
 
                 last_pos = pos
+                mode_label = "Streaming full track on Spotify Free" if (full_track and not has_backlog) else "Streaming on Spotify Free"
                 if on_progress:
-                    on_progress(played_seconds, "Streaming on Spotify Free")
+                    on_progress(played_seconds, effective_target, mode_label)
 
-                if played_seconds >= target_seconds:
+                if played_seconds >= effective_target:
+                    return True
+
+                if has_backlog and played_seconds >= target_seconds:
                     return True
 
                 if stalled_ticks >= 12 and played_seconds == 0:

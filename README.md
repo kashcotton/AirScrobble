@@ -35,7 +35,7 @@ AirScrobble runs in a self-hosted Docker container on any `amd64` or `arm64` mac
 3. **Matches the exact Spotify track:** Normalizes titles and artists and scores candidates to pick the real song rather than a cover or radio station.
 4. **Streams silently on Spotify Free:** Runs native Google Chrome (with Widevine DRM on both `amd64` and `arm64`) inside the container, routed to a silent PulseAudio null-sink so Spotify's internal volume stays at 100% while producing zero sound on your host.
 5. **Blocks ads out of the box:** **uBlock Origin Lite (MV3)** is baked into the Docker image alongside Spotify network-level ad blocking, plus a fallback wait if an ad ever slips through.
-6. **Updates your Blends daily:** Each track streams for 42 seconds by default (configurable from 30–180s). Spotify counts streams over 30 seconds and refreshes official Blends once per day.
+6. **Updates Blends, Discord, Instagram, and Tunesimo:** By default (`PLAYBACK_LENGTH=full`), AirScrobble plays each track in full so live Spotify integrations like **Discord ("Listening to Spotify")**, **Instagram**, and **Tunesimo** stay active for the entire song—and transitions cleanly to the next song as soon as you switch tracks (after clearing the 30s stream threshold). Switch to `fast` mode in Settings if you only want 42-second Blend syncs.
 
 <p align="center">
   <img src="docs/screenshots/blends.png" alt="AirScrobble Spotify Blends Tracker" width="100%">
@@ -165,7 +165,8 @@ All credentials can be configured in the web UI or passed via environment variab
 | `APPLE_MODE` | `portal` | `portal` (1-click), `musickit` (own `.p8`), or `web` |
 | `APPLE_AUTH_SERVER` | `https://airscrobble.pages.dev` | MusicKit auth portal URL for `portal` mode |
 | `SPOTIFY_MODE` | `free_web` | `free_web` (no Premium needed) or `premium_api` |
-| `MIN_STREAM_SECONDS` | `42` | Seconds to stream each track before moving on (30–180) |
+| `PLAYBACK_LENGTH` | `full` | `full` (Discord, Instagram, Tunesimo & Blends) or `fast` (minimum seconds only) |
+| `MIN_STREAM_SECONDS` | `42` | Minimum seconds to stream before switching on a new track or in `fast` mode (30–180) |
 | `POLL_INTERVAL_SECONDS` | `15` | How often to poll sources in seconds (5–300) |
 | `BIND_IP` | `0.0.0.0` | Host IP to bind port `5000` in `coolify-compose.yml` |
 | `HOST_PORT` | `5000` | Host port to publish in `coolify-compose.yml` |

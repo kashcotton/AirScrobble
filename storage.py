@@ -27,6 +27,7 @@ ENV_MAP = {
     "spotify_mode": "SPOTIFY_MODE",
     "spotify_client_id": "SPOTIFY_CLIENT_ID",
     "spotify_client_secret": "SPOTIFY_CLIENT_SECRET",
+    "playback_length": "PLAYBACK_LENGTH",
     "min_stream_seconds": "MIN_STREAM_SECONDS",
     "poll_interval": "POLL_INTERVAL_SECONDS",
     "webhook_token": "WEBHOOK_TOKEN",
@@ -39,6 +40,7 @@ DEFAULTS = {
     "apple_auth_server": "https://airscrobble.pages.dev",
     "lastfm_catchup": "1",
     "spotify_mode": "free_web",
+    "playback_length": "full",
     "min_stream_seconds": "42",
     "poll_interval": "15",
 }
@@ -429,6 +431,14 @@ def clear_pending_queue() -> int:
     with connect_db() as conn:
         cur = conn.execute("DELETE FROM queue WHERE status = 'pending'")
         return cur.rowcount
+
+
+def has_pending_tracks() -> bool:
+    with connect_db() as conn:
+        row = conn.execute(
+            "SELECT 1 FROM queue WHERE status = 'pending' LIMIT 1"
+        ).fetchone()
+        return row is not None
 
 
 def list_queue(limit: int = 50) -> list[dict[str, Any]]:
