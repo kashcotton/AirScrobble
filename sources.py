@@ -980,15 +980,36 @@ class ListenBrainzClient:
         self._http = http or requests.Session()
         self._last_now_playing_key: Optional[str] = None
 
-    def poll_tracks(self, username: str, catchup: bool = True) -> list[SourceTrack]:
+    def resolve_base(self, base_url: str = "") -> str:
+        raw = (base_url or "").strip().rstrip("/")
+        if not raw:
+            return self.BASE
+        if raw.endswith("api.listenbrainz.org"):
+            return f"{raw}/1"
+        return raw
+
+    def _headers(self, token: str = "") -> dict[str, str]:
+        tok = (token or "").strip()
+        return {"Authorization": f"Token {tok}"} if tok else {}
+
+    def poll_tracks(
+        self,
+        username: str,
+        catchup: bool = True,
+        base_url: str = "",
+        token: str = "",
+    ) -> list[SourceTrack]:
         user = (username or "").strip()
         if not user:
             return []
 
+        base = self.resolve_base(base_url)
+        headers = self._headers(token)
         results: list[SourceTrack] = []
         try:
             r = self._http.get(
-                f"{self.BASE}/user/{urllib.parse.quote(user)}/playing-now",
+                f"{base}/user/{urllib.parse.quote(user)}/playing-now",
+                headers=headers,
                 timeout=10,
             )
             if r.status_code == 200:
@@ -1023,8 +1044,9 @@ class ListenBrainzClient:
         if catchup:
             try:
                 r = self._http.get(
-                    f"{self.BASE}/user/{urllib.parse.quote(user)}/listens",
+                    f"{base}/user/{urllib.parse.quote(user)}/listens",
                     params={"count": 10},
+                    headers=headers,
                     timeout=10,
                 )
                 if r.status_code == 200:
@@ -1072,10 +1094,12 @@ class ListenBrainzClient:
         track: str,
         album: str = "",
         timestamp: Optional[int] = None,
+        base_url: str = "",
     ) -> tuple[bool, str]:
         tok = (token or "").strip()
         if not tok:
             return False, "ListenBrainz token is required"
+        base = self.resolve_base(base_url)
         ts = timestamp if timestamp is not None else int(time.time())
         meta: dict[str, Any] = {
             "artist_name": artist.strip(),
@@ -1089,12 +1113,12 @@ class ListenBrainzClient:
         }
         try:
             r = self._http.post(
-                f"{self.BASE}/submit-listens",
+                f"{base}/submit-listens",
                 headers={"Authorization": f"Token {tok}"},
                 json=payload,
                 timeout=10,
             )
-            if r.status_code == 200:
+            if r.status_code in (200, 201, 204):
                 storage.record_scrobble(
                     dedupe_key=f"lb_out:{ts}:{artist.lower()}:{track.lower()}",
                     norm_key=normalize_scrobble_key(artist, track),
@@ -1108,37 +1132,49 @@ class ListenBrainzClient:
         except Exception as exc:
             return False, str(exc)
 
-    def test_connection(self, username: str = "", token: str = "") -> dict[str, Any]:
+    def test_connection(
+        self,
+        username: str = "",
+        token: str = "",
+        base_url: str = "",
+    ) -> dict[str, Any]:
         tok = (token or "").strip()
         user = (username or "").strip()
+        base = self.resolve_base(base_url)
+        headers = self._headers(tok)
         if tok:
             try:
                 r = self._http.get(
-                    f"{self.BASE}/validate-token",
-                    headers={"Authorization": f"Token {tok}"},
+                    f"{base}/validate-token",
+                    headers=headers,
                     timeout=10,
                 )
-                r.raise_for_status()
-                body = r.json()
-                if body.get("valid"):
-                    return {"ok": True, "username": body.get("user_name", user)}
-                return {"ok": False, "error": body.get("message", "Invalid ListenBrainz token.")}
+                if r.status_code == 200:
+                    body = r.json()
+                    if body.get("valid"):
+                        return {"ok": True, "username": body.get("user_name", user) or "Token valid"}
+                    return {"ok": False, "error": body.get("message", "Invalid token.")}
+                if r.status_code not in (404, 405):
+                    r.raise_for_status()
             except Exception as exc:
-                return {"ok": False, "error": str(exc)}
+                if not user:
+                    return {"ok": False, "error": str(exc)}
         if user:
             try:
                 r = self._http.get(
-                    f"{self.BASE}/user/{urllib.parse.quote(user)}/listen-count",
+                    f"{base}/user/{urllib.parse.quote(user)}/listens",
+                    params={"count": 1},
+                    headers=headers,
                     timeout=10,
                 )
                 if r.status_code == 404:
-                    return {"ok": False, "error": "ListenBrainz user not found."}
+                    return {"ok": False, "error": "User not found on this ListenBrainz server."}
                 r.raise_for_status()
-                count = (r.json().get("payload") or {}).get("count", 0)
-                return {"ok": True, "username": f"{user} ({count} listens)"}
+                listens = (r.json().get("payload") or {}).get("listens") or []
+                return {"ok": True, "username": f"{user} ({len(listens)} recent fetched)"}
             except Exception as exc:
                 return {"ok": False, "error": str(exc)}
-        return {"ok": False, "error": "Enter a ListenBrainz username or user token."}
+        return {"ok": False, "error": "Enter a username or user token."}
 
 
 class SoundCloudClient:

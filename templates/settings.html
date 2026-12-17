@@ -170,8 +170,12 @@
 
     <section class="panel p-6 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="text-[15px] font-semibold">ListenBrainz (Recommended — Free, No API Key Needed)</h2>
+        <h2 class="text-[15px] font-semibold">ListenBrainz / Koito / Maloja (Free, Custom Server Ready)</h2>
         <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#30D158]/15 text-[#30D158]">100% Free</span>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-[#A1A1A6] mb-1.5">API Base URL (ListenBrainz, Koito, Maloja, or Custom)</label>
+        <input type="url" name="listenbrainz_url" value="{{ config.listenbrainz_url or 'https://api.listenbrainz.org/1' }}" placeholder="https://api.listenbrainz.org/1 or https://koito.yourdomain.com/apis/listenbrainz/1" spellcheck="false" class="field font-mono text-xs">
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
@@ -438,6 +442,7 @@ $('test-lb-btn').addEventListener('click', async () => {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({
+      listenbrainz_url: form.listenbrainz_url.value.trim(),
       listenbrainz_username: form.listenbrainz_username.value.trim(),
       listenbrainz_token: form.listenbrainz_token.value.trim(),
     }),

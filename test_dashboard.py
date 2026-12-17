@@ -316,6 +316,18 @@ class AirScrobbleTests(unittest.TestCase):
         self.assertEqual(yt.parse_video_id("https://music.youtube.com/watch?v=dQw4w9WgXcQ"), "dQw4w9WgXcQ")
         self.assertEqual(yt.parse_playlist_id("https://music.youtube.com/playlist?list=PL12345"), "PL12345")
 
+        self.assertEqual(
+            lb.resolve_base("https://koito.example.com/apis/listenbrainz/1/"),
+            "https://koito.example.com/apis/listenbrainz/1",
+        )
+        ok_koito, _ = lb.submit_listen(
+            "koito_tok",
+            "Daft Punk",
+            "Instant Crush",
+            base_url="https://koito.example.com/apis/listenbrainz/1",
+        )
+        self.assertTrue(ok_koito)
+
     def test_spotify_scoring_and_parsers(self):
         good = {"name": "Nights", "artists": [{"name": "Frank Ocean"}]}
         bad = {"name": "Nights (Karaoke Tribute)", "artists": [{"name": "Cover Band"}]}

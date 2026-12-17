@@ -207,6 +207,7 @@ def api_save_settings():
         "lastfm_username",
         "lastfm_catchup",
         "apple_to_lastfm",
+        "listenbrainz_url",
         "listenbrainz_username",
         "listenbrainz_catchup",
         "apple_to_listenbrainz",
@@ -329,9 +330,10 @@ def api_lastfm_disconnect():
 @login_required
 def api_test_listenbrainz():
     data = request.json or {}
+    base_url = str(data.get("listenbrainz_url", "")).strip() or storage.get_config("listenbrainz_url")
     user = str(data.get("listenbrainz_username", "")).strip() or storage.get_config("listenbrainz_username")
     tok = str(data.get("listenbrainz_token", "")).strip() or storage.get_config("listenbrainz_token")
-    return jsonify(_listenbrainz_client.test_connection(username=user, token=tok))
+    return jsonify(_listenbrainz_client.test_connection(username=user, token=tok, base_url=base_url))
 
 
 @app.route("/api/insights")
@@ -981,6 +983,7 @@ def source_poller_loop() -> None:
                             track=t.track,
                             album=t.album,
                             timestamp=ts,
+                            base_url=cfg.get("listenbrainz_url", ""),
                         )
                         if ok_lb:
                             log.info("Submitted to ListenBrainz: %s — %s", t.track, t.artist)
@@ -1024,6 +1027,8 @@ def source_poller_loop() -> None:
                 tracks = _listenbrainz_client.poll_tracks(
                     cfg["listenbrainz_username"],
                     catchup=lb_catchup,
+                    base_url=cfg.get("listenbrainz_url", ""),
+                    token=cfg.get("listenbrainz_token", ""),
                 )
                 storage.set_token_health("listenbrainz", True, "Connected")
                 for t in tracks:

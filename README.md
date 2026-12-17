@@ -48,7 +48,7 @@ Spotify does not offer an API for importing external listening history, its play
 | **Unified Music Library** | Centralize your saved songs across **Apple Music**, **Spotify**, **YouTube Music** (playlists), and **SoundCloud** (public likes) in one searchable dark-mode catalog with platform badges, two-way **Sync Missing → Apple / Spotify** (works on Spotify Free), and CSV/JSON export. |
 | **Blends & Playlist Sync** | Mirror any Spotify playlist or Blend directly into your Apple Music library with batched ISRC matching, description sync, cached cover thumbnails (with 1-click download), and automatic 30-minute snapshot-based updates. |
 | **Universal Link Converter** | Paste any Spotify, Apple Music, YouTube Music, or SoundCloud track URL in the dashboard (or call `POST /api/convert` from an iOS Shortcut) for instant cross-platform links. |
-| **ListenBrainz Scrobbling** | Optional open-source ListenBrainz integration to submit Apple Music plays alongside Spotify and Last.fm. |
+| **ListenBrainz, Koito & Maloja** | 100% free ListenBrainz-compatible inbound sync and outbound scrobbling with custom API URL support (`LISTENBRAINZ_URL`) for self-hosted servers like **Koito** and **Maloja**. |
 | **Private Insights & Export** | Built-in local analytics (7d / 30d / all-time top artists, top tracks, active streak, match accuracy) with 1-click CSV and JSON history export. |
 | **Ignore Filters & Quiet Hours** | Exclude ambient/sleep artists or keywords (e.g. *White Noise, Rain Sounds*) and pause Spotify syncing during quiet hours so background audio never pollutes your Blends or Discord status. |
 
@@ -157,7 +157,7 @@ Select one of three modes under **Apple Music (Cloud History)**:
 
 **Using ListenBrainz (any music platform — free, zero API key needed):**
 If you listen on **YouTube Music, Tidal, Qobuz, SoundCloud, Plex / Plexamp, Jellyfin, Navidrome, Deezer, Bandcamp, Amazon Music**, or any player supported by Web Scrobbler / Pano Scrobbler / Finale / Cider:
-1. Create a free account at [listenbrainz.org](https://listenbrainz.org) and connect your scrobbler.
+1. Create a free account at [listenbrainz.org](https://listenbrainz.org) — or use any self-hosted ListenBrainz-compatible server like **Koito** (`https://koito.yourdomain.com/apis/listenbrainz/1`) or **Maloja** by setting **API Base URL**.
 2. In AirScrobble Settings, select **ListenBrainz** (or **All Enabled**), enter just your **ListenBrainz Username**, click **Save Settings**, and run **Test ListenBrainz**.
 3. *(Optional)* Paste your ListenBrainz User Token to also submit Apple Music plays to ListenBrainz automatically.
 
