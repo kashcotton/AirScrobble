@@ -14,6 +14,7 @@
   <a href="#architecture">Architecture</a> ·
   <a href="#deployment">Deployment</a> ·
   <a href="#configuration">Configuration</a> ·
+  <a href="https://ko-fi.com/kashcotton">Donate on Ko-fi</a> ·
   <a href="#legal--disclaimers">Legal &amp; Disclaimers</a>
 </p>
 
@@ -228,6 +229,12 @@ pip install -r requirements.txt
 python3 -m unittest test_dashboard -v
 swift test
 ```
+
+---
+
+## Support the Project
+
+If you like AirScrobble, please consider donating on [Ko-fi](https://ko-fi.com/kashcotton) — it helps keep the hosted auth portal running and supports me while I build my other apps.
 
 ---
 
