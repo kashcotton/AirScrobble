@@ -684,23 +684,61 @@ class SpotifyPlayer:
         except Exception:
             pass
 
+    def _dismiss_banners(self) -> None:
+        if not self._page:
+            return
+        for sel in ("#onetrust-accept-btn-handler", 'button[aria-label="Close"]'):
+            try:
+                el = self._page.locator(sel).first
+                if el.is_visible(timeout=250):
+                    el.click(timeout=1000)
+            except Exception:
+                pass
+
+    def _is_player_playing(self) -> bool:
+        if not self._page:
+            return False
+        try:
+            btn = self._page.locator('[data-testid="control-button-playpause"]').first
+            if btn.is_visible(timeout=300):
+                label = (btn.get_attribute("aria-label") or "").lower()
+                return "pause" in label
+        except Exception:
+            pass
+        return False
+
     def _click_track_play(self) -> bool:
         if not self._page:
             return False
+        self._dismiss_banners()
         selectors = [
             '[data-testid="action-bar-row"] [data-testid="play-button"]',
             'main [data-testid="play-button"]',
             'main button[aria-label^="Play"]',
+            '[data-testid="tracklist-row"] button[aria-label^="Play"]',
         ]
         for sel in selectors:
             try:
                 btn = self._page.locator(sel).first
-                btn.wait_for(state="visible", timeout=8000)
-                btn.scroll_into_view_if_needed(timeout=3000)
-                btn.click(timeout=3000)
+                btn.wait_for(state="visible", timeout=5000)
+                label = (btn.get_attribute("aria-label") or "").lower()
+                if "pause" in label:
+                    return True
+                btn.scroll_into_view_if_needed(timeout=2000)
+                btn.click(timeout=2500)
                 return True
             except Exception:
                 continue
+        try:
+            ctrl = self._page.locator('[data-testid="control-button-playpause"]').first
+            if ctrl.is_visible(timeout=1500):
+                label = (ctrl.get_attribute("aria-label") or "").lower()
+                if "pause" in label:
+                    return True
+                ctrl.click(timeout=2000)
+                return True
+        except Exception:
+            pass
         return False
 
     def seek_to(self, seconds: int) -> bool:
@@ -737,11 +775,22 @@ class SpotifyPlayer:
 
         with self._lock:
             target_url = f"{self.BASE_URL}/track/{track_id}"
+            navigated_spa = False
             try:
-                self._page.goto(target_url, wait_until="domcontentloaded", timeout=25_000)
-            except Exception as exc:
-                log.warning("Failed loading track page %s: %s", track_id, exc)
-                return False
+                spa_link = self._page.locator(f'a[href*="/track/{track_id}"]').first
+                if spa_link.is_visible(timeout=400):
+                    spa_link.click(timeout=2000)
+                    self._page.wait_for_url(f"**/track/{track_id}*", timeout=6000)
+                    navigated_spa = True
+            except Exception:
+                navigated_spa = False
+
+            if not navigated_spa:
+                try:
+                    self._page.goto(target_url, wait_until="domcontentloaded", timeout=25_000)
+                except Exception as exc:
+                    log.warning("Failed loading track page %s: %s", track_id, exc)
+                    return False
 
             if not self._click_track_play():
                 log.warning("Could not trigger play button on %s", target_url)
@@ -796,10 +845,12 @@ class SpotifyPlayer:
                     stalled_ticks = 0
                 elif pos == last_pos and pos > 0:
                     stalled_ticks += 1
-                    if stalled_ticks == 4:
+                    if stalled_ticks in (3, 7) and not self._is_player_playing():
                         self._click_track_play()
                 else:
                     stalled_ticks += 1
+                    if stalled_ticks in (3, 7) and not self._is_player_playing():
+                        self._click_track_play()
 
                 last_pos = pos
                 mode_label = "Streaming full track on Spotify Free" if (full_track and not has_backlog) else "Streaming on Spotify Free"
@@ -812,7 +863,7 @@ class SpotifyPlayer:
                 if has_backlog and played_seconds >= target_seconds:
                     return True
 
-                if stalled_ticks >= 12 and played_seconds == 0:
+                if stalled_ticks >= 16 and played_seconds == 0:
                     return False
 
                 stop_event.wait(timeout=1.0)

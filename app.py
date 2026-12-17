@@ -688,12 +688,17 @@ def badge_svg():
         bar_w = 316
         ratio = max(0.04, min(1.0, elapsed / float(target)))
         fill_w = max(4, int(round(bar_w * ratio)))
-        rem = max(0, target - elapsed)
+        rem = max(1, target - elapsed)
         title_y = 36
         sub_y = 56
+        anim = (
+            f'<animate attributeName="width" from="{fill_w}" to="{bar_w}" dur="{rem}s" fill="freeze"/>'
+            if fill_w < bar_w
+            else ""
+        )
         footer_layer = (
             f'<rect x="104" y="74" width="{bar_w}" height="3" rx="1.5" fill="rgba(255,255,255,0.22)"/>'
-            f'<rect x="104" y="74" width="{fill_w}" height="3" rx="1.5" fill="rgba(255,255,255,0.88)"/>'
+            f'<rect x="104" y="74" width="{fill_w}" height="3" rx="1.5" fill="rgba(255,255,255,0.88)">{anim}</rect>'
             f'<text x="104" y="90" fill="rgba(255,255,255,0.52)" font-family="-apple-system,BlinkMacSystemFont,Helvetica Neue,Arial,sans-serif" font-size="10.5" font-weight="500">{_format_mmss(elapsed)}</text>'
             f'<text x="420" y="90" text-anchor="end" fill="rgba(255,255,255,0.52)" font-family="-apple-system,BlinkMacSystemFont,Helvetica Neue,Arial,sans-serif" font-size="10.5" font-weight="500">-{_format_mmss(rem)}</text>'
         )
@@ -2118,7 +2123,7 @@ def playback_worker_loop() -> None:
                     _restart_event.wait(timeout=30)
                     continue
 
-                item = storage.claim_next_pending()
+                item = storage.claim_latest_pending()
                 if not item:
                     if idle_sleep_min > 0 and (time.monotonic() - last_activity) >= idle_sleep_min * 60:
                         log.info("No playback for %dm. Sleeping browser to save RAM.", idle_sleep_min)

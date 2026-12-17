@@ -637,6 +637,28 @@ def claim_next_pending() -> Optional[dict[str, Any]]:
         return item
 
 
+def claim_latest_pending() -> Optional[dict[str, Any]]:
+    now = utc_now()
+    with connect_db() as conn:
+        row = conn.execute(
+            "SELECT * FROM queue WHERE status = 'pending' ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+        if not row:
+            return None
+        conn.execute(
+            "UPDATE queue SET status = 'skipped', error = 'Superseded by newer track', updated_at = ? "
+            "WHERE status = 'pending' AND id < ?",
+            (now, row["id"]),
+        )
+        conn.execute(
+            "UPDATE queue SET status = 'playing', updated_at = ? WHERE id = ?",
+            (now, row["id"]),
+        )
+        item = dict(row)
+        item["status"] = "playing"
+        return item
+
+
 def reset_stale_playing() -> None:
     with connect_db() as conn:
         conn.execute(
