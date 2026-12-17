@@ -3,9 +3,81 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AirScrobble — Sync Apple Music to Spotify Blends</title>
+  <title>AirScrobble — Sync Apple Music &amp; Last.fm to Spotify Blends (No Spotify Premium)</title>
+  <meta name="description" content="Self-hosted Docker bridge that mirrors Apple Music cloud history and Last.fm scrobbles to Spotify Free with built-in uBlock Origin Lite so Spotify Blends update automatically—no Spotify Premium and no Mac on 24/7.">
+  <meta name="keywords" content="AirScrobble, sync Apple Music to Spotify, update Spotify Blend from Apple Music, Spotify Free scrobble bridge, Apple Music to Spotify Blend without Premium, Last.fm to Spotify Free, self-hosted Docker music sync, MusicKit Apple Music history, uBlock Origin Lite Spotify">
+  <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#F33809">
+  <link rel="canonical" href="https://airscrobble.pages.dev/">
   <link rel="icon" type="image/svg+xml" href="/logo.svg">
   <link rel="apple-touch-icon" href="/logo.svg">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="AirScrobble">
+  <meta property="og:title" content="AirScrobble — Sync Apple Music to Spotify Blends Without Premium">
+  <meta property="og:description" content="Self-hosted Docker app that syncs Apple Music cloud history and Last.fm to Spotify Free so your Spotify Blends stay updated without Spotify Premium or a 24/7 Mac.">
+  <meta property="og:url" content="https://airscrobble.pages.dev/">
+  <meta property="og:image" content="https://raw.githubusercontent.com/kashcotton/AirScrobble/main/docs/screenshots/dashboard.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="AirScrobble — Sync Apple Music to Spotify Blends Without Premium">
+  <meta name="twitter:description" content="Self-hosted Docker bridge for Apple Music, Last.fm, and Spotify Free with built-in uBlock Origin Lite and one-click MusicKit auth.">
+  <meta name="twitter:image" content="https://raw.githubusercontent.com/kashcotton/AirScrobble/main/docs/screenshots/dashboard.png">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "AirScrobble",
+    "applicationCategory": "MultimediaApplication",
+    "operatingSystem": "Linux, macOS, Docker",
+    "url": "https://airscrobble.pages.dev/",
+    "codeRepository": "https://github.com/kashcotton/AirScrobble",
+    "description": "Self-hosted Docker bridge that mirrors Apple Music cloud listening history and Last.fm scrobbles to Spotify Free so Spotify Blends update automatically without Spotify Premium or a Mac running 24/7.",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    }
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Can I update Spotify Blends from Apple Music without Spotify Premium?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. AirScrobble runs a silent Spotify Free web player inside Docker with uBlock Origin Lite, matches your Apple Music tracks, and streams each song past Spotify's 30-second threshold so Spotify counts it toward daily Blend updates."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Do I need to leave my Mac on 24/7 for Apple Music sync?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. AirScrobble polls Apple Music cloud history directly in Docker, capturing plays from iPhone, iPad, HomePod, Apple TV, Mac, Android, and Web without keeping a Mac running."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Do I need an Apple Developer account to connect Apple Music?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. You can sign in through the official MusicKit JS portal at airscrobble.pages.dev/connect in one click without paying for an Apple Developer account."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does AirScrobble work with Last.fm and iOS Shortcuts?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. AirScrobble supports Last.fm live Now Playing and recent-scrobble catch-up, plus a bearer-authenticated POST /api/scrobble webhook for iOS Shortcuts and scripts."
+        }
+      }
+    ]
+  }
+  </script>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -60,8 +132,9 @@
         <img src="/logo.svg" alt="AirScrobble" class="w-7 h-7 rounded-[7px]">
         AirScrobble
       </a>
-      <nav class="flex items-center gap-5 text-[13px] font-medium text-[#575752]">
+      <nav class="flex items-center gap-5 text-[13px] font-medium text-[#575752]" aria-label="Main">
         <a href="/connect" class="hover:text-[#141413] transition-colors">Connect Apple Music</a>
+        <a href="#faq" class="hover:text-[#141413] transition-colors">FAQ</a>
         <a href="https://github.com/kashcotton/AirScrobble" target="_blank" rel="noopener" class="hover:text-[#141413] transition-colors">GitHub</a>
       </nav>
     </div>
@@ -74,7 +147,7 @@
         Keep Spotify Blends updated from Apple Music — without Spotify Premium.
       </h1>
       <p class="text-base text-[#575752] leading-relaxed">
-        AirScrobble runs in a self-hosted Docker container, polls your Apple Music cloud history across all devices, and silently streams matching tracks on a Spotify Free web session with uBlock Origin Lite built in.
+        AirScrobble runs in a self-hosted Docker container, polls your Apple Music cloud history and Last.fm scrobbles across all devices, and silently streams matching tracks on a Spotify Free web session with uBlock Origin Lite built in.
       </p>
       <div class="flex flex-wrap items-center gap-3 pt-2">
         <a href="/connect" class="btn-primary">Connect Apple Music</a>
@@ -83,24 +156,24 @@
     </section>
 
     <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
-      <div class="panel p-5 space-y-2">
+      <article class="panel p-5 space-y-2">
         <h2 class="text-[15px] font-semibold">One-click Apple Music auth</h2>
         <p class="text-[13px] text-[#575752] leading-relaxed">
           Authorize through official MusicKit JS right here. No Apple Developer account, no Mac awake 24/7, and no cookie hunting.
         </p>
-      </div>
-      <div class="panel p-5 space-y-2">
+      </article>
+      <article class="panel p-5 space-y-2">
         <h2 class="text-[15px] font-semibold">Built for Spotify Free</h2>
         <p class="text-[13px] text-[#575752] leading-relaxed">
           Streams matched tracks directly on open.spotify.com past the 30-second mark so Spotify counts real listens for daily Blends.
         </p>
-      </div>
-      <div class="panel p-5 space-y-2">
+      </article>
+      <article class="panel p-5 space-y-2">
         <h2 class="text-[15px] font-semibold">Private by design</h2>
         <p class="text-[13px] text-[#575752] leading-relaxed">
           This site only issues signed MusicKit tokens. Your listening queue, Spotify cookie, and playback stay on your own server.
         </p>
-      </div>
+      </article>
     </section>
 
     <section class="panel p-6 space-y-3">
@@ -113,12 +186,46 @@ cd AirScrobble
 cp .env.example .env
 docker compose up -d --build</pre>
     </section>
+
+    <section id="faq" class="space-y-4">
+      <h2 class="text-lg font-semibold tracking-[-0.02em]">Frequently asked questions</h2>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="panel p-5 space-y-1.5">
+          <h3 class="text-sm font-semibold">How does it work without Spotify Premium?</h3>
+          <p class="text-[13px] text-[#575752] leading-relaxed">
+            Instead of calling Spotify's Premium-only playback API, AirScrobble drives a headless Spotify Free web player routed to a silent virtual audio sink with uBlock Origin Lite enabled.
+          </p>
+        </div>
+        <div class="panel p-5 space-y-1.5">
+          <h3 class="text-sm font-semibold">Do I need a Mac running 24/7?</h3>
+          <p class="text-[13px] text-[#575752] leading-relaxed">
+            No. The Docker container polls Apple Music's cloud recently played history, capturing plays from iPhone, iPad, HomePod, Apple TV, Mac, Android, and Web.
+          </p>
+        </div>
+        <div class="panel p-5 space-y-1.5">
+          <h3 class="text-sm font-semibold">When do my Spotify Blends update?</h3>
+          <p class="text-[13px] text-[#575752] leading-relaxed">
+            Spotify recalculates official Blends once per day based on recent streams. AirScrobble plays each matched track for 42 seconds by default so every song counts.
+          </p>
+        </div>
+        <div class="panel p-5 space-y-1.5">
+          <h3 class="text-sm font-semibold">Does it support Last.fm and iOS Shortcuts?</h3>
+          <p class="text-[13px] text-[#575752] leading-relaxed">
+            Yes. You can connect Last.fm for live Now Playing and scrobble catch-up, or push tracks directly to your instance with the built-in webhook endpoint.
+          </p>
+        </div>
+      </div>
+    </section>
   </main>
 
   <footer class="border-t border-[#E4E4DE] py-6">
     <div class="max-w-4xl mx-auto px-5 flex flex-wrap items-center justify-between gap-4 text-xs text-[#73736D]">
       <span>AirScrobble</span>
-      <a href="https://github.com/kashcotton/AirScrobble" target="_blank" rel="noopener" class="hover:text-[#141413]">Source on GitHub</a>
+      <div class="flex items-center gap-4">
+        <a href="/llms.txt" class="hover:text-[#141413]">llms.txt</a>
+        <a href="/sitemap.xml" class="hover:text-[#141413]">Sitemap</a>
+        <a href="https://github.com/kashcotton/AirScrobble" target="_blank" rel="noopener" class="hover:text-[#141413]">GitHub</a>
+      </div>
     </div>
   </footer>
 
