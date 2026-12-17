@@ -1,0 +1,32 @@
+services:
+  airscrobble:
+    build: .
+    restart: unless-stopped
+    shm_size: "1gb"
+    expose:
+      - "5000"
+    volumes:
+      - airscrobble_data:/app/data
+      - airscrobble_browser:/app/browser_data
+    environment:
+      - SERVICE_FQDN_AIRSCROBBLE_5000
+      - DASHBOARD_USERNAME=${DASHBOARD_USERNAME:-admin}
+      - DASHBOARD_PASSWORD=${SERVICE_PASSWORD_ADMIN}
+      - FLASK_SECRET_KEY=${SERVICE_BASE64_64_FLASK}
+      - SOURCE_MODE=${SOURCE_MODE:-apple_music}
+      - APPLE_MODE=${APPLE_MODE:-portal}
+      - APPLE_AUTH_SERVER=${APPLE_AUTH_SERVER:-https://airscrobble.pages.dev}
+      - SPOTIFY_MODE=${SPOTIFY_MODE:-free_web}
+      - MIN_STREAM_SECONDS=${MIN_STREAM_SECONDS:-42}
+      - POLL_INTERVAL_SECONDS=${POLL_INTERVAL_SECONDS:-15}
+      - PYTHONUNBUFFERED=1
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+volumes:
+  airscrobble_data:
+  airscrobble_browser:

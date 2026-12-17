@@ -55,6 +55,26 @@ Open `http://localhost:5000`, sign in, and head to **Settings**.
 
 Use the included [`portainer-stack.yml`](portainer-stack.yml) as a Portainer stack and replace the default environment variables before deploying.
 
+### Coolify
+
+AirScrobble works out of the box with [Coolify](https://coolify.io) behind Traefik/Caddy HTTPS reverse proxy (`ProxyFix` is built in).
+
+**Option A — Docker Compose (recommended)**
+1. In Coolify, click **+ New Resource → Public Repository** (or Private Repository via GitHub App) and enter `https://github.com/kashcotton/AirScrobble`.
+2. Set **Build Pack** to **Docker Compose**.
+3. Set **Docker Compose Location** to `/coolify-compose.yml`.
+4. Coolify automatically generates your `DASHBOARD_PASSWORD` and `FLASK_SECRET_KEY`, attaches persistent volumes (`/app/data` and `/app/browser_data`), configures `shm_size: 1gb` for Chromium, and wires HTTPS routing to port `5000`.
+5. Check **Environment Variables** to view or customize your generated `DASHBOARD_PASSWORD`, assign your domain under **Domains**, and click **Deploy**.
+
+**Option B — Dockerfile build**
+1. Create a new resource from `https://github.com/kashcotton/AirScrobble` with **Build Pack = Dockerfile**.
+2. Set **Ports Exposes** to `5000` and **Healthcheck Path** to `/health`.
+3. Under **Storages**, add two persistent volumes:
+   - `/app/data`
+   - `/app/browser_data`
+4. Under **Environment Variables**, set `DASHBOARD_USERNAME`, `DASHBOARD_PASSWORD`, and `FLASK_SECRET_KEY`.
+5. Under **Advanced → Custom Docker Run Options**, add `--shm-size=1g`, then click **Deploy**.
+
 ## Setup guide
 
 <p align="center">

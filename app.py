@@ -19,6 +19,7 @@ from flask import (
     session,
     url_for,
 )
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 import sources
 import spotify_worker
@@ -38,6 +39,7 @@ logging.basicConfig(
 log = logging.getLogger("airscrobble")
 
 app = Flask(__name__)
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
 app.secret_key = FLASK_SECRET
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
