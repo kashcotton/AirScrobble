@@ -1,6 +1,6 @@
 # AirScrobble
 
-> Self-hosted open-source multi-scrobble hub and music bridge that connects Apple Music, Plex, Jellyfin, Navidrome / Subsonic, WebScrobbler, ListenBrainz / Koito, Last.fm, and iOS Shortcuts to Spotify Free, Last.fm, ListenBrainz / Koito, and Maloja — without Spotify Premium or a 24/7 Mac.
+> Keep Spotify's social features without using Spotify. Self-hosted open-source music bridge and multi-scrobble hub for people who listen on Apple Music, Plex, Jellyfin, Navidrome / Subsonic, WebScrobbler, ListenBrainz / Koito, or Last.fm — but still want Spotify Blends, Discord, Instagram, and Tunesimo because everyone and everything uses Spotify. No Spotify Premium and no 24/7 Mac required.
 
 ## Overview
 

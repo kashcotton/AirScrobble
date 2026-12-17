@@ -5,8 +5,8 @@
 <h1 align="center">AirScrobble</h1>
 
 <p align="center">
-  Self-hosted listening bridge from Apple Music — or any player that scrobbles to Last.fm — to Spotify.<br>
-  Keep Spotify Blends, Discord, Instagram, and Tunesimo in sync — no Spotify Premium and no 24/7 Mac required.
+  <strong>Keep Spotify's social features without using Spotify.</strong><br>
+  Built for people who listen on Apple Music, Plex, Jellyfin, Navidrome, or any other player — but still want Spotify Blends, Discord, Instagram, and Tunesimo because everyone and everything uses Spotify. No Spotify Premium and no 24/7 Mac required.
 </p>
 
 <p align="center">
@@ -24,11 +24,11 @@
 > [!WARNING]
 > **Use at your own risk.** AirScrobble is provided strictly for personal, educational, and self-hosted use. The maintainers and contributors are **not responsible** for your Spotify, Apple Music, Last.fm, ListenBrainz, Discord, Instagram, or any other connected platform accounts — including any warnings, session revocations, rate limits, restrictions, suspensions, bans, or unintended changes to your listening history, scrobbles, or playlists. Automated web playback and session-cookie usage may conflict with third-party Terms of Service; you assume full responsibility for how you configure and run this software.
 
-## Overview
+## Why AirScrobble?
 
-AirScrobble is an independent, self-hosted Docker application that bridges **Apple Music** — and **any other music platform that scrobbles to Last.fm** (YouTube Music, Tidal, Qobuz, SoundCloud, Plex / Plexamp, Jellyfin, Navidrome, Deezer, Bandcamp, Amazon Music, local players, and more) — to Spotify.
+If you prefer **Apple Music** — or self-host your music on **Plex, Jellyfin, or Navidrome**, or listen on **YouTube Music, Tidal, Qobuz, SoundCloud, or Bandcamp** — you shouldn't have to switch to Spotify or pay for a second subscription just because your friends use **Spotify Blends** and apps like **Discord, Instagram, and Tunesimo** are built around Spotify.
 
-Spotify does not offer an API for importing external listening history, its playback control API requires Spotify Premium, and desktop-only bridges require leaving a Mac awake around the clock. AirScrobble solves this by running headless on any `amd64` or `arm64` Docker host (Raspberry Pi 5, Linux VPS, NAS, or home server): it polls your cloud listening history, matches each track on Spotify, and streams it silently inside an isolated **Spotify Free** web session with **uBlock Origin Lite** built in.
+AirScrobble solves this cleanly: it runs headless on any `amd64` or `arm64` Docker host (Raspberry Pi 5, Linux VPS, NAS, or home server), captures what you're listening to across all your devices, matches each track on Spotify, and streams it silently inside an isolated **Spotify Free** web session with **uBlock Origin Lite** built in — while also acting as a full multi-scrobble hub for **Last.fm**, **ListenBrainz / Koito**, and **Maloja**.
 
 <p align="center">
   <img src="docs/screenshots/dashboard.png" alt="AirScrobble Sync Monitor Dashboard" width="100%">

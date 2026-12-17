@@ -1,6 +1,8 @@
 # AirScrobble Wiki
 
-Welcome to the official documentation for **AirScrobble** — a self-hosted, low-RAM Docker multi-scrobble hub and music bridge built for `linux/amd64` and `linux/arm64`.
+**Keep Spotify's social features without using Spotify.**
+
+AirScrobble is built for people who prefer Apple Music, Plex, Jellyfin, Navidrome, YouTube Music, Tidal, SoundCloud, or any other player — but still want **Spotify Blends**, **Discord**, **Instagram**, and **Tunesimo** because everyone and everything uses Spotify. It runs headless in a low-RAM Docker container (`linux/amd64` and `linux/arm64`) with no Spotify Premium and no 24/7 Mac required.
 
 ## Guides
 
