@@ -156,6 +156,11 @@
           </label>
         </div>
         <input id="dcClientId" type="text" class="field text-xs font-mono" placeholder="Discord Application Client ID" {% if not (current_user and current_user.role == 'admin') %}disabled{% endif %}>
+        <select id="dcDisplayMode" class="field text-xs" {% if not (current_user and current_user.role == 'admin') %}disabled{% endif %}>
+          <option value="artist">Status header: Listening to Artist</option>
+          <option value="song">Status header: Listening to Song</option>
+          <option value="app">Status header: Listening to AirScrobble</option>
+        </select>
         <p class="text-[11px] text-[#6E6E73] leading-relaxed">
           Create an app named <span class="text-[#A1A1A6]">AirScrobble</span> at <a href="https://discord.com/developers/applications" target="_blank" rel="noopener" class="text-[#F5F5F7] underline">discord.com/developers/applications</a> and paste its Application ID here. Run <code class="text-[#A1A1A6]">python3 airscrobble-rpc.py</code> on your Mac/PC (zero packages required) or mount your local Discord IPC socket.
         </p>
@@ -367,6 +372,7 @@ async function loadOverview() {
   if (d.discord) {
     document.getElementById('dcEnabled').checked = !!d.discord.enabled;
     document.getElementById('dcClientId').value = d.discord.client_id || '';
+    document.getElementById('dcDisplayMode').value = d.discord.display_mode || 'artist';
     document.getElementById('dcBtn1Enabled').checked = !!d.discord.button1_enabled;
     document.getElementById('dcBtn1Label').value = d.discord.button1_label || 'Listen to Track';
     document.getElementById('dcBtn1Platform').value = d.discord.button1_platform || 'spotify';
@@ -474,6 +480,7 @@ async function saveDiscordRpc() {
     body: JSON.stringify({
       discord_rpc_enabled: document.getElementById('dcEnabled').checked,
       discord_client_id: document.getElementById('dcClientId').value,
+      discord_display_mode: document.getElementById('dcDisplayMode').value,
       discord_button1_enabled: document.getElementById('dcBtn1Enabled').checked,
       discord_button1_label: document.getElementById('dcBtn1Label').value,
       discord_button1_platform: document.getElementById('dcBtn1Platform').value,

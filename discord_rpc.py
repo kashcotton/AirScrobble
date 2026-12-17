@@ -84,8 +84,12 @@ def build_activity_payload(st: dict[str, Any], cfg: dict[str, str]) -> Optional[
         if label2 and url2.startswith(("http://", "https://")):
             buttons.append({"label": label2, "url": url2})
 
+    display_map = {"app": 0, "artist": 1, "song": 2}
+    display_type = display_map.get((cfg.get("discord_display_mode") or "artist").strip().lower(), 1)
+
     activity: dict[str, Any] = {
         "type": 2,
+        "status_display_type": display_type,
         "details": track[:128],
         "state": (state_line or "AirScrobble")[:128],
         "timestamps": {"start": start_ts, "end": end_ts},

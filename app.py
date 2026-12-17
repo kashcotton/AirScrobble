@@ -1725,6 +1725,7 @@ def api_pipeline_overview():
             "discord": {
                 "enabled": cfg.get("discord_rpc_enabled") == "1",
                 "client_id": cfg.get("discord_client_id", ""),
+                "display_mode": cfg.get("discord_display_mode", "artist"),
                 "button1_enabled": cfg.get("discord_button1_enabled", "1") == "1",
                 "button1_label": cfg.get("discord_button1_label", "Listen to Track"),
                 "button1_platform": cfg.get("discord_button1_platform", "spotify"),
@@ -1771,7 +1772,7 @@ def api_discord_companion():
 @admin_required
 def api_pipeline_discord():
     data = request.json or {}
-    for k in ("discord_client_id", "discord_button1_label", "discord_button1_platform", "discord_button2_label", "discord_button2_url"):
+    for k in ("discord_client_id", "discord_display_mode", "discord_button1_label", "discord_button1_platform", "discord_button2_label", "discord_button2_url"):
         if k in data:
             storage.set_config(k, str(data.get(k, "")).strip())
     for k in ("discord_rpc_enabled", "discord_button1_enabled", "discord_button2_enabled"):
