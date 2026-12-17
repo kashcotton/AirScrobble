@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import hashlib
 import logging
 import re
 import time
+import unicodedata
+import urllib.parse
 from dataclasses import dataclass
 from typing import Any, Optional
 
@@ -41,6 +44,27 @@ def _format_apple_artwork(artwork_obj: Optional[dict[str, Any]], size: int = 300
     if not url:
         return ""
     return url.replace("{w}", str(size)).replace("{h}", str(size))
+
+
+def normalize_scrobble_key(artist: str, track: str) -> str:
+    def clean(val: str) -> str:
+        s = unicodedata.normalize("NFKD", val or "").encode("ascii", "ignore").decode("ascii").lower()
+        s = re.sub(r"\s*[\(\[].*?(feat\.?|ft\.?|remaster|deluxe|bonus|version|edit|explicit).*?[\)\]]", "", s)
+        s = re.sub(r"\b(feat\.?|ft\.?)\s+.*$", "", s)
+        s = re.sub(r"[^a-z0-9\s]", " ", s)
+        return re.sub(r"\s+", " ", s).strip()
+
+    return f"{clean(artist)}::{clean(track)}"
+
+
+def sign_lastfm_params(params: dict[str, str], api_secret: str) -> str:
+    parts = [
+        f"{k}{params[k]}"
+        for k in sorted(params.keys())
+        if k not in ("format", "callback")
+    ]
+    raw = "".join(parts) + api_secret.strip()
+    return hashlib.md5(raw.encode("utf-8")).hexdigest()
 
 
 class AppleMusicClient:
@@ -297,7 +321,13 @@ class LastFmClient:
             track_name = (first.get("name") or "").strip()
             artist_name = (first.get("artist", {}).get("#text") or "").strip()
             np_key = f"lfm:np:{artist_name.lower()}:{track_name.lower()}"
-            if track_name and artist_name and np_key != self._last_now_playing_key:
+            norm_key = normalize_scrobble_key(artist_name, track_name)
+            if (
+                track_name
+                and artist_name
+                and np_key != self._last_now_playing_key
+                and not storage.was_recently_scrobbled(norm_key, window_seconds=900)
+            ):
                 self._last_now_playing_key = np_key
                 results.append(
                     SourceTrack(
@@ -325,7 +355,12 @@ class LastFmClient:
                     continue
                 dkey = f"lfm:{uts}:{artist_name.lower()}:{track_name.lower()}"
                 keys_to_mark.append(dkey)
-                if not seeded and not storage.is_seen("lastfm", dkey):
+                norm_key = normalize_scrobble_key(artist_name, track_name)
+                if (
+                    not seeded
+                    and not storage.is_seen("lastfm", dkey)
+                    and not storage.was_recently_scrobbled(norm_key, window_seconds=900)
+                ):
                     caught_up.append(
                         SourceTrack(
                             track=track_name,
@@ -342,6 +377,137 @@ class LastFmClient:
             results = caught_up + results
 
         return results
+
+    def get_auth_url(self, api_key: str, callback_url: str) -> str:
+        qs = urllib.parse.urlencode({"api_key": api_key.strip(), "cb": callback_url})
+        return f"https://www.last.fm/api/auth/?{qs}"
+
+    def exchange_token(self, api_key: str, api_secret: str, token: str) -> dict[str, str]:
+        params = {
+            "method": "auth.getSession",
+            "api_key": api_key.strip(),
+            "token": token.strip(),
+        }
+        params["api_sig"] = sign_lastfm_params(params, api_secret)
+        params["format"] = "json"
+        r = self._http.get(LASTFM_API_BASE, params=params, timeout=12)
+        r.raise_for_status()
+        body = r.json()
+        if "error" in body:
+            raise RuntimeError(body.get("message", "Last.fm auth failed"))
+        sess = body.get("session") or {}
+        sk = sess.get("key", "")
+        name = sess.get("name", "")
+        if not sk:
+            raise RuntimeError("Last.fm did not return a session key")
+        return {"session_key": sk, "username": name}
+
+    def already_on_lastfm(
+        self,
+        api_key: str,
+        username: str,
+        artist: str,
+        track: str,
+        window_seconds: int = 900,
+    ) -> bool:
+        if not api_key or not username:
+            return False
+        target_norm = normalize_scrobble_key(artist, track)
+        now_uts = int(time.time())
+        try:
+            r = self._http.get(
+                LASTFM_API_BASE,
+                params={
+                    "method": "user.getRecentTracks",
+                    "user": username,
+                    "api_key": api_key,
+                    "format": "json",
+                    "limit": 5,
+                },
+                timeout=10,
+            )
+            r.raise_for_status()
+            body = r.json()
+            raw = body.get("recenttracks", {}).get("track", [])
+            items = raw if isinstance(raw, list) else ([raw] if raw else [])
+            for item in items:
+                item_track = (item.get("name") or "").strip()
+                item_artist = (item.get("artist", {}).get("#text") or "").strip()
+                if normalize_scrobble_key(item_artist, item_track) != target_norm:
+                    continue
+                if item.get("@attr", {}).get("nowplaying") == "true":
+                    return True
+                uts_raw = (item.get("date") or {}).get("uts", "")
+                try:
+                    if uts_raw and abs(now_uts - int(uts_raw)) <= window_seconds:
+                        return True
+                except ValueError:
+                    continue
+        except Exception as exc:
+            log.warning("Last.fm duplicate check failed: %s", exc)
+        return False
+
+    def scrobble_track(
+        self,
+        api_key: str,
+        api_secret: str,
+        session_key: str,
+        username: str,
+        artist: str,
+        track: str,
+        album: str = "",
+        dedupe_key: str = "",
+        timestamp: Optional[int] = None,
+    ) -> tuple[bool, str]:
+        if not api_key or not api_secret or not session_key:
+            return False, "Last.fm scrobbler is not authorized"
+
+        norm_key = normalize_scrobble_key(artist, track)
+        if dedupe_key and storage.has_scrobbled_dedupe_key(dedupe_key):
+            return False, "Already scrobbled"
+        if storage.was_recently_scrobbled(norm_key, window_seconds=300):
+            return False, "Recently scrobbled"
+        if self.already_on_lastfm(api_key, username, artist, track, window_seconds=900):
+            storage.record_scrobble(
+                dedupe_key=dedupe_key,
+                norm_key=norm_key,
+                track=track,
+                artist=artist,
+                status="duplicate",
+                detail="Already scrobbled on Last.fm",
+            )
+            return False, "Already on Last.fm"
+
+        ts = timestamp if timestamp is not None else int(time.time())
+        params: dict[str, str] = {
+            "method": "track.scrobble",
+            "api_key": api_key.strip(),
+            "sk": session_key.strip(),
+            "artist": artist.strip(),
+            "track": track.strip(),
+            "timestamp": str(ts),
+        }
+        if album.strip():
+            params["album"] = album.strip()
+        params["api_sig"] = sign_lastfm_params(params, api_secret)
+        params["format"] = "json"
+
+        try:
+            r = self._http.post(LASTFM_API_BASE, data=params, timeout=12)
+            r.raise_for_status()
+            body = r.json()
+            if "error" in body:
+                err_code = body.get("error")
+                msg = body.get("message", "Last.fm scrobble error")
+                if err_code in (4, 9, 14, 26):
+                    storage.set_token_health("lastfm", False, msg)
+                storage.record_scrobble(dedupe_key, norm_key, track, artist, "failed", msg, ts)
+                return False, msg
+            storage.record_scrobble(dedupe_key, norm_key, track, artist, "scrobbled", "", ts)
+            return True, "Scrobbled"
+        except Exception as exc:
+            storage.record_scrobble(dedupe_key, norm_key, track, artist, "failed", str(exc), ts)
+            return False, str(exc)
 
     def test_connection(self, api_key: str, username: str) -> dict[str, Any]:
         if not api_key or not username:

@@ -16,6 +16,7 @@
     <div class="flex items-center gap-4 text-[13px] text-[#575752] tabular">
       <span>Queued <strong id="stat-pending" class="text-[#141413] font-semibold">0</strong></span>
       <span>Synced <strong id="stat-synced" class="text-[#141413] font-semibold">0</strong></span>
+      <span id="stat-lfm-wrap" class="hidden">Last.fm <strong id="stat-lfm" class="text-[#141413] font-semibold">0</strong></span>
       <span id="adblock-badge" class="hidden text-[#15803D] font-medium">uBOL active</span>
     </div>
   </div>
@@ -137,6 +138,9 @@ function renderStatus(d) {
   if (d.stats) {
     $('stat-pending').textContent = (d.stats.pending || 0) + (d.stats.playing || 0);
     $('stat-synced').textContent = d.stats.synced || 0;
+    const lfmCount = d.stats.scrobbled_lastfm || 0;
+    $('stat-lfm').textContent = lfmCount;
+    $('stat-lfm-wrap').classList.toggle('hidden', lfmCount === 0);
   }
   $('adblock-badge').classList.toggle('hidden', !(d.adblock_extensions > 0));
 

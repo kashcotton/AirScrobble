@@ -21,8 +21,11 @@ ENV_MAP = {
     "apple_dev_token": "APPLE_DEV_TOKEN",
     "apple_user_token": "APPLE_USER_TOKEN",
     "lastfm_api_key": "LASTFM_API_KEY",
+    "lastfm_api_secret": "LASTFM_API_SECRET",
+    "lastfm_session_key": "LASTFM_SESSION_KEY",
     "lastfm_username": "LASTFM_USERNAME",
     "lastfm_catchup": "LASTFM_CATCHUP",
+    "apple_to_lastfm": "APPLE_TO_LASTFM",
     "spotify_sp_dc": "SPOTIFY_SP_DC",
     "spotify_mode": "SPOTIFY_MODE",
     "spotify_client_id": "SPOTIFY_CLIENT_ID",
@@ -39,6 +42,7 @@ DEFAULTS = {
     "apple_mode": "portal",
     "apple_auth_server": "https://airscrobble.pages.dev",
     "lastfm_catchup": "1",
+    "apple_to_lastfm": "0",
     "spotify_mode": "free_web",
     "playback_length": "full",
     "min_stream_seconds": "42",
@@ -162,6 +166,27 @@ def db_init() -> None:
                 updated TEXT NOT NULL
             )
             """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS scrobble_log (
+                id           INTEGER PRIMARY KEY AUTOINCREMENT,
+                dedupe_key   TEXT NOT NULL DEFAULT '',
+                norm_key     TEXT NOT NULL,
+                track        TEXT NOT NULL,
+                artist       TEXT NOT NULL,
+                status       TEXT NOT NULL,
+                detail       TEXT NOT NULL DEFAULT '',
+                scrobbled_at INTEGER NOT NULL,
+                created_at   TEXT NOT NULL
+            )
+            """
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_scrobble_norm ON scrobble_log(norm_key, scrobbled_at)"
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_scrobble_dedupe ON scrobble_log(dedupe_key)"
         )
         existing_token = conn.execute(
             "SELECT value FROM config WHERE key = 'webhook_token'"
@@ -527,3 +552,54 @@ def delete_blend(blend_id: str) -> bool:
     with connect_db() as conn:
         cur = conn.execute("DELETE FROM blends WHERE id = ?", (blend_id,))
         return cur.rowcount > 0
+
+
+def has_scrobbled_dedupe_key(dedupe_key: str) -> bool:
+    if not dedupe_key:
+        return False
+    with connect_db() as conn:
+        row = conn.execute(
+            "SELECT 1 FROM scrobble_log WHERE dedupe_key = ? AND status IN ('scrobbled', 'duplicate') LIMIT 1",
+            (dedupe_key,),
+        ).fetchone()
+        return row is not None
+
+
+def was_recently_scrobbled(norm_key: str, window_seconds: int = 900) -> bool:
+    if not norm_key:
+        return False
+    cutoff = int(datetime.now(timezone.utc).timestamp()) - window_seconds
+    with connect_db() as conn:
+        row = conn.execute(
+            "SELECT 1 FROM scrobble_log WHERE norm_key = ? AND scrobbled_at >= ? AND status IN ('scrobbled', 'duplicate') LIMIT 1",
+            (norm_key, cutoff),
+        ).fetchone()
+        return row is not None
+
+
+def record_scrobble(
+    dedupe_key: str,
+    norm_key: str,
+    track: str,
+    artist: str,
+    status: str,
+    detail: str = "",
+    scrobbled_at: Optional[int] = None,
+) -> None:
+    ts = scrobbled_at if scrobbled_at is not None else int(datetime.now(timezone.utc).timestamp())
+    with connect_db() as conn:
+        conn.execute(
+            """
+            INSERT INTO scrobble_log (dedupe_key, norm_key, track, artist, status, detail, scrobbled_at, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (dedupe_key, norm_key, track, artist, status, detail, ts, utc_now()),
+        )
+
+
+def scrobble_count() -> int:
+    with connect_db() as conn:
+        row = conn.execute(
+            "SELECT COUNT(*) AS cnt FROM scrobble_log WHERE status = 'scrobbled'"
+        ).fetchone()
+        return int(row["cnt"]) if row else 0

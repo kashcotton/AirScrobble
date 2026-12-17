@@ -37,6 +37,7 @@ Spotify does not offer an API for importing external listening history, its play
 | **Full-Song & Fast Modes** | Streams full tracks by default so **Discord ("Listening to Spotify")**, **Instagram**, **Tunesimo**, and **Spotify Blends** stay live; transitions cleanly when you switch songs after clearing the 30-second stream threshold. |
 | **Built-in Ad Blocking** | Bundles **uBlock Origin Lite (MV3)** in the container image alongside Spotify network-level route blocking and an automatic ad-wait fallback. |
 | **Headless Apple Music** | Polls Apple Music cloud history (`GET /v1/me/recent/played/tracks`) across iPhone, iPad, HomePod, Apple TV, Mac, Android, and Web — no Mac required. |
+| **Apple Music → Last.fm Scrobbler** | Optional built-in Last.fm API 2.0 scrobbler with 1-click OAuth and three layers of anti-duplicate & anti-loop protection (local dedupe log, 15-minute poll suppression, and live check against your recent Last.fm history before scrobbling). |
 | **One-Click MusicKit Auth** | Authorize via official Apple MusicKit JS at [airscrobble.pages.dev](https://airscrobble.pages.dev/connect) with zero Apple Developer account required, or bring your own `.p8` MusicKit key. |
 | **Works With Any Last.fm Source** | Not limited to Apple Music — any platform or player that scrobbles to Last.fm (YouTube Music, Tidal, Qobuz, SoundCloud, Plex / Plexamp, Jellyfin, Navidrome, Deezer, Bandcamp, Amazon Music, and more) syncs automatically with live Now Playing and recent-scrobble catch-up, plus `POST /api/scrobble` for iOS Shortcuts and scripts. |
 | **Persistent SQLite Queue** | Deduplicates and queues every track so back-to-back albums and offline listening sessions are never dropped. |
@@ -139,13 +140,18 @@ Select one of three modes under **Apple Music (Cloud History)**:
 3. *(Optional)* Provide a Spotify **Client ID** and **Client Secret** from the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) as an additional search-token fallback.
 4. Click **Save Settings** and run **Test Spotify**.
 
-### 3. Any Other Music Platform via Last.fm
+### 3. Last.fm (Inbound Sync & Apple Music → Last.fm Scrobbling)
 
-If you listen on **YouTube Music, Tidal, Qobuz, SoundCloud, Plex / Plexamp, Jellyfin, Navidrome, Deezer, Bandcamp, Amazon Music**, or any other player that scrobbles to Last.fm (including Apple Music scrobblers like Marvis Pro, QuietScrob, Finale, or Cider):
-
+**Using Last.fm as a source (any music platform):**
+If you listen on **YouTube Music, Tidal, Qobuz, SoundCloud, Plex / Plexamp, Jellyfin, Navidrome, Deezer, Bandcamp, Amazon Music**, or any other player that scrobbles to Last.fm:
 1. Create a free API key at [last.fm/api/account/create](https://www.last.fm/api/account/create).
 2. Set **Listening Source** to **Last.fm** (or **Both** if you also use Apple Music), enter your **API Key** and **Username**, and leave **Catch up recently scrobbled tracks** enabled.
-3. Click **Save Settings** and run **Test Last.fm**. Everything you scrobble from any connected player will automatically stream to Spotify.
+3. Click **Save Settings** and run **Test Last.fm**.
+
+**Scrobbling Apple Music plays to Last.fm (zero dual scrobbles):**
+1. Enter your Last.fm **API Key** and **Shared Secret** in Settings and click **Save Settings**.
+2. Click **Connect Last.fm Scrobbler** and authorize on Last.fm — AirScrobble saves your permanent session key automatically and enables **Scrobble Apple Music plays to Last.fm**.
+3. Built-in duplicate and loop protection checks both AirScrobble's local scrobble log and your last 5 tracks on Last.fm before scrobbling, so external scrobblers never create duplicates and outbound scrobbles never loop back into your Spotify queue.
 
 ### 4. Webhook Push (iOS Shortcuts / Scripts)
 
@@ -183,7 +189,7 @@ Enter an [ntfy.sh](https://ntfy.sh) topic URL, a Discord webhook URL, or any JSO
 | `WEBHOOK_TOKEN` | *(auto-generated)* | Bearer token for `POST /api/scrobble` |
 | `NOTIFY_WEBHOOK_URL` | — | Optional ntfy / Discord / JSON alert endpoint |
 
-Optional credential overrides: `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `APPLE_USER_TOKEN`, `LASTFM_API_KEY`, `LASTFM_USERNAME`, `SPOTIFY_SP_DC`, `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`.
+Optional credential overrides: `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `APPLE_USER_TOKEN`, `LASTFM_API_KEY`, `LASTFM_API_SECRET`, `LASTFM_SESSION_KEY`, `LASTFM_USERNAME`, `APPLE_TO_LASTFM`, `SPOTIFY_SP_DC`, `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`.
 
 ---
 

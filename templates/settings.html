@@ -121,22 +121,42 @@
     </section>
 
     <section class="panel p-6 space-y-4">
-      <h2 class="text-[15px] font-semibold">Last.fm</h2>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-[15px] font-semibold">Last.fm</h2>
+        {% if has_lastfm_session %}
+        <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#DCFCE7] text-[#15803D]">Scrobbler connected</span>
+        {% endif %}
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div>
           <label class="block text-[13px] font-medium text-[#575752] mb-1.5">API Key</label>
           <input type="text" name="lastfm_api_key" value="{{ config.lastfm_api_key }}" spellcheck="false" class="field font-mono text-xs">
+        </div>
+        <div>
+          <label class="block text-[13px] font-medium text-[#575752] mb-1.5">Shared Secret (for Scrobbling)</label>
+          <input type="password" name="lastfm_api_secret" placeholder="{{ 'Saved — leave blank to keep' if has_lastfm_secret else 'Required for Apple Music → Last.fm' }}" class="field font-mono text-xs">
         </div>
         <div>
           <label class="block text-[13px] font-medium text-[#575752] mb-1.5">Username</label>
           <input type="text" name="lastfm_username" value="{{ config.lastfm_username }}" spellcheck="false" class="field">
         </div>
       </div>
-      <label class="flex items-center gap-2 text-[13px] text-[#575752]">
-        <input type="checkbox" id="lastfm-catchup" {% if config.lastfm_catchup != '0' %}checked{% endif %}>
-        <span>Catch up recently scrobbled tracks (not only live Now Playing)</span>
-      </label>
-      <div class="flex items-center gap-3">
+      <div class="space-y-2.5 pt-1">
+        <label class="flex items-center gap-2 text-[13px] text-[#575752]">
+          <input type="checkbox" id="lastfm-catchup" {% if config.lastfm_catchup != '0' %}checked{% endif %}>
+          <span>Catch up recently scrobbled tracks from Last.fm (YouTube Music, Tidal, Plex, Jellyfin, etc.)</span>
+        </label>
+        <label class="flex items-center gap-2 text-[13px] text-[#141413] font-medium">
+          <input type="checkbox" id="apple-to-lastfm" {% if config.apple_to_lastfm == '1' %}checked{% endif %}>
+          <span>Scrobble Apple Music plays to Last.fm (with automatic duplicate &amp; loop protection)</span>
+        </label>
+        <p class="text-xs text-[#73736D] pl-6">Checks your recent Last.fm history before scrobbling so external scrobblers never create duplicates, and prevents scrobbles from looping back into Spotify.</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-3 pt-1">
+        <button type="button" id="lastfm-connect-btn" class="btn-secondary">{{ 'Reconnect Last.fm Scrobbler' if has_lastfm_session else 'Connect Last.fm Scrobbler' }}</button>
+        {% if has_lastfm_session %}
+        <button type="button" id="lastfm-disconnect-btn" class="btn-secondary text-red-700">Disconnect Scrobbler</button>
+        {% endif %}
         <button type="button" id="test-lastfm-btn" class="btn-secondary">Test Last.fm</button>
         <span id="test-lastfm-msg" class="text-xs font-medium"></span>
       </div>
@@ -223,8 +243,10 @@ form.addEventListener('submit', async e => {
   btn.disabled = true;
   const payload = Object.fromEntries(new FormData(form));
   payload.lastfm_catchup = $('lastfm-catchup').checked ? '1' : '0';
+  payload.apple_to_lastfm = $('apple-to-lastfm').checked ? '1' : '0';
   if (!payload.apple_private_key) delete payload.apple_private_key;
   if (!payload.spotify_client_secret) delete payload.spotify_client_secret;
+  if (!payload.lastfm_api_secret) delete payload.lastfm_api_secret;
 
   try {
     const r = await fetch('/api/settings', {
@@ -305,6 +327,39 @@ $('test-spotify-btn').addEventListener('click', async () => {
   msg.textContent = j.ok ? ('Connected: ' + j.account + ' (' + j.product + ')') : (j.error || 'Failed');
   msg.className = 'text-xs font-medium ' + (j.ok ? 'text-[#15803D]' : 'text-red-700');
 });
+
+$('lastfm-connect-btn').addEventListener('click', async () => {
+  const msg = $('test-lastfm-msg');
+  msg.textContent = 'Preparing Last.fm authorization...';
+  msg.className = 'text-xs font-medium text-[#575752]';
+  const r = await fetch('/api/lastfm/auth-url');
+  const j = await r.json();
+  if (!j.ok || !j.url) {
+    msg.textContent = j.error || 'Save your Last.fm API Key and Shared Secret first.';
+    msg.className = 'text-xs font-medium text-red-700';
+    return;
+  }
+  location.href = j.url;
+});
+
+const discBtn = $('lastfm-disconnect-btn');
+if (discBtn) {
+  discBtn.addEventListener('click', async () => {
+    await fetch('/api/lastfm/disconnect', { method: 'POST' });
+    location.reload();
+  });
+}
+
+const qsParams = new URLSearchParams(location.search);
+if (qsParams.get('lastfm_connected') === '1') {
+  $('test-lastfm-msg').textContent = 'Last.fm scrobbler connected.';
+  $('test-lastfm-msg').className = 'text-xs font-medium text-[#15803D]';
+  history.replaceState(null, '', location.pathname);
+} else if (qsParams.get('lastfm_error')) {
+  $('test-lastfm-msg').textContent = qsParams.get('lastfm_error');
+  $('test-lastfm-msg').className = 'text-xs font-medium text-red-700';
+  history.replaceState(null, '', location.pathname);
+}
 
 $('test-lastfm-btn').addEventListener('click', async () => {
   const msg = $('test-lastfm-msg');

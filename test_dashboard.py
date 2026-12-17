@@ -119,6 +119,73 @@ class AirScrobbleTests(unittest.TestCase):
         self.assertEqual(len(found), 1)
         self.assertEqual(found[0].track, "Pink + White")
 
+    def test_lastfm_scrobble_anti_duplicate_and_anti_loop(self):
+        http = Mock()
+        empty_recent = Mock()
+        empty_recent.raise_for_status = Mock()
+        empty_recent.json.return_value = {"recenttracks": {"track": []}}
+        http.get.return_value = empty_recent
+
+        post_ok = Mock()
+        post_ok.raise_for_status = Mock()
+        post_ok.json.return_value = {"scrobbles": {"@attr": {"accepted": 1}}}
+        http.post.return_value = post_ok
+
+        client = sources.LastFmClient(http=http)
+        ok1, _ = client.scrobble_track(
+            api_key="k",
+            api_secret="s",
+            session_key="sk",
+            username="u",
+            artist="Frank Ocean",
+            track="Nights",
+            dedupe_key="am:999",
+        )
+        self.assertTrue(ok1)
+        self.assertEqual(http.post.call_count, 1)
+
+        ok2, reason2 = client.scrobble_track(
+            api_key="k",
+            api_secret="s",
+            session_key="sk",
+            username="u",
+            artist="Frank Ocean",
+            track="Nights",
+            dedupe_key="am:999",
+        )
+        self.assertFalse(ok2)
+        self.assertEqual(reason2, "Already scrobbled")
+        self.assertEqual(http.post.call_count, 1)
+
+        echo_resp = Mock()
+        echo_resp.raise_for_status = Mock()
+        echo_resp.json.return_value = {
+            "recenttracks": {
+                "track": [
+                    {
+                        "@attr": {"nowplaying": "true"},
+                        "name": "Nights",
+                        "artist": {"#text": "Frank Ocean"},
+                    }
+                ]
+            }
+        }
+        http.get.return_value = echo_resp
+        looped = client.poll_tracks("k", "u", catchup=False)
+        self.assertEqual(looped, [])
+
+        ok3, reason3 = client.scrobble_track(
+            api_key="k",
+            api_secret="s",
+            session_key="sk",
+            username="u",
+            artist="Frank Ocean",
+            track="Nights (Remastered)",
+            dedupe_key="am:1000",
+        )
+        self.assertFalse(ok3)
+        self.assertEqual(http.post.call_count, 1)
+
     def test_spotify_scoring_and_parsers(self):
         good = {"name": "Nights", "artists": [{"name": "Frank Ocean"}]}
         bad = {"name": "Nights (Karaoke Tribute)", "artists": [{"name": "Cover Band"}]}

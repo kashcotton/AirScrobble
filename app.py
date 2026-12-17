@@ -111,6 +111,8 @@ def settings_page():
         config=cfg,
         has_private_key=bool(cfg.get("apple_private_key")),
         has_spotify_secret=bool(cfg.get("spotify_client_secret")),
+        has_lastfm_secret=bool(cfg.get("lastfm_api_secret")),
+        has_lastfm_session=bool(cfg.get("lastfm_session_key")),
     )
 
 
@@ -128,6 +130,7 @@ def api_status():
     st["source_mode"] = cfg.get("source_mode", "apple_music")
     st["spotify_mode"] = cfg.get("spotify_mode", "free_web")
     st["stats"] = storage.queue_stats()
+    st["stats"]["scrobbled_lastfm"] = storage.scrobble_count()
     st["token_health"] = storage.get_token_health()
     st["adblock_extensions"] = len(spotify_worker.discover_extensions())
     return jsonify(st)
@@ -183,6 +186,7 @@ def api_save_settings():
         "lastfm_api_key",
         "lastfm_username",
         "lastfm_catchup",
+        "apple_to_lastfm",
         "spotify_sp_dc",
         "spotify_mode",
         "spotify_client_id",
@@ -199,6 +203,8 @@ def api_save_settings():
         storage.set_config("apple_private_key", str(data["apple_private_key"]).strip())
     if data.get("spotify_client_secret"):
         storage.set_config("spotify_client_secret", str(data["spotify_client_secret"]).strip())
+    if data.get("lastfm_api_secret"):
+        storage.set_config("lastfm_api_secret", str(data["lastfm_api_secret"]).strip())
     if data.get("regenerate_webhook_token"):
         storage.set_config("webhook_token", secrets.token_hex(20))
 
@@ -247,6 +253,47 @@ def api_test_lastfm():
     api_key = str(data.get("api_key", "")).strip() or storage.get_config("lastfm_api_key")
     username = str(data.get("username", "")).strip() or storage.get_config("lastfm_username")
     return jsonify(_lastfm_client.test_connection(api_key, username))
+
+
+@app.route("/api/lastfm/auth-url")
+@login_required
+def api_lastfm_auth_url():
+    api_key = storage.get_config("lastfm_api_key")
+    api_secret = storage.get_config("lastfm_api_secret")
+    if not api_key or not api_secret:
+        return jsonify({"ok": False, "error": "Save your Last.fm API Key and Shared Secret first."}), 400
+    cb_url = url_for("api_lastfm_callback", _external=True)
+    return jsonify({"ok": True, "url": _lastfm_client.get_auth_url(api_key, cb_url)})
+
+
+@app.route("/api/lastfm/callback")
+@login_required
+def api_lastfm_callback():
+    token = request.args.get("token", "").strip()
+    api_key = storage.get_config("lastfm_api_key")
+    api_secret = storage.get_config("lastfm_api_secret")
+    if not token or not api_key or not api_secret:
+        return redirect(url_for("settings_page", lastfm_error="Missing Last.fm token or credentials."))
+    try:
+        res = _lastfm_client.exchange_token(api_key, api_secret, token)
+        storage.set_config("lastfm_session_key", res["session_key"])
+        if res.get("username"):
+            storage.set_config("lastfm_username", res["username"])
+        storage.set_config("apple_to_lastfm", "1")
+        storage.set_token_health("lastfm", True, "Connected")
+        signal_restart()
+        return redirect(url_for("settings_page", lastfm_connected="1"))
+    except Exception as exc:
+        return redirect(url_for("settings_page", lastfm_error=str(exc)))
+
+
+@app.route("/api/lastfm/disconnect", methods=["POST"])
+@login_required
+def api_lastfm_disconnect():
+    storage.set_config("lastfm_session_key", "")
+    storage.set_config("apple_to_lastfm", "0")
+    signal_restart()
+    return jsonify({"ok": True})
 
 
 @app.route("/api/test-spotify", methods=["POST"])
@@ -352,7 +399,13 @@ def source_poller_loop() -> None:
             try:
                 tracks = _apple_client.poll_new_tracks(cfg)
                 storage.set_token_health("apple_music", True, "Connected")
-                for t in tracks:
+                can_scrobble = (
+                    cfg.get("apple_to_lastfm") == "1"
+                    and bool(cfg.get("lastfm_api_key"))
+                    and bool(cfg.get("lastfm_api_secret"))
+                    and bool(cfg.get("lastfm_session_key"))
+                )
+                for idx, t in enumerate(tracks):
                     if storage.enqueue_track(
                         source=t.source,
                         track=t.track,
@@ -362,6 +415,23 @@ def source_poller_loop() -> None:
                         dedupe_key=t.dedupe_key,
                     ):
                         added += 1
+                    if can_scrobble:
+                        ts = int(time.time()) - max(0, (len(tracks) - 1 - idx) * 60)
+                        ok_scr, scr_msg = _lastfm_client.scrobble_track(
+                            api_key=cfg["lastfm_api_key"],
+                            api_secret=cfg["lastfm_api_secret"],
+                            session_key=cfg["lastfm_session_key"],
+                            username=cfg.get("lastfm_username", ""),
+                            artist=t.artist,
+                            track=t.track,
+                            album=t.album,
+                            dedupe_key=t.dedupe_key,
+                            timestamp=ts,
+                        )
+                        if ok_scr:
+                            log.info("Scrobbled to Last.fm: %s — %s", t.track, t.artist)
+                        else:
+                            log.info("Skipped Last.fm scrobble (%s): %s — %s", scr_msg, t.track, t.artist)
             except sources.TokenExpiredError as exc:
                 log.warning("Apple Music auth error: %s", exc)
                 storage.set_token_health("apple_music", False, str(exc))
