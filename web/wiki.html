@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en" class="dark scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Wiki &amp; Documentation — AirScrobble</title>
+  <meta name="description" content="Complete self-hosted documentation for AirScrobble: Docker, Coolify, Raspberry Pi 5, Apple Music, Spotify Free, Plex, Jellyfin, Navidrome, WebScrobbler, Maloja, Discord Rich Presence, Live SVG Badge, and AES-256-GCM security.">
+  <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#000000">
+  <link rel="canonical" href="https://airscrobble.pages.dev/wiki">
+  <link rel="icon" type="image/svg+xml" href="/logo.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="AirScrobble">
+  <meta property="og:title" content="AirScrobble Wiki &amp; Documentation">
+  <meta property="og:description" content="Deployment, Multi-Scrobble Pipeline, Discord Rich Presence, Live Badge, Unified Library, Security, and Troubleshooting.">
+  <meta property="og:url" content="https://airscrobble.pages.dev/wiki">
+  <meta property="og:image" content="https://airscrobble.pages.dev/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="AirScrobble Wiki &amp; Documentation">
+  <meta name="twitter:description" content="Deployment, Multi-Scrobble Pipeline, Discord Rich Presence, Live Badge, Unified Library, Security, and Troubleshooting.">
+  <meta name="twitter:image" content="https://airscrobble.pages.dev/og-image.png">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+      background-color: #000000;
+      color: #F5F5F7;
+      -webkit-font-smoothing: antialiased;
+    }
+    ::selection { background-color: #F33809; color: #FFFFFF; }
+    .surface {
+      background-color: #161618;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 18px;
+    }
+    .surface-subtle {
+      background-color: #111113;
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 14px;
+    }
+    .nav-bar {
+      background-color: rgba(0, 0, 0, 0.78);
+      backdrop-filter: saturate(180%) blur(20px);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .code-block {
+      background-color: #0A0A0C;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.8125rem;
+      color: #E5E5EA;
+      overflow-x: auto;
+    }
+    .toc-link {
+      display: block;
+      padding: 0.4rem 0.75rem;
+      border-radius: 10px;
+      font-size: 0.8125rem;
+      color: #A1A1A6;
+      transition: background-color 140ms ease, color 140ms ease;
+    }
+    .toc-link:hover {
+      background-color: rgba(255, 255, 255, 0.06);
+      color: #F5F5F7;
+    }
+    .field {
+      width: 100%;
+      background-color: #111113;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 0.55rem 0.85rem;
+      font-size: 0.8125rem;
+      color: #F5F5F7;
+    }
+    .field:focus { outline: none; border-color: rgba(255, 255, 255, 0.35); }
+    a:focus-visible, button:focus-visible, input:focus-visible {
+      outline: 2px solid #F33809;
+      outline-offset: 2px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <header class="nav-bar sticky top-0 z-50">
+    <div class="max-w-6xl mx-auto px-6 h-12 flex items-center justify-between gap-4">
+      <a href="/" class="flex items-center gap-2.5 text-[15px] font-semibold tracking-[-0.02em] text-[#F5F5F7]">
+        <img src="/logo.svg" alt="AirScrobble" class="w-6 h-6 rounded-[6px]">
+        AirScrobble
+      </a>
+      <nav class="hidden md:flex items-center gap-6 text-xs font-medium text-[#A1A1A6]" aria-label="Main">
+        <a href="/" class="hover:text-[#F5F5F7] transition-colors">Overview</a>
+        <a href="/wiki" class="text-[#F5F5F7]">Wiki</a>
+        <a href="/connect" class="hover:text-[#F5F5F7] transition-colors">Connect Apple Music</a>
+        <a href="https://github.com/kashcotton/AirScrobble" target="_blank" rel="noopener" class="hover:text-[#F5F5F7] transition-colors">GitHub</a>
+      </nav>
+      <a href="/connect" class="px-3.5 py-1.5 rounded-full bg-[#F33809] hover:bg-[#FF4A1C] text-white text-xs font-semibold transition-colors">Connect Apple Music</a>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-6xl w-full mx-auto px-6 py-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+    <aside class="lg:col-span-3 lg:sticky lg:top-20 space-y-4">
+      <div class="space-y-2">
+        <h1 class="text-lg font-semibold tracking-[-0.02em] text-[#F5F5F7]">AirScrobble Wiki</h1>
+        <input id="wikiSearch" type="search" class="field" placeholder="Search documentation...">
+      </div>
+      <nav class="space-y-1" aria-label="Wiki sections">
+        <a href="#overview" class="toc-link">Overview &amp; Architecture</a>
+        <a href="#deployment" class="toc-link">Deployment (Docker &amp; Coolify)</a>
+        <a href="#sources" class="toc-link">Sources &amp; Media Servers</a>
+        <a href="#clients" class="toc-link">Outbound Scrobble Clients</a>
+        <a href="#pipeline" class="toc-link">Transformers &amp; Dead Letter Queue</a>
+        <a href="#discord" class="toc-link">Discord Rich Presence</a>
+        <a href="#badge" class="toc-link">Live SVG Badge</a>
+        <a href="#library" class="toc-link">Unified Library &amp; Playlist Sync</a>
+        <a href="#security" class="toc-link">Security &amp; Multi-User</a>
+        <a href="#troubleshooting" class="toc-link">Troubleshooting</a>
+      </nav>
+      <div class="pt-3 border-t border-white/[0.08] space-y-1.5 text-xs text-[#6E6E73]">
+        <a href="https://github.com/kashcotton/AirScrobble/tree/main/docs/wiki" target="_blank" rel="noopener" class="block hover:text-[#F5F5F7] transition-colors">View Markdown on GitHub &rarr;</a>
+        <a href="https://ko-fi.com/kashcotton" target="_blank" rel="noopener" class="block hover:text-[#F5F5F7] transition-colors">Support on Ko-fi &rarr;</a>
+      </div>
+    </aside>
+
+    <div id="wikiContent" class="lg:col-span-9 space-y-8 min-w-0">
+      <section id="overview" class="wiki-section surface p-6 sm:p-8 space-y-4">
+        <h2 class="text-2xl font-bold tracking-[-0.03em]">Overview &amp; Architecture</h2>
+        <p class="text-sm text-[#A1A1A6] leading-relaxed">
+          AirScrobble is a self-hosted, low-RAM Docker multi-scrobble hub and music bridge built for <code class="text-[#F5F5F7]">linux/amd64</code> and <code class="text-[#F5F5F7]">linux/arm64</code>. It connects Apple Music, Plex, Jellyfin, Navidrome/Subsonic, WebScrobbler, ListenBrainz/Koito, Last.fm, and iOS Shortcuts to Spotify Free, Last.fm, ListenBrainz/Koito, and Maloja — keeping Spotify Blends, Discord, Instagram, Tunesimo, and your Live SVG Badge updated automatically.
+        </p>
+        <pre class="code-block p-4 leading-relaxed">Sources: Apple Music · Plex · Jellyfin · Navidrome/Subsonic · WebScrobbler · ListenBrainz · Last.fm
+                                              │
+                                              ▼
+                       Metadata Transformers (Presets + Custom Regex)
+                                              │
+                                              ▼
+                             SQLite Queue &amp; Fan-Out Dispatcher
+                  ┌───────────────────────────┴───────────────────────────┐
+                  ▼                                                       ▼
+        Spotify Free Engine                                      Scrobble Clients
+        (Cache → Songlink/API → Web UI)                          · Last.fm (API 2.0)
+        Headless Chrome + Widevine + uBOL                        · ListenBrainz / Koito
+        Silent PulseAudio Null-Sink                              · Maloja + Dead Letter Queue</pre>
+      </section>
+
+      <section id="deployment" class="wiki-section surface p-6 sm:p-8 space-y-5">
+        <h2 class="text-2xl font-bold tracking-[-0.03em]">Deployment</h2>
+        <div class="space-y-3">
+          <h3 class="text-base font-semibold text-[#F5F5F7]">Docker Compose</h3>
+          <pre class="code-block p-4 leading-relaxed">git clone https://github.com/kashcotton/AirScrobble.git
+cd AirScrobble
+cp .env.example .env
+docker compose up -d --build</pre>
+        </div>
+        <div class="space-y-2.5">
+          <h3 class="text-base font-semibold text-[#F5F5F7]">Coolify &amp; Raspberry Pi 5 (Tailscale / Headscale Proxy)</h3>
+          <ol class="list-decimal list-inside space-y-1.5 text-sm text-[#A1A1A6] leading-relaxed">
+            <li>Create a new Coolify resource pointing to <code class="text-[#F5F5F7]">https://github.com/kashcotton/AirScrobble</code> using Build Pack <strong class="text-[#F5F5F7]">Docker Compose</strong> and Compose Location <code class="text-[#F5F5F7]">/coolify-compose.yml</code>.</li>
+            <li>For a direct public server, assign your domain under <strong class="text-[#F5F5F7]">Domains</strong> and click <strong class="text-[#F5F5F7]">Deploy</strong>.</li>
+            <li>For a Raspberry Pi 5 hidden behind a VPS: leave Domains blank on the Pi, set <code class="text-[#F5F5F7]">BIND_IP=&lt;PI_HEADSCALE_IP&gt;</code> and <code class="text-[#F5F5F7]">HOST_PORT=5000</code>, then route your domain from the VPS Traefik proxy to <code class="text-[#F5F5F7]">http://&lt;PI_HEADSCALE_IP&gt;:5000</code>.</li>
+          </ol>
+        </div>
+      </section>
+
+      <section id="sources" class="wiki-section surface p-6 sm:p-8 space-y-4">
+        <h2 class="text-2xl font-bold tracking-[-0.03em]">Sources &amp; Media Servers</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-sm">
+          <div class="surface-subtle p-4 space-y-1.5">
+            <h3 class="font-semibold text-[#F5F5F7]">Apple Music (Headless)</h3>
+            <p class="text-xs text-[#A1A1A6] leading-relaxed">Polls cloud history across all Apple devices. Authorize in 1 click via <a href="/connect" class="text-[#F5F5F7] underline">/connect</a>, or supply your own Apple Developer <code class="text-[#F5F5F7]">.p8</code> MusicKit key or web token.</p>
+          </div>
+          <div class="surface-subtle p-4 space-y-1.5">
+            <h3 class="font-semibold text-[#F5F5F7]">Plex &amp; Jellyfin</h3>
+            <p class="text-xs text-[#A1A1A6] leading-relaxed">Configure direct session polling with optional username filtering in <strong class="text-[#F5F5F7]">Pipeline</strong>, or point webhooks to <code class="text-[#F5F5F7]">/api/webhook/plex</code> and <code class="text-[#F5F5F7]">/api/webhook/jellyfin</code>.</p>
+          </div>
+          <div class="surface-subtle p-4 space-y-1.5">
+            <h3 class="font-semibold text-[#F5F5F7]">Navidrome / Subsonic</h3>
+            <p class="text-xs text-[#A1A1A6] leading-relaxed">Polls <code class="text-[#F5F5F7]">getNowPlaying.view</code> using salted MD5 auth. Compatible with Navidrome, Airsonic, Gonic, and Subsonic API 1.16.1 servers.</p>
+          </div>
+          <div class="surface-subtle p-4 space-y-1.5">
+            <h3 class="font-semibold text-[#F5F5F7]">WebScrobbler &amp; Shortcuts</h3>
+            <p class="text-xs text-[#A1A1A6] leading-relaxed">Send plays from 300+ web players via <code class="text-[#F5F5F7]">/api/webhook/webscrobbler</code> or push from iOS Shortcuts to <code class="text-[#F5F5F7]">POST /api/scrobble</code>.</p>
+          </div>
+        </div>
+        <p class="text-xs text-[#A1A1A6] leading-relaxed">
+          <strong class="text-[#F5F5F7]">ListenBrainz &amp; Koito:</strong> 100% free username-only inbound sync with custom <code class="text-[#F5F5F7]">LISTENBRAINZ_URL</code> support. <strong class="text-[#F5F5F7]">Last.fm:</strong> Supported for users with an active Last.fm Pro API key (Last.fm enforces Pro for <code class="text-[#F5F5F7]">user.getRecentTracks</code>).
+        </p>
+      </section>
+
+      <section id="clients" class="wiki-section surface p-6 sm:p-8 space-y-4">
+        <h2 class="text-2xl font-bold tracking-[-0.03em]">Outbound Scrobble Clients</h2>
+        <p class="text-sm text-[#A1A1A6] leading-relaxed">
+          Enable any combination of destinations in <strong class="text-[#F5F5F7]">Pipeline</strong>. AirScrobble automatically prevents same-source loops so plays never echo back to where they came from.
+        </p>
+        <ul class="space-y-2 text-sm text-[#A1A1A6] list-disc list-inside">
+          <li><strong class="text-[#F5F5F7]">Spotify (Free &amp; Blends):</strong> Streams matched tracks silently via headless Google Chrome + Widevine DRM + uBlock Origin Lite. Uses 4-tier matching (SQLite cache → Songlink/API race → Web UI SPA) and switches immediately when you change songs.</li>
+          <li><strong class="text-[#F5F5F7]">Last.fm (API 2.0):</strong> Official <code class="text-[#F5F5F7]">track.scrobble</code> with 1-click OAuth and three layers of anti-duplicate protection.</li>
+          <li><strong class="text-[#F5F5F7]">ListenBrainz / Koito:</strong> Submits listens via <code class="text-[#F5F5F7]">submit-listens</code> to ListenBrainz or any self-hosted compatible endpoint.</li>
+          <li><strong class="text-[#F5F5F7]">Maloja:</strong> Native <code class="text-[#F5F5F7]">/apis/mlj_1/newscrobble</code> delivery with API key authentication.</li>
+        </ul>
+      </section>
+
+      <section id="pipeline" class="wiki-section surface p-6 sm:p-8 space-y-4">
+        <h2 class="text-2xl font-bold tracking-[-0.03em]">Transformers &amp; Dead Letter Queue</h2>
+        <p class="text-sm text-[#A1A1A6] leading-relaxed">
+          <strong class="text-[#F5F5F7]">Metadata Transformers:</strong> Toggle built-in cleaners (YouTube/video tags, Remaster/Deluxe suffixes, featuring credits) or add custom regex find-and-replace rules for <code class="text-[#F5F5F7]">track</code>, <code class="text-[#F5F5F7]">artist</code>, <code class="text-[#F5F5F7]">album</code>, or <code class="text-[#F5F5F7]">all</code>, with a live preview playground in <code class="text-[#F5F5F7]">/pipeline</code>.
+        </p>
+        <p class="text-sm text-[#A1A1A6] leading-relaxed">
+          <strong class="text-[#F5F5F7]">Dead Letter Queue (DLQ):</strong> Failed outbound deliveries are preserved in SQLite and automatically retried with exponential backoff (60s up to 1h, 10 attempts), with manual Retry, Retry All, and Dismiss controls.
+        </p>
+      </section>
+
+      <section id="discord" class="wiki-section surface p-6 sm:p-8 space-y-4">
+        <h2 class="text-2xl font-bold tracking-[-0.03em]">Discord Rich Presence</h2>
+        <p class="text-sm text-[#A1A1A6] leading-relaxed">
+          Configure official Discord Rich Presence (<code class="text-[#F5F5F7]">type: 2</code>, "Listening to...") under <strong class="text-[#F5F5F7]">Pipeline → Discord Rich Presence</strong>:
+        </p>
+        <ol class="list-decimal list-inside space-y-1.5 text-sm text-[#A1A1A6] leading-relaxed">
+          <li>Create an app named <strong class="text-[#F5F5F7]">AirScrobble</strong> at <code class="text-[#F5F5F7]">discord.com/developers/applications</code> and copy its Application ID.</li>
+          <li>Choose your status header mode (<strong class="text-[#F5F5F7]">Listening to Artist</strong>, <strong class="text-[#F5F5F7]">Song</strong>, or <strong class="text-[#F5F5F7]">AirScrobble</strong>) and customize up to two buttons (song link to Spotify, Apple Music, YouTube Music, SoundCloud, Tidal, Last.fm, or Songlink, plus a custom/GitHub link).</li>
+          <li>For a remote Pi 5 / VPS, click <strong class="text-[#F5F5F7]">Download Companion (.py)</strong> and run <code class="text-[#F5F5F7]">python3 airscrobble-rpc.py</code> on your Mac/PC (zero packages required). For same-host Docker setups, mount your Discord IPC socket or set <code class="text-[#F5F5F7]">DISCORD_IPC_PATH</code>.</li>
+          <li>For 24/7 Discord status with your PC off, link your Spotify account under Discord → Connections → Spotify.</li>
+        </ol>
+      </section>
+
+      <section id="badge" class="wiki-section surface p-6 sm:p-8 space-y-4">
+        <h2 class="text-2xl font-bold tracking-[-0.03em]">Live SVG Badge</h2>
+        <p class="text-sm text-[#A1A1A6] leading-relaxed">
+          Embed your Apple Lock Screen–style Now Playing / Last Played badge in any GitHub README or personal website:
+        </p>
+        <pre class="code-block p-4 leading-relaxed">![Now Playing](https://your-airscrobble-url/badge.svg?token=YOUR_BADGE_TOKEN)</pre>
+        <p class="text-xs text-[#A1A1A6] leading-relaxed">
+          Shows a blurred album-art backdrop, crisp rounded cover (automatically inlined as base64 for GitHub Camo compatibility), a live-animated scrub bar while playing, and an automatic <strong class="text-[#F5F5F7]">Last Played</strong> fallback when idle.
+        </p>
+      </section>
+
+      <section id="library" class="wiki-section surface p-6 sm:p-8 space-y-4">
+        <h2 class="text-2xl font-bold tracking-[-0.03em]">Unified Library &amp; Playlist Sync</h2>
+        <p class="text-sm text-[#A1A1A6] leading-relaxed">
+          <strong class="text-[#F5F5F7]">Unified Library (<code class="text-[#F5F5F7]">/library</code>):</strong> Combine Apple Music, Spotify, YouTube Music playlists, and SoundCloud likes into one searchable catalog with Songs Grid, Albums, Artists, and List views, two-way Sync Missing, iTunes 600px artwork enrichment, and CSV/JSON export.
+        </p>
+        <p class="text-sm text-[#A1A1A6] leading-relaxed">
+          <strong class="text-[#F5F5F7]">Playlist &amp; Blend Sync (<code class="text-[#F5F5F7]">/blends</code>):</strong> Mirror any Spotify playlist or Blend into Apple Music every 30 minutes with batched ISRC matching, description sync, and cover downloads. Use <strong class="text-[#F5F5F7]">Map URL</strong> on the dashboard to set custom Spotify URL overrides for unreleased tracks.
+        </p>
+      </section>
+
+      <section id="security" class="wiki-section surface p-6 sm:p-8 space-y-4">
+        <h2 class="text-2xl font-bold tracking-[-0.03em]">Security &amp; Multi-User</h2>
+        <ul class="space-y-2 text-sm text-[#A1A1A6] list-disc list-inside leading-relaxed">
+          <li><strong class="text-[#F5F5F7]">AES-256-GCM Encryption:</strong> Every stored token, cookie, API key, and private key is encrypted at rest using <code class="text-[#F5F5F7]">AIRSCROBBLE_ENCRYPTION_KEY</code> or an auto-generated <code class="text-[#F5F5F7]">0600</code> key in <code class="text-[#F5F5F7]">data/.master.key</code>.</li>
+          <li><strong class="text-[#F5F5F7]">Multi-User RBAC (<code class="text-[#F5F5F7]">/account</code>):</strong> Salted <code class="text-[#F5F5F7]">scrypt</code> password hashing, admin/user roles, username/password changes with instant session invalidation, brute-force IP rate limiting (5 tries / 15m), CSRF validation, and strict HTTP security headers.</li>
+          <li><strong class="text-[#F5F5F7]">Low-RAM Runtime:</strong> Idle Chrome Sleep (~45 MB idle RAM on Pi 5), 16-bit Xvfb, capped Chrome renderers and 256 MB V8 heap, and 1 Gunicorn worker with 4 threads.</li>
+        </ul>
+      </section>
+
+      <section id="troubleshooting" class="wiki-section surface p-6 sm:p-8 space-y-4">
+        <h2 class="text-2xl font-bold tracking-[-0.03em]">Troubleshooting</h2>
+        <div class="space-y-3 text-sm text-[#A1A1A6] leading-relaxed">
+          <div>
+            <p class="font-semibold text-[#F5F5F7]">Spotify API returns HTTP 429</p>
+            <p class="text-xs mt-0.5">Normal on web-player tokens. AirScrobble automatically cools down API search for 15 minutes and resolves tracks via Songlink and Spotify Web UI search.</p>
+          </div>
+          <div>
+            <p class="font-semibold text-[#F5F5F7]">Last.fm returns 403 / error 33</p>
+            <p class="text-xs mt-0.5">Last.fm requires an active Last.fm Pro subscription on the API key owner's account for <code class="text-[#F5F5F7]">user.getRecentTracks</code>. Use ListenBrainz / Koito (100% free), Plex, Jellyfin, Navidrome, or WebScrobbler instead.</p>
+          </div>
+          <div>
+            <p class="font-semibold text-[#F5F5F7]">Coolify VPS gets Connection Refused to Pi 5</p>
+            <p class="text-xs mt-0.5">Use <strong class="text-[#F5F5F7]">Ports Mappings</strong> (or <code class="text-[#F5F5F7]">BIND_IP=100.64.0.1</code>) rather than Ports Exposes, and verify <code class="text-[#F5F5F7]">tailscale0</code> is allowed in <code class="text-[#F5F5F7]">ufw</code>.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="surface-subtle p-6 text-xs text-[#86868B] leading-relaxed space-y-2">
+        <p class="font-semibold text-[#F5F5F7]">Legal &amp; Disclaimers</p>
+        <p>
+          AirScrobble is an independent, community-maintained open-source project provided "AS IS" without warranty of any kind. It is not affiliated with, endorsed by, or connected with Apple Inc., Spotify AB, Last.fm Ltd., MetaBrainz Foundation, Discord Inc., Meta Platforms, Inc., Plex Inc., Jellyfin, Navidrome, Maloja, Koito, WebScrobbler, Google LLC, SoundCloud, Tidal, Qobuz, Cloudflare, Inc., or uBlock Origin. You are solely responsible for your self-hosted deployment, credentials, and compliance with third-party Terms of Service.
+        </p>
+      </section>
+    </div>
+  </main>
+
+  <footer class="border-t border-white/[0.08] py-7">
+    <div class="max-w-6xl mx-auto px-6 flex flex-wrap items-center justify-between gap-4 text-xs text-[#6E6E73]">
+      <div class="flex items-center gap-2">
+        <img src="/logo.svg" alt="AirScrobble" class="w-4 h-4 rounded-[4px]">
+        <span>Built by <a href="https://kashcotton.com" target="_blank" rel="noopener" class="text-[#A1A1A6] hover:text-[#F5F5F7] transition-colors">kashcotton.com</a></span>
+      </div>
+      <div class="flex items-center gap-5">
+        <a href="/" class="hover:text-[#F5F5F7] transition-colors">Home</a>
+        <a href="/connect" class="hover:text-[#F5F5F7] transition-colors">Connect Apple Music</a>
+        <a href="https://ko-fi.com/kashcotton" target="_blank" rel="noopener" class="hover:text-[#F5F5F7] transition-colors">Donate on Ko-fi</a>
+        <a href="https://github.com/kashcotton/AirScrobble" target="_blank" rel="noopener" class="hover:text-[#F5F5F7] transition-colors">GitHub</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const searchInput = document.getElementById('wikiSearch');
+    const sections = Array.from(document.querySelectorAll('.wiki-section'));
+    searchInput.addEventListener('input', () => {
+      const q = searchInput.value.trim().toLowerCase();
+      sections.forEach(sec => {
+        const match = !q || sec.textContent.toLowerCase().includes(q);
+        sec.classList.toggle('hidden', !match);
+      });
+    });
+  </script>
+</body>
+</html>

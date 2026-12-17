@@ -19,6 +19,7 @@ AirScrobble runs in a low-RAM Docker container (`linux/amd64` and `linux/arm64`,
 ## Links
 
 - [Homepage](https://airscrobble.pages.dev/): Product overview, deployment guides, and documentation
+- [Wiki & Documentation](https://airscrobble.pages.dev/wiki): Complete self-hosted guide covering Docker, Coolify, Sources, Clients, Pipeline, Discord Rich Presence, Live Badge, Security, and Troubleshooting
 - [Connect Apple Music](https://airscrobble.pages.dev/connect): One-click official MusicKit JS authorization portal for self-hosted AirScrobble instances
 - [GitHub Repository](https://github.com/kashcotton/AirScrobble): Full source code, Dockerfile, docker-compose.yml, coolify-compose.yml, portainer-stack.yml, and native macOS Swift app
 

@@ -11,9 +11,10 @@
 
 <p align="center">
   <a href="https://airscrobble.pages.dev">Auth Portal</a> ·
+  <a href="docs/wiki/Home.md">Wiki</a> ·
+  <a href="https://airscrobble.pages.dev/wiki">Web Docs</a> ·
   <a href="#architecture">Architecture</a> ·
   <a href="#deployment">Deployment</a> ·
-  <a href="#configuration">Configuration</a> ·
   <a href="https://ko-fi.com/kashcotton">Donate on Ko-fi</a> ·
   <a href="#legal--disclaimers">Legal &amp; Disclaimers</a>
 </p>
