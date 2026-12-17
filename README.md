@@ -5,7 +5,7 @@
 <h1 align="center">AirScrobble</h1>
 
 <p align="center">
-  Self-hosted listening bridge for Apple Music, Last.fm, and Spotify.<br>
+  Self-hosted listening bridge from Apple Music — or any player that scrobbles to Last.fm — to Spotify.<br>
   Keep Spotify Blends, Discord, Instagram, and Tunesimo in sync — no Spotify Premium and no 24/7 Mac required.
 </p>
 
@@ -21,7 +21,7 @@
 
 ## Overview
 
-AirScrobble is an independent, self-hosted Docker application that bridges your Apple Music and Last.fm listening history to Spotify.
+AirScrobble is an independent, self-hosted Docker application that bridges **Apple Music** — and **any other music platform that scrobbles to Last.fm** (YouTube Music, Tidal, Qobuz, SoundCloud, Plex / Plexamp, Jellyfin, Navidrome, Deezer, Bandcamp, Amazon Music, local players, and more) — to Spotify.
 
 Spotify does not offer an API for importing external listening history, its playback control API requires Spotify Premium, and desktop-only bridges require leaving a Mac awake around the clock. AirScrobble solves this by running headless on any `amd64` or `arm64` Docker host (Raspberry Pi 5, Linux VPS, NAS, or home server): it polls your cloud listening history, matches each track on Spotify, and streams it silently inside an isolated **Spotify Free** web session with **uBlock Origin Lite** built in.
 
@@ -38,7 +38,7 @@ Spotify does not offer an API for importing external listening history, its play
 | **Built-in Ad Blocking** | Bundles **uBlock Origin Lite (MV3)** in the container image alongside Spotify network-level route blocking and an automatic ad-wait fallback. |
 | **Headless Apple Music** | Polls Apple Music cloud history (`GET /v1/me/recent/played/tracks`) across iPhone, iPad, HomePod, Apple TV, Mac, Android, and Web — no Mac required. |
 | **One-Click MusicKit Auth** | Authorize via official Apple MusicKit JS at [airscrobble.pages.dev](https://airscrobble.pages.dev/connect) with zero Apple Developer account required, or bring your own `.p8` MusicKit key. |
-| **Last.fm & Webhooks** | Supports Last.fm live Now Playing and recent-scrobble catch-up, plus a bearer-authenticated `POST /api/scrobble` endpoint for iOS Shortcuts and scripts. |
+| **Works With Any Last.fm Source** | Not limited to Apple Music — any platform or player that scrobbles to Last.fm (YouTube Music, Tidal, Qobuz, SoundCloud, Plex / Plexamp, Jellyfin, Navidrome, Deezer, Bandcamp, Amazon Music, and more) syncs automatically with live Now Playing and recent-scrobble catch-up, plus `POST /api/scrobble` for iOS Shortcuts and scripts. |
 | **Persistent SQLite Queue** | Deduplicates and queues every track so back-to-back albums and offline listening sessions are never dropped. |
 | **Blends Tracker** | Save Spotify Blend links, inspect tracklists in the dashboard, and jump straight to any track in Apple Music. |
 
@@ -139,9 +139,13 @@ Select one of three modes under **Apple Music (Cloud History)**:
 3. *(Optional)* Provide a Spotify **Client ID** and **Client Secret** from the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) as an additional search-token fallback.
 4. Click **Save Settings** and run **Test Spotify**.
 
-### 3. Last.fm (Optional)
+### 3. Any Other Music Platform via Last.fm
 
-Create an API key at [last.fm/api/account/create](https://www.last.fm/api/account/create), enter your **API Key** and **Username**, and leave **Catch up recently scrobbled tracks** enabled to capture scrobbles from apps such as Marvis Pro, QuietScrob, Finale, or Cider.
+If you listen on **YouTube Music, Tidal, Qobuz, SoundCloud, Plex / Plexamp, Jellyfin, Navidrome, Deezer, Bandcamp, Amazon Music**, or any other player that scrobbles to Last.fm (including Apple Music scrobblers like Marvis Pro, QuietScrob, Finale, or Cider):
+
+1. Create a free API key at [last.fm/api/account/create](https://www.last.fm/api/account/create).
+2. Set **Listening Source** to **Last.fm** (or **Both** if you also use Apple Music), enter your **API Key** and **Username**, and leave **Catch up recently scrobbled tracks** enabled.
+3. Click **Save Settings** and run **Test Last.fm**. Everything you scrobble from any connected player will automatically stream to Spotify.
 
 ### 4. Webhook Push (iOS Shortcuts / Scripts)
 
@@ -216,7 +220,7 @@ swift test
 ## Legal & Disclaimers
 
 - **Independent Open-Source Project:** AirScrobble is an independent, community-maintained open-source software project developed by individual contributors, not a commercial entity or incorporated company.
-- **No Affiliation & Trademarks:** AirScrobble is **not affiliated with, endorsed by, sponsored by, or officially connected with** Apple Inc. (Apple Music, MusicKit), Spotify AB (Spotify, Spotify Blend), Last.fm Ltd., Discord Inc., Meta Platforms, Inc. (Instagram), Tunesimo, Cloudflare, Inc., or uBlock Origin. All product names, trademarks, service marks, and logos are the property of their respective owners and are referenced strictly for identification and interoperability purposes.
+- **No Affiliation & Trademarks:** AirScrobble is **not affiliated with, endorsed by, sponsored by, or officially connected with** Apple Inc. (Apple Music, MusicKit), Spotify AB (Spotify, Spotify Blend), Last.fm Ltd., Discord Inc., Meta Platforms, Inc. (Instagram), Tunesimo, Google LLC (YouTube Music), Tidal, Qobuz, SoundCloud, Plex, Jellyfin, Navidrome, Deezer, Bandcamp, Amazon Music, Cloudflare, Inc., or uBlock Origin. All product names, trademarks, service marks, and logos are the property of their respective owners and are referenced strictly for identification and interoperability purposes.
 - **Third-Party Terms & User Responsibility:** AirScrobble interacts with third-party platforms and web interfaces using credentials that you supply. You are solely responsible for how you deploy and operate this software, for safeguarding your own credentials (`sp_dc`, `Music-User-Token`, `.p8` keys, and API keys), and for ensuring your usage complies with the applicable Terms of Service and Acceptable Use Policies of each connected service.
 - **Privacy:** AirScrobble is self-hosted by design. All listening history, queues, and session cookies remain on your own hardware. The optional public auth portal at `airscrobble.pages.dev` only serves signed MusicKit Developer JWTs and passes your Music User Token back to your browser via a client-side URL fragment (`#apple_user_token=...`); it does not log, store, or transmit your listening history or Spotify credentials.
 - **No Warranty:** This software is provided **"AS IS"**, without warranty of any kind, express or implied, as detailed in the [LICENSE](LICENSE).

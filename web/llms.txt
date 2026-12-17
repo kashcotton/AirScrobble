@@ -1,6 +1,6 @@
 # AirScrobble
 
-> Self-hosted open-source bridge that syncs Apple Music and Last.fm listening history to Spotify without Spotify Premium and without leaving a Mac running 24/7, keeping Spotify Blends updated automatically.
+> Self-hosted open-source bridge that syncs Apple Music — or any music platform that scrobbles to Last.fm (YouTube Music, Tidal, Qobuz, SoundCloud, Plex, Jellyfin, Navidrome, Deezer, Bandcamp, Amazon Music) — to Spotify without Spotify Premium and without leaving a Mac running 24/7, keeping Spotify Blends, Discord, Instagram, and Tunesimo updated automatically.
 
 ## Overview
 

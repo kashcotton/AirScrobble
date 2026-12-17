@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AirScrobble — Sync Apple Music &amp; Last.fm to Spotify Blends (No Spotify Premium)</title>
-  <meta name="description" content="Self-hosted Docker bridge that mirrors Apple Music cloud history and Last.fm scrobbles to Spotify Free with built-in uBlock Origin Lite so Spotify Blends update automatically—no Spotify Premium and no Mac on 24/7.">
-  <meta name="keywords" content="AirScrobble, sync Apple Music to Spotify, update Spotify Blend from Apple Music, Spotify Free scrobble bridge, Apple Music to Spotify Blend without Premium, Last.fm to Spotify Free, self-hosted Docker music sync, MusicKit Apple Music history, uBlock Origin Lite Spotify">
+  <title>AirScrobble — Sync Apple Music, YouTube Music, Tidal &amp; Any Last.fm Player to Spotify</title>
+  <meta name="description" content="Self-hosted Docker bridge that syncs Apple Music and any music platform that scrobbles to Last.fm (YouTube Music, Tidal, Qobuz, Plex, Jellyfin, SoundCloud) to Spotify Free for Blends, Discord, Instagram, and Tunesimo—no Spotify Premium required.">
+  <meta name="keywords" content="AirScrobble, sync Apple Music to Spotify, YouTube Music to Spotify Blend, Tidal to Spotify Blend, Last.fm to Spotify Free, Plex to Spotify, Jellyfin to Spotify, update Spotify Blend without Premium, Discord Listening to Spotify Apple Music, Instagram Spotify status, Tunesimo, self-hosted Docker music sync">
   <meta name="robots" content="index, follow">
   <meta name="google-site-verification" content="mPP41fR0dl71wG2KoKNNR8BN9KoxFY9ZCNEyTinYhgI">
   <meta name="theme-color" content="#F33809">
@@ -145,10 +145,10 @@
     <section class="max-w-2xl space-y-5">
       <img src="/logo.svg" alt="AirScrobble" class="w-14 h-14 rounded-[14px]">
       <h1 class="text-3xl sm:text-4xl font-bold tracking-[-0.03em] leading-tight">
-        Keep Spotify Blends updated from Apple Music — without Spotify Premium.
+        Sync Apple Music — or any Last.fm player — to Spotify without Premium.
       </h1>
       <p class="text-base text-[#575752] leading-relaxed">
-        AirScrobble runs in a self-hosted Docker container, polls your Apple Music cloud history and Last.fm scrobbles across all devices, and silently streams matching tracks on a Spotify Free web session with uBlock Origin Lite built in.
+        AirScrobble runs in a self-hosted Docker container and mirrors your listening from Apple Music, YouTube Music, Tidal, Qobuz, SoundCloud, Plex, Jellyfin, Navidrome, or any Last.fm scrobbler onto Spotify Free with uBlock Origin Lite built in — keeping Spotify Blends, Discord, Instagram, and Tunesimo live.
       </p>
       <div class="flex flex-wrap items-center gap-3 pt-2">
         <a href="/connect" class="btn-primary">Connect Apple Music</a>
@@ -210,9 +210,9 @@ docker compose up -d --build</pre>
           </p>
         </div>
         <div class="panel p-5 space-y-1.5">
-          <h3 class="text-sm font-semibold">Does it support Last.fm and iOS Shortcuts?</h3>
+          <h3 class="text-sm font-semibold">Does it only work with Apple Music?</h3>
           <p class="text-[13px] text-[#575752] leading-relaxed">
-            Yes. You can connect Last.fm for live Now Playing and scrobble catch-up, or push tracks directly to your instance with the built-in webhook endpoint.
+            No. Any music service or player that scrobbles to Last.fm — including YouTube Music, Tidal, Qobuz, SoundCloud, Plex, Jellyfin, Navidrome, Deezer, Bandcamp, and Amazon Music — works out of the box, plus custom webhooks for iOS Shortcuts.
           </p>
         </div>
       </div>
