@@ -19,6 +19,9 @@
 
 ---
 
+> [!WARNING]
+> **Use at your own risk.** AirScrobble is provided strictly for personal, educational, and self-hosted use. The maintainers and contributors are **not responsible** for your Spotify, Apple Music, Last.fm, ListenBrainz, Discord, Instagram, or any other connected platform accounts — including any warnings, session revocations, rate limits, restrictions, suspensions, bans, or unintended changes to your listening history, scrobbles, or playlists. Automated web playback and session-cookie usage may conflict with third-party Terms of Service; you assume full responsibility for how you configure and run this software.
+
 ## Overview
 
 AirScrobble is an independent, self-hosted Docker application that bridges **Apple Music** — and **any other music platform that scrobbles to Last.fm** (YouTube Music, Tidal, Qobuz, SoundCloud, Plex / Plexamp, Jellyfin, Navidrome, Deezer, Bandcamp, Amazon Music, local players, and more) — to Spotify.
