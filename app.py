@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import collections
 import csv
 import hmac
@@ -15,7 +16,7 @@ import tempfile
 import threading
 import time
 import urllib.parse
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from functools import wraps
 from pathlib import Path
 from typing import Optional
@@ -539,34 +540,191 @@ def api_user_delete(user_id: int):
         return jsonify({"ok": False, "error": str(exc)}), 400
 
 
+_badge_art_cache: collections.OrderedDict[str, str] = collections.OrderedDict()
+_badge_art_lock = threading.Lock()
+
+
+def _format_mmss(seconds: int) -> str:
+    sec = max(0, int(seconds))
+    return f"{sec // 60}:{sec % 60:02d}"
+
+
+def _format_relative_time(iso_ts: str) -> str:
+    if not iso_ts:
+        return "Recently"
+    try:
+        dt = datetime.fromisoformat(iso_ts.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        delta = max(0, int((datetime.now(timezone.utc) - dt).total_seconds()))
+        if delta < 60:
+            return "Just now"
+        if delta < 3600:
+            return f"{delta // 60}m ago"
+        if delta < 86400:
+            return f"{delta // 3600}h ago"
+        return f"{delta // 86400}d ago"
+    except Exception:
+        return "Recently"
+
+
+def _fetch_badge_art_data_uri(artwork_url: str, artist: str, track: str) -> str:
+    url = (artwork_url or "").strip()
+    if not url and artist and track:
+        url = sources.lookup_itunes_artwork(artist, track)
+    if not url:
+        return ""
+    url = url.replace("600x600bb", "300x300bb").replace("100x100bb", "300x300bb")
+    with _badge_art_lock:
+        cached = _badge_art_cache.get(url)
+        if cached is not None:
+            _badge_art_cache.move_to_end(url)
+            return cached
+    try:
+        import requests as _req
+
+        r = _req.get(url, timeout=6, headers={"User-Agent": "AirScrobble/1.0"})
+        if r.status_code != 200 or not r.content or len(r.content) > 600_000:
+            return ""
+        ctype = (r.headers.get("Content-Type") or "image/jpeg").split(";")[0].strip().lower()
+        if ctype not in ("image/jpeg", "image/png", "image/webp", "image/jpg"):
+            ctype = "image/jpeg"
+        if ctype == "image/jpg":
+            ctype = "image/jpeg"
+        encoded = f"data:{ctype};base64,{base64.b64encode(r.content).decode('ascii')}"
+        with _badge_art_lock:
+            _badge_art_cache[url] = encoded
+            while len(_badge_art_cache) > 32:
+                _badge_art_cache.popitem(last=False)
+        return encoded
+    except Exception:
+        return ""
+
+
 @app.route("/badge.svg")
 def badge_svg():
     expected = storage.get_config("badge_token")
     provided = request.args.get("token", "").strip()
     if not expected or not hmac.compare_digest(provided, expected):
         return Response("unauthorized", status=401)
+
     st = storage.db_get_status()
-    is_syncing = st.get("state") == "syncing" and st.get("track")
-    track = html.escape((st.get("track") or "Not playing")[:38])
-    artist = html.escape((st.get("artist") or "AirScrobble idle")[:44])
+    is_syncing = st.get("state") == "syncing" and bool(st.get("track"))
+
+    raw_track = ""
+    raw_artist = ""
+    raw_album = ""
+    raw_art = ""
+    raw_source = ""
+    played_ts = ""
+    elapsed = int(st.get("elapsed") or 0)
+    target = max(1, int(st.get("target") or 42))
+
+    if is_syncing:
+        raw_track = str(st.get("track") or "")
+        raw_artist = str(st.get("artist") or "")
+        raw_album = str(st.get("album") or "")
+        raw_art = str(st.get("artwork") or "")
+        raw_source = str(st.get("source") or "")
+    else:
+        hist = storage.list_history(limit=1)
+        if hist:
+            last = hist[0]
+            raw_track = str(last.get("track") or "")
+            raw_artist = str(last.get("artist") or "")
+            raw_album = str(last.get("album") or "")
+            raw_art = str(last.get("artwork") or "")
+            raw_source = str(last.get("source") or "")
+            played_ts = str(last.get("completed") or last.get("created") or "")
+
     src_map = {
         "apple_music": "Apple Music",
         "lastfm": "Last.fm",
         "listenbrainz": "ListenBrainz",
+        "plex": "Plex",
+        "jellyfin": "Jellyfin",
+        "subsonic": "Navidrome",
+        "webscrobbler": "WebScrobbler",
         "webhook": "AirScrobble",
     }
-    badge_label = html.escape(src_map.get(st.get("source") or "", "AirScrobble"))
-    dot_color = "#30D158" if is_syncing else "#6E6E73"
-    status_text = "NOW PLAYING" if is_syncing else "IDLE"
+    source_base = raw_source.split(":")[0].lower() if raw_source else ""
+    source_label = src_map.get(source_base, "AirScrobble")
+
+    if raw_track:
+        track = html.escape(raw_track[:34] + ("…" if len(raw_track) > 34 else ""))
+        sub_raw = f"{raw_artist} — {raw_album}" if raw_album else raw_artist
+        subtitle = html.escape(sub_raw[:42] + ("…" if len(sub_raw) > 42 else ""))
+    else:
+        track = "Nothing playing"
+        subtitle = "AirScrobble"
+
+    art_uri = _fetch_badge_art_data_uri(raw_art, raw_artist, raw_track) if raw_track else ""
+
+    if art_uri:
+        bg_layer = (
+            f'<image href="{art_uri}" xlink:href="{art_uri}" x="-40" y="-120" width="520" height="360" '
+            'preserveAspectRatio="xMidYMid slice" filter="url(#bgBlur)" opacity="0.64"/>'
+            '<rect width="440" height="104" fill="rgba(18,18,20,0.68)"/>'
+        )
+        art_layer = (
+            '<g filter="url(#artShadow)">'
+            '<g clip-path="url(#artClip)">'
+            f'<image href="{art_uri}" xlink:href="{art_uri}" x="16" y="16" width="72" height="72" preserveAspectRatio="xMidYMid slice"/>'
+            '</g>'
+            '<rect x="16.5" y="16.5" width="71" height="71" rx="11.5" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>'
+            '</g>'
+        )
+    else:
+        bg_layer = '<rect width="440" height="104" fill="#161618"/>'
+        art_layer = (
+            '<g filter="url(#artShadow)">'
+            '<rect x="16" y="16" width="72" height="72" rx="12" fill="#2C2C2E"/>'
+            '<path transform="translate(28,28) scale(0.09375)" fill="rgba(255,255,255,0.85)" d="M64 112H424L334 352C319 392 278 422 234 422C197 422 172 401 172 373C172 335 227 296 276 296C291 296 304 299 315 305L333 257C324 254 313 252 300 252H211C175 252 145 234 124 205H352C348 189 337 179 320 179H178C130 179 93 152 64 112Z"/>'
+            '<rect x="16.5" y="16.5" width="71" height="71" rx="11.5" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>'
+            '</g>'
+        )
+
+    if is_syncing:
+        bar_w = 316
+        ratio = max(0.04, min(1.0, elapsed / float(target)))
+        fill_w = max(4, int(round(bar_w * ratio)))
+        rem = max(0, target - elapsed)
+        title_y = 36
+        sub_y = 56
+        footer_layer = (
+            f'<rect x="104" y="74" width="{bar_w}" height="3" rx="1.5" fill="rgba(255,255,255,0.22)"/>'
+            f'<rect x="104" y="74" width="{fill_w}" height="3" rx="1.5" fill="rgba(255,255,255,0.88)"/>'
+            f'<text x="104" y="90" fill="rgba(255,255,255,0.52)" font-family="-apple-system,BlinkMacSystemFont,Helvetica Neue,Arial,sans-serif" font-size="10.5" font-weight="500">{_format_mmss(elapsed)}</text>'
+            f'<text x="420" y="90" text-anchor="end" fill="rgba(255,255,255,0.52)" font-family="-apple-system,BlinkMacSystemFont,Helvetica Neue,Arial,sans-serif" font-size="10.5" font-weight="500">-{_format_mmss(rem)}</text>'
+        )
+    else:
+        title_y = 41
+        sub_y = 61
+        meta_text = f"Played {_format_relative_time(played_ts)} · {source_label}" if raw_track else "Idle · AirScrobble"
+        footer_layer = (
+            f'<text x="104" y="83" fill="rgba(255,255,255,0.46)" font-family="-apple-system,BlinkMacSystemFont,Helvetica Neue,Arial,sans-serif" font-size="12" font-weight="500">{html.escape(meta_text)}</text>'
+        )
+
     svg = (
-        '<svg xmlns="http://www.w3.org/2000/svg" width="420" height="92" viewBox="0 0 420 92">'
-        '<rect width="420" height="92" rx="16" fill="#0D0D0F" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>'
-        '<rect x="16" y="18" width="56" height="56" rx="13" fill="#F33809"/>'
-        '<path transform="translate(16,18) scale(0.109375)" fill="#FFFBF2" d="M64 112H424L334 352C319 392 278 422 234 422C197 422 172 401 172 373C172 335 227 296 276 296C291 296 304 299 315 305L333 257C324 254 313 252 300 252H211C175 252 145 234 124 205H352C348 189 337 179 320 179H178C130 179 93 152 64 112Z"/>'
-        f'<circle cx="92" cy="27" r="4" fill="{dot_color}"/>'
-        f'<text x="102" y="31" fill="#A1A1A6" font-family="-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif" font-size="10" font-weight="600" letter-spacing="0.6">{status_text} · {badge_label}</text>'
-        f'<text x="88" y="54" fill="#F5F5F7" font-family="-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif" font-size="16" font-weight="700">{track}</text>'
-        f'<text x="88" y="73" fill="#A1A1A6" font-family="-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif" font-size="13" font-weight="400">{artist}</text>'
+        '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="440" height="104" viewBox="0 0 440 104">'
+        '<defs>'
+        '<clipPath id="cardClip"><rect width="440" height="104" rx="22"/></clipPath>'
+        '<clipPath id="artClip"><rect x="16" y="16" width="72" height="72" rx="12"/></clipPath>'
+        '<filter id="bgBlur" x="-25%" y="-25%" width="150%" height="150%"><feGaussianBlur stdDeviation="28"/></filter>'
+        '<filter id="artShadow" x="-15%" y="-15%" width="130%" height="140%"><feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000000" flood-opacity="0.38"/></filter>'
+        '</defs>'
+        '<g clip-path="url(#cardClip)">'
+        '<rect width="440" height="104" fill="#1C1C1E"/>'
+        f'{bg_layer}'
+        '</g>'
+        '<rect x="0.5" y="0.5" width="439" height="103" rx="21.5" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="1"/>'
+        f'{art_layer}'
+        '<g transform="translate(406, 20)" opacity="0.48">'
+        '<path transform="scale(0.03125)" fill="#FFFFFF" d="M64 112H424L334 352C319 392 278 422 234 422C197 422 172 401 172 373C172 335 227 296 276 296C291 296 304 299 315 305L333 257C324 254 313 252 300 252H211C175 252 145 234 124 205H352C348 189 337 179 320 179H178C130 179 93 152 64 112Z"/>'
+        '</g>'
+        f'<text x="104" y="{title_y}" fill="#FFFFFF" font-family="-apple-system,BlinkMacSystemFont,Helvetica Neue,Arial,sans-serif" font-size="16" font-weight="600" letter-spacing="-0.25">{track}</text>'
+        f'<text x="104" y="{sub_y}" fill="rgba(255,255,255,0.68)" font-family="-apple-system,BlinkMacSystemFont,Helvetica Neue,Arial,sans-serif" font-size="13.5" font-weight="400">{subtitle}</text>'
+        f'{footer_layer}'
         '</svg>'
     )
     return Response(svg, mimetype="image/svg+xml", headers={"Cache-Control": "no-cache, max-age=0"})
