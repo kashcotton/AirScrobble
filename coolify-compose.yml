@@ -5,6 +5,8 @@ services:
     shm_size: "1gb"
     expose:
       - "5000"
+    ports:
+      - "${BIND_IP:-0.0.0.0}:${HOST_PORT:-5000}:5000"
     volumes:
       - airscrobble_data:/app/data
       - airscrobble_browser:/app/browser_data
