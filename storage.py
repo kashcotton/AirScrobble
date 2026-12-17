@@ -49,6 +49,28 @@ ENV_MAP = {
     "webhook_token": "WEBHOOK_TOKEN",
     "badge_token": "BADGE_TOKEN",
     "notify_webhook_url": "NOTIFY_WEBHOOK_URL",
+    "plex_url": "PLEX_URL",
+    "plex_token": "PLEX_TOKEN",
+    "plex_user": "PLEX_USER",
+    "plex_enabled": "PLEX_ENABLED",
+    "jellyfin_url": "JELLYFIN_URL",
+    "jellyfin_api_key": "JELLYFIN_API_KEY",
+    "jellyfin_user": "JELLYFIN_USER",
+    "jellyfin_enabled": "JELLYFIN_ENABLED",
+    "subsonic_url": "SUBSONIC_URL",
+    "subsonic_user": "SUBSONIC_USER",
+    "subsonic_password": "SUBSONIC_PASSWORD",
+    "subsonic_enabled": "SUBSONIC_ENABLED",
+    "maloja_url": "MALOJA_URL",
+    "maloja_api_key": "MALOJA_API_KEY",
+    "maloja_enabled": "MALOJA_ENABLED",
+    "client_spotify_enabled": "CLIENT_SPOTIFY_ENABLED",
+    "client_lastfm_enabled": "CLIENT_LASTFM_ENABLED",
+    "client_listenbrainz_enabled": "CLIENT_LISTENBRAINZ_ENABLED",
+    "client_maloja_enabled": "CLIENT_MALOJA_ENABLED",
+    "tf_strip_remaster": "TF_STRIP_REMASTER",
+    "tf_strip_feat": "TF_STRIP_FEAT",
+    "tf_strip_video_tags": "TF_STRIP_VIDEO_TAGS",
 }
 
 DEFAULTS = {
@@ -66,6 +88,17 @@ DEFAULTS = {
     "poll_interval": "15",
     "idle_sleep_minutes": "20",
     "sync_paused": "0",
+    "plex_enabled": "0",
+    "jellyfin_enabled": "0",
+    "subsonic_enabled": "0",
+    "maloja_enabled": "0",
+    "client_spotify_enabled": "1",
+    "client_lastfm_enabled": "0",
+    "client_listenbrainz_enabled": "0",
+    "client_maloja_enabled": "0",
+    "tf_strip_remaster": "0",
+    "tf_strip_feat": "0",
+    "tf_strip_video_tags": "1",
 }
 
 
@@ -292,6 +325,58 @@ def db_init() -> None:
                 session_version INTEGER NOT NULL DEFAULT 1,
                 created_at      TEXT NOT NULL,
                 last_login      TEXT
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS transformers (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                name        TEXT NOT NULL,
+                field       TEXT NOT NULL DEFAULT 'track',
+                pattern     TEXT NOT NULL,
+                replacement TEXT NOT NULL DEFAULT '',
+                enabled     INTEGER NOT NULL DEFAULT 1,
+                priority    INTEGER NOT NULL DEFAULT 100,
+                created_at  TEXT NOT NULL
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS dead_letter_queue (
+                id            INTEGER PRIMARY KEY AUTOINCREMENT,
+                client        TEXT NOT NULL,
+                source        TEXT NOT NULL DEFAULT '',
+                track         TEXT NOT NULL,
+                artist        TEXT NOT NULL,
+                album         TEXT NOT NULL DEFAULT '',
+                artwork       TEXT NOT NULL DEFAULT '',
+                isrc          TEXT NOT NULL DEFAULT '',
+                played_at     INTEGER NOT NULL,
+                error         TEXT NOT NULL DEFAULT '',
+                attempts      INTEGER NOT NULL DEFAULT 1,
+                next_retry_at INTEGER NOT NULL,
+                created_at    TEXT NOT NULL
+            )
+            """
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_dlq_retry ON dead_letter_queue(next_retry_at, client)"
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS endpoint_stats (
+                kind            TEXT NOT NULL,
+                name            TEXT NOT NULL,
+                status          TEXT NOT NULL DEFAULT 'idle',
+                detail          TEXT NOT NULL DEFAULT '',
+                captured_count  INTEGER NOT NULL DEFAULT 0,
+                delivered_count INTEGER NOT NULL DEFAULT 0,
+                failed_count    INTEGER NOT NULL DEFAULT 0,
+                last_event      TEXT,
+                updated_at      TEXT NOT NULL,
+                PRIMARY KEY (kind, name)
             )
             """
         )
@@ -1309,3 +1394,219 @@ def get_library_track(norm_key: str) -> Optional[dict[str, Any]]:
     d["in_spotify"] = bool(d["in_spotify"])
     d["in_apple"] = bool(d["in_apple"])
     return d
+
+
+def has_plex_configured(cfg: dict[str, str]) -> bool:
+    return cfg.get("plex_enabled") == "1" and bool(cfg.get("plex_url") and cfg.get("plex_token"))
+
+
+def has_jellyfin_configured(cfg: dict[str, str]) -> bool:
+    return cfg.get("jellyfin_enabled") == "1" and bool(cfg.get("jellyfin_url") and cfg.get("jellyfin_api_key"))
+
+
+def has_subsonic_configured(cfg: dict[str, str]) -> bool:
+    return cfg.get("subsonic_enabled") == "1" and bool(
+        cfg.get("subsonic_url") and cfg.get("subsonic_user") and cfg.get("subsonic_password")
+    )
+
+
+def has_maloja_configured(cfg: dict[str, str]) -> bool:
+    return bool(cfg.get("maloja_url") and cfg.get("maloja_api_key"))
+
+
+def list_transformers() -> list[dict[str, Any]]:
+    with connect_db() as conn:
+        rows = conn.execute(
+            "SELECT * FROM transformers ORDER BY priority ASC, id ASC"
+        ).fetchall()
+    out = []
+    for r in rows:
+        d = dict(r)
+        d["enabled"] = bool(d["enabled"])
+        out.append(d)
+    return out
+
+
+def add_transformer(
+    name: str,
+    field: str,
+    pattern: str,
+    replacement: str = "",
+    priority: int = 100,
+) -> int:
+    clean_field = field if field in ("track", "artist", "album", "all") else "track"
+    with connect_db() as conn:
+        cur = conn.execute(
+            """
+            INSERT INTO transformers (name, field, pattern, replacement, enabled, priority, created_at)
+            VALUES (?, ?, ?, ?, 1, ?, ?)
+            """,
+            (name.strip() or "Custom Rule", clean_field, pattern, replacement, int(priority), utc_now()),
+        )
+        return int(cur.lastrowid)
+
+
+def toggle_transformer(rule_id: int, enabled: bool) -> None:
+    with connect_db() as conn:
+        conn.execute(
+            "UPDATE transformers SET enabled = ? WHERE id = ?",
+            (1 if enabled else 0, int(rule_id)),
+        )
+
+
+def delete_transformer(rule_id: int) -> None:
+    with connect_db() as conn:
+        conn.execute("DELETE FROM transformers WHERE id = ?", (int(rule_id),))
+
+
+def dlq_enqueue(
+    client: str,
+    source: str,
+    track: str,
+    artist: str,
+    album: str = "",
+    artwork: str = "",
+    isrc: str = "",
+    played_at: Optional[int] = None,
+    error: str = "",
+) -> int:
+    import time as _t
+
+    now_ts = int(_t.time())
+    ts = int(played_at or now_ts)
+    with connect_db() as conn:
+        existing = conn.execute(
+            """
+            SELECT id, attempts FROM dead_letter_queue
+            WHERE client = ? AND LOWER(track) = LOWER(?) AND LOWER(artist) = LOWER(?)
+              AND ABS(played_at - ?) <= 120
+            LIMIT 1
+            """,
+            (client, track, artist, ts),
+        ).fetchone()
+        if existing:
+            attempts = int(existing["attempts"]) + 1
+            delay = min(3600, 60 * (2 ** min(attempts, 6)))
+            conn.execute(
+                "UPDATE dead_letter_queue SET error = ?, attempts = ?, next_retry_at = ? WHERE id = ?",
+                ((error or "")[:300], attempts, now_ts + delay, existing["id"]),
+            )
+            return int(existing["id"])
+        cur = conn.execute(
+            """
+            INSERT INTO dead_letter_queue
+                (client, source, track, artist, album, artwork, isrc, played_at, error, attempts, next_retry_at, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+            """,
+            (client, source, track, artist, album, artwork, isrc, ts, (error or "")[:300], now_ts + 60, utc_now()),
+        )
+        return int(cur.lastrowid)
+
+
+def dlq_list(limit: int = 100) -> list[dict[str, Any]]:
+    with connect_db() as conn:
+        rows = conn.execute(
+            "SELECT * FROM dead_letter_queue ORDER BY id DESC LIMIT ?", (limit,)
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def dlq_get(item_id: int) -> Optional[dict[str, Any]]:
+    with connect_db() as conn:
+        row = conn.execute(
+            "SELECT * FROM dead_letter_queue WHERE id = ?", (int(item_id),)
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def dlq_due(now_ts: int, limit: int = 20) -> list[dict[str, Any]]:
+    with connect_db() as conn:
+        rows = conn.execute(
+            """
+            SELECT * FROM dead_letter_queue
+            WHERE next_retry_at <= ? AND attempts < 10
+            ORDER BY next_retry_at ASC LIMIT ?
+            """,
+            (int(now_ts), limit),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def dlq_mark_retry_failed(item_id: int, error: str) -> None:
+    import time as _t
+
+    now_ts = int(_t.time())
+    with connect_db() as conn:
+        row = conn.execute(
+            "SELECT attempts FROM dead_letter_queue WHERE id = ?", (int(item_id),)
+        ).fetchone()
+        if not row:
+            return
+        attempts = int(row["attempts"]) + 1
+        delay = min(3600, 60 * (2 ** min(attempts, 6)))
+        conn.execute(
+            "UPDATE dead_letter_queue SET error = ?, attempts = ?, next_retry_at = ? WHERE id = ?",
+            ((error or "")[:300], attempts, now_ts + delay, int(item_id)),
+        )
+
+
+def dlq_remove(item_id: int) -> None:
+    with connect_db() as conn:
+        conn.execute("DELETE FROM dead_letter_queue WHERE id = ?", (int(item_id),))
+
+
+def dlq_clear() -> None:
+    with connect_db() as conn:
+        conn.execute("DELETE FROM dead_letter_queue")
+
+
+def dlq_count() -> int:
+    with connect_db() as conn:
+        row = conn.execute("SELECT COUNT(*) AS c FROM dead_letter_queue").fetchone()
+    return int(row["c"] or 0)
+
+
+def record_endpoint_stat(
+    kind: str,
+    name: str,
+    status: str = "active",
+    detail: str = "",
+    captured_delta: int = 0,
+    delivered_delta: int = 0,
+    failed_delta: int = 0,
+    last_event: Optional[str] = None,
+) -> None:
+    now = utc_now()
+    with connect_db() as conn:
+        conn.execute(
+            """
+            INSERT INTO endpoint_stats
+                (kind, name, status, detail, captured_count, delivered_count, failed_count, last_event, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(kind, name) DO UPDATE SET
+                status = excluded.status,
+                detail = excluded.detail,
+                captured_count = endpoint_stats.captured_count + excluded.captured_count,
+                delivered_count = endpoint_stats.delivered_count + excluded.delivered_count,
+                failed_count = endpoint_stats.failed_count + excluded.failed_count,
+                last_event = COALESCE(excluded.last_event, endpoint_stats.last_event),
+                updated_at = excluded.updated_at
+            """,
+            (
+                kind,
+                name,
+                status,
+                (detail or "")[:200],
+                int(captured_delta),
+                int(delivered_delta),
+                int(failed_delta),
+                last_event,
+                now,
+            ),
+        )
+
+
+def list_endpoint_stats() -> dict[str, dict[str, Any]]:
+    with connect_db() as conn:
+        rows = conn.execute("SELECT * FROM endpoint_stats").fetchall()
+    return {f"{r['kind']}:{r['name']}": dict(r) for r in rows}

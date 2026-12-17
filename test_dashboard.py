@@ -420,6 +420,41 @@ class AirScrobbleTests(unittest.TestCase):
         self.assertEqual(status.json["stats"]["pending"], 1)
         self.assertEqual(len(client.get("/api/queue").json["items"]), 1)
 
+    def test_pipeline_transformers_webhooks_and_dlq(self):
+        import pipeline
+
+        storage.set_config("tf_strip_video_tags", "1")
+        storage.set_config("tf_strip_remaster", "1")
+        storage.add_transformer("Drop Live", "track", r"\s*\(Live\)", "")
+        t, a, al = pipeline.apply_transformers(
+            "Nights (2016 Remastered) (Official Video) (Live)",
+            "Frank Ocean",
+            "Blonde (Deluxe Edition)",
+        )
+        self.assertEqual(t, "Nights")
+        self.assertEqual(a, "Frank Ocean")
+        self.assertEqual(al, "Blonde")
+
+        ws = sources.parse_webscrobbler_webhook(
+            {
+                "eventName": "scrobble",
+                "data": {
+                    "song": {
+                        "parsed": {"track": "Pink + White", "artist": "Frank Ocean", "album": "Blonde"},
+                        "connector": {"label": "SoundCloud"},
+                    }
+                },
+            }
+        )
+        self.assertIsNotNone(ws)
+        self.assertEqual(ws.source, "webscrobbler:soundcloud")
+
+        dlq_id = storage.dlq_enqueue("maloja", "plex", "Ivy", "Frank Ocean", error="timeout")
+        self.assertGreater(dlq_id, 0)
+        self.assertEqual(storage.dlq_count(), 1)
+        storage.dlq_remove(dlq_id)
+        self.assertEqual(storage.dlq_count(), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

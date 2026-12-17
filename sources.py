@@ -1375,6 +1375,347 @@ class YouTubeMusicClient:
         return out
 
 
+class PlexSourceClient:
+    def __init__(self, http: Optional[requests.Session] = None) -> None:
+        self._http = http or requests.Session()
+        self._last_key: Optional[str] = None
+
+    def test_connection(self, url: str, token: str) -> tuple[bool, str]:
+        base = (url or "").strip().rstrip("/")
+        if not base or not token:
+            return False, "Plex URL and token are required."
+        r = self._http.get(
+            f"{base}/status/sessions",
+            headers={"X-Plex-Token": token.strip(), "Accept": "application/json"},
+            timeout=10,
+        )
+        if r.status_code == 401:
+            return False, "Invalid Plex token."
+        r.raise_for_status()
+        size = r.json().get("MediaContainer", {}).get("size", 0)
+        return True, f"Connected to Plex ({size} active session(s))."
+
+    def poll_tracks(self, url: str, token: str, user_filter: str = "") -> list[SourceTrack]:
+        base = (url or "").strip().rstrip("/")
+        if not base or not token:
+            return []
+        r = self._http.get(
+            f"{base}/status/sessions",
+            headers={"X-Plex-Token": token.strip(), "Accept": "application/json"},
+            timeout=10,
+        )
+        r.raise_for_status()
+        items = r.json().get("MediaContainer", {}).get("Metadata") or []
+        allowed = {u.strip().lower() for u in (user_filter or "").split(",") if u.strip()}
+        out: list[SourceTrack] = []
+        for m in items:
+            if (m.get("type") or "").lower() != "track":
+                continue
+            player = m.get("Player") or {}
+            if (player.get("state") or "").lower() != "playing":
+                continue
+            user_title = ((m.get("User") or {}).get("title") or "").strip().lower()
+            if allowed and user_title not in allowed:
+                continue
+            track = (m.get("title") or "").strip()
+            artist = (m.get("originalTitle") or m.get("grandparentTitle") or "").strip()
+            album = (m.get("parentTitle") or "").strip()
+            if not track or not artist:
+                continue
+            rating_key = str(m.get("ratingKey") or "")
+            dedupe = f"plex:{rating_key or normalize_scrobble_key(artist, track)}"
+            if dedupe == self._last_key:
+                continue
+            self._last_key = dedupe
+            out.append(
+                SourceTrack(
+                    track=track,
+                    artist=artist,
+                    album=album,
+                    artwork="",
+                    source="plex",
+                    dedupe_key=f"{dedupe}:{int(time.time()) // 180}",
+                )
+            )
+        return out
+
+    def parse_webhook(self, payload: dict[str, Any], user_filter: str = "") -> Optional[SourceTrack]:
+        event = (payload.get("event") or "").lower()
+        if event not in ("media.scrobble", "media.play"):
+            return None
+        meta = payload.get("Metadata") or {}
+        if (meta.get("type") or "").lower() != "track":
+            return None
+        allowed = {u.strip().lower() for u in (user_filter or "").split(",") if u.strip()}
+        acct = ((payload.get("Account") or {}).get("title") or "").strip().lower()
+        if allowed and acct not in allowed:
+            return None
+        track = (meta.get("title") or "").strip()
+        artist = (meta.get("originalTitle") or meta.get("grandparentTitle") or "").strip()
+        album = (meta.get("parentTitle") or "").strip()
+        if not track or not artist:
+            return None
+        key = str(meta.get("ratingKey") or normalize_scrobble_key(artist, track))
+        return SourceTrack(
+            track=track,
+            artist=artist,
+            album=album,
+            artwork="",
+            source="plex",
+            dedupe_key=f"plex-wh:{key}:{int(time.time()) // 180}",
+        )
+
+
+class JellyfinSourceClient:
+    def __init__(self, http: Optional[requests.Session] = None) -> None:
+        self._http = http or requests.Session()
+        self._last_key: Optional[str] = None
+
+    def test_connection(self, url: str, api_key: str) -> tuple[bool, str]:
+        base = (url or "").strip().rstrip("/")
+        if not base or not api_key:
+            return False, "Jellyfin URL and API key are required."
+        r = self._http.get(
+            f"{base}/System/Info",
+            headers={"X-Emby-Token": api_key.strip()},
+            timeout=10,
+        )
+        if r.status_code in (401, 403):
+            return False, "Invalid Jellyfin API key."
+        r.raise_for_status()
+        name = r.json().get("ServerName") or "Jellyfin"
+        return True, f"Connected to {name}."
+
+    def poll_tracks(self, url: str, api_key: str, user_filter: str = "") -> list[SourceTrack]:
+        base = (url or "").strip().rstrip("/")
+        if not base or not api_key:
+            return []
+        r = self._http.get(
+            f"{base}/Sessions",
+            headers={"X-Emby-Token": api_key.strip()},
+            timeout=10,
+        )
+        r.raise_for_status()
+        sessions = r.json() or []
+        allowed = {u.strip().lower() for u in (user_filter or "").split(",") if u.strip()}
+        out: list[SourceTrack] = []
+        for s in sessions:
+            item = s.get("NowPlayingItem") or {}
+            if (item.get("Type") or "").lower() != "audio":
+                continue
+            pstate = s.get("PlayState") or {}
+            if pstate.get("IsPaused"):
+                continue
+            uname = (s.get("UserName") or "").strip().lower()
+            if allowed and uname not in allowed:
+                continue
+            track = (item.get("Name") or "").strip()
+            artists = item.get("Artists") or []
+            artist = (artists[0] if artists else item.get("AlbumArtist") or "").strip()
+            album = (item.get("Album") or "").strip()
+            if not track or not artist:
+                continue
+            item_id = str(item.get("Id") or "")
+            dedupe = f"jellyfin:{item_id or normalize_scrobble_key(artist, track)}"
+            if dedupe == self._last_key:
+                continue
+            self._last_key = dedupe
+            out.append(
+                SourceTrack(
+                    track=track,
+                    artist=artist,
+                    album=album,
+                    artwork="",
+                    source="jellyfin",
+                    dedupe_key=f"{dedupe}:{int(time.time()) // 180}",
+                )
+            )
+        return out
+
+    def parse_webhook(self, payload: dict[str, Any], user_filter: str = "") -> Optional[SourceTrack]:
+        notif = (payload.get("NotificationType") or "").lower()
+        if notif and notif not in ("playbackstart", "playbackstop", "playbackprogress"):
+            return None
+        item_type = (payload.get("ItemType") or "").lower()
+        if item_type and item_type != "audio":
+            return None
+        allowed = {u.strip().lower() for u in (user_filter or "").split(",") if u.strip()}
+        uname = (payload.get("NotificationUsername") or payload.get("Username") or "").strip().lower()
+        if allowed and uname not in allowed:
+            return None
+        track = (payload.get("Name") or payload.get("Track") or "").strip()
+        artist = (payload.get("Artist") or payload.get("AlbumArtist") or "").strip()
+        album = (payload.get("Album") or "").strip()
+        if not track or not artist:
+            return None
+        item_id = str(payload.get("ItemId") or normalize_scrobble_key(artist, track))
+        return SourceTrack(
+            track=track,
+            artist=artist,
+            album=album,
+            artwork="",
+            source="jellyfin",
+            dedupe_key=f"jellyfin-wh:{item_id}:{int(time.time()) // 180}",
+        )
+
+
+class SubsonicSourceClient:
+    def __init__(self, http: Optional[requests.Session] = None) -> None:
+        self._http = http or requests.Session()
+        self._last_key: Optional[str] = None
+
+    def _auth_params(self, username: str, password: str) -> dict[str, str]:
+        import secrets as _sec
+
+        salt = _sec.token_hex(6)
+        token = hashlib.md5(f"{password}{salt}".encode("utf-8")).hexdigest()
+        return {
+            "u": username.strip(),
+            "t": token,
+            "s": salt,
+            "v": "1.16.1",
+            "c": "AirScrobble",
+            "f": "json",
+        }
+
+    def test_connection(self, url: str, username: str, password: str) -> tuple[bool, str]:
+        base = (url or "").strip().rstrip("/")
+        if not base or not username or not password:
+            return False, "Subsonic/Navidrome URL, username, and password are required."
+        r = self._http.get(
+            f"{base}/rest/ping.view",
+            params=self._auth_params(username, password),
+            timeout=10,
+        )
+        r.raise_for_status()
+        sub = r.json().get("subsonic-response") or {}
+        if sub.get("status") != "ok":
+            err = (sub.get("error") or {}).get("message") or "Authentication failed."
+            return False, err
+        server = sub.get("type") or "Subsonic"
+        return True, f"Connected to {server} (API {sub.get('version', '')})."
+
+    def poll_tracks(self, url: str, username: str, password: str) -> list[SourceTrack]:
+        base = (url or "").strip().rstrip("/")
+        if not base or not username or not password:
+            return []
+        r = self._http.get(
+            f"{base}/rest/getNowPlaying.view",
+            params=self._auth_params(username, password),
+            timeout=10,
+        )
+        r.raise_for_status()
+        sub = r.json().get("subsonic-response") or {}
+        if sub.get("status") != "ok":
+            return []
+        entries = (sub.get("nowPlaying") or {}).get("entry") or []
+        if isinstance(entries, dict):
+            entries = [entries]
+        out: list[SourceTrack] = []
+        target_user = username.strip().lower()
+        for e in entries:
+            if (e.get("username") or "").strip().lower() != target_user:
+                continue
+            track = (e.get("title") or "").strip()
+            artist = (e.get("artist") or "").strip()
+            album = (e.get("album") or "").strip()
+            if not track or not artist:
+                continue
+            tid = str(e.get("id") or normalize_scrobble_key(artist, track))
+            dedupe = f"subsonic:{tid}"
+            if dedupe == self._last_key:
+                continue
+            self._last_key = dedupe
+            out.append(
+                SourceTrack(
+                    track=track,
+                    artist=artist,
+                    album=album,
+                    artwork="",
+                    source="subsonic",
+                    dedupe_key=f"{dedupe}:{int(time.time()) // 180}",
+                )
+            )
+        return out
+
+
+class MalojaClient:
+    def __init__(self, http: Optional[requests.Session] = None) -> None:
+        self._http = http or requests.Session()
+
+    def test_connection(self, url: str, api_key: str) -> tuple[bool, str]:
+        base = (url or "").strip().rstrip("/")
+        if not base or not api_key:
+            return False, "Maloja URL and API key are required."
+        r = self._http.get(
+            f"{base}/apis/mlj_1/test",
+            params={"key": api_key.strip()},
+            timeout=10,
+        )
+        if r.status_code == 200:
+            return True, "Connected to Maloja."
+        return False, f"Maloja returned HTTP {r.status_code}."
+
+    def submit_scrobble(
+        self,
+        url: str,
+        api_key: str,
+        artist: str,
+        track: str,
+        album: str = "",
+        timestamp: Optional[int] = None,
+    ) -> tuple[bool, str]:
+        base = (url or "").strip().rstrip("/")
+        if not base or not api_key:
+            return False, "Maloja not configured"
+        payload: dict[str, Any] = {
+            "key": api_key.strip(),
+            "artist": artist,
+            "title": track,
+            "time": int(timestamp or time.time()),
+        }
+        if album:
+            payload["album"] = album
+        try:
+            r = self._http.post(
+                f"{base}/apis/mlj_1/newscrobble",
+                json=payload,
+                timeout=12,
+            )
+            if r.status_code in (200, 201):
+                return True, "Scrobbled to Maloja"
+            return False, f"Maloja HTTP {r.status_code}: {r.text[:120]}"
+        except Exception as exc:
+            return False, str(exc)
+
+
+def parse_webscrobbler_webhook(payload: dict[str, Any]) -> Optional[SourceTrack]:
+    event = (payload.get("eventName") or "").lower()
+    if event not in ("scrobble", "nowplaying", ""):
+        return None
+    data = payload.get("data") or payload
+    song = data.get("song") or data
+    parsed = song.get("parsed") or song
+    meta = song.get("metadata") or {}
+    track = (parsed.get("track") or "").strip()
+    artist = (parsed.get("artist") or "").strip()
+    album = (parsed.get("album") or "").strip()
+    artwork = (meta.get("trackArtUrl") or "").strip()
+    if not track or not artist:
+        return None
+    connector = ((song.get("connector") or {}).get("label") or "webscrobbler").strip().lower()
+    src_name = f"webscrobbler:{connector}" if connector != "webscrobbler" else "webscrobbler"
+    key = normalize_scrobble_key(artist, track)
+    return SourceTrack(
+        track=track,
+        artist=artist,
+        album=album,
+        artwork=artwork,
+        source=src_name,
+        dedupe_key=f"ws:{key}:{int(time.time()) // 180}",
+    )
+
+
 def lookup_itunes_artwork(artist: str, track: str) -> str:
     try:
         r = requests.get(
