@@ -1,15 +1,22 @@
 from __future__ import annotations
 
+import collections
 import csv
 import hmac
+import html
 import io
+import json
 import logging
 import os
 import secrets
+import shutil
+import sqlite3
+import tempfile
 import threading
 import time
 import urllib.parse
 from functools import wraps
+from pathlib import Path
 from typing import Optional
 
 from dotenv import load_dotenv
@@ -21,6 +28,7 @@ from flask import (
     render_template,
     request,
     session,
+    stream_with_context,
     url_for,
 )
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -35,11 +43,27 @@ DASHBOARD_USER = os.getenv("DASHBOARD_USERNAME", "admin")
 DASHBOARD_PASS = os.getenv("DASHBOARD_PASSWORD", "airscrobble")
 FLASK_SECRET = os.getenv("FLASK_SECRET_KEY", "change-me-to-something-random")
 
+_log_buffer: collections.deque = collections.deque(maxlen=300)
+
+
+class MemoryLogHandler(logging.Handler):
+    def emit(self, record: logging.LogRecord) -> None:
+        _log_buffer.append(
+            {
+                "time": time.strftime("%H:%M:%S", time.localtime(record.created)),
+                "level": record.levelname,
+                "logger": record.name,
+                "message": record.getMessage(),
+            }
+        )
+
+
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s  %(levelname)-5s  %(message)s",
     datefmt="%H:%M:%S",
 )
+logging.getLogger().addHandler(MemoryLogHandler())
 log = logging.getLogger("airscrobble")
 
 app = Flask(__name__)
@@ -49,6 +73,11 @@ app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
 _restart_event = threading.Event()
 _queue_wakeup = threading.Event()
+_skip_event = threading.Event()
+_state_cond = threading.Condition()
+_state_version = 0
+_workers_started = False
+_workers_lock = threading.Lock()
 _apple_client = sources.AppleMusicClient()
 _lastfm_client = sources.LastFmClient()
 _listenbrainz_client = sources.ListenBrainzClient()
@@ -57,9 +86,17 @@ _ytmusic_client = sources.YouTubeMusicClient()
 _spotify_player = spotify_worker.SpotifyPlayer()
 
 
+def notify_state_change() -> None:
+    global _state_version
+    with _state_cond:
+        _state_version += 1
+        _state_cond.notify_all()
+
+
 def signal_restart() -> None:
     _restart_event.set()
     _queue_wakeup.set()
+    notify_state_change()
 
 
 def login_required(fn):
@@ -120,6 +157,12 @@ def insights_page():
     return render_template("insights.html", active_nav="insights")
 
 
+@app.route("/logs")
+@login_required
+def logs_page():
+    return render_template("logs.html", active_nav="logs")
+
+
 @app.route("/settings")
 @login_required
 def settings_page():
@@ -141,19 +184,182 @@ def health():
     return "ok", 200
 
 
-@app.route("/api/status")
-@login_required
-def api_status():
+def _build_status_payload() -> dict:
     st = storage.db_get_status()
     cfg = storage.get_all_config()
     st["configured"] = storage.is_configured(cfg)
     st["source_mode"] = cfg.get("source_mode", "apple_music")
     st["spotify_mode"] = cfg.get("spotify_mode", "free_web")
+    st["sync_paused"] = cfg.get("sync_paused") == "1"
     st["stats"] = storage.queue_stats()
     st["stats"]["scrobbled_lastfm"] = storage.scrobble_count()
     st["token_health"] = storage.get_token_health()
     st["adblock_extensions"] = len(spotify_worker.discover_extensions())
-    return jsonify(st)
+    return st
+
+
+@app.route("/api/status")
+@login_required
+def api_status():
+    return jsonify(_build_status_payload())
+
+
+@app.route("/api/stream")
+@login_required
+def api_stream():
+    def generate():
+        last_ver = -1
+        while True:
+            with _state_cond:
+                if _state_version == last_ver:
+                    _state_cond.wait(timeout=15)
+                ver = _state_version
+            if ver != last_ver:
+                last_ver = ver
+                payload = {
+                    "status": _build_status_payload(),
+                    "queue": storage.list_queue(limit=50),
+                    "history": storage.list_history(limit=50),
+                }
+                yield f"data: {json.dumps(payload)}\n\n"
+            else:
+                yield ": keepalive\n\n"
+
+    return Response(
+        stream_with_context(generate()),
+        mimetype="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+@app.route("/api/logs")
+@login_required
+def api_logs():
+    level = request.args.get("level", "ALL").upper()
+    entries = list(_log_buffer)
+    if level != "ALL":
+        entries = [e for e in entries if e["level"] == level]
+    return jsonify({"items": entries[-200:]})
+
+
+@app.route("/api/control/pause", methods=["POST"])
+@login_required
+def api_control_pause():
+    data = request.json or {}
+    paused = bool(data.get("paused", storage.get_config("sync_paused") != "1"))
+    storage.set_config("sync_paused", "1" if paused else "0")
+    if paused:
+        _skip_event.set()
+        _spotify_player.pause()
+        storage.db_set_status("paused", detail="Syncing paused by user")
+    else:
+        _queue_wakeup.set()
+        storage.db_set_status("idle", detail="Listening for new tracks")
+    notify_state_change()
+    return jsonify({"ok": True, "paused": paused})
+
+
+@app.route("/api/control/skip", methods=["POST"])
+@login_required
+def api_control_skip():
+    _skip_event.set()
+    _queue_wakeup.set()
+    notify_state_change()
+    return jsonify({"ok": True})
+
+
+@app.route("/api/override", methods=["POST"])
+@login_required
+def api_override_track():
+    data = request.json or {}
+    track = str(data.get("track", "")).strip()
+    artist = str(data.get("artist", "")).strip()
+    sp_url = str(data.get("spotify_url", "")).strip()
+    item_id = data.get("item_id")
+    sp_id = spotify_worker.parse_track_id(sp_url)
+    if not track or not artist or not sp_id:
+        return jsonify({"ok": False, "error": "Provide a valid Spotify track URL."}), 400
+    norm_key = f"norm:{spotify_worker.normalize_text(artist)}::{spotify_worker.normalize_text(track)}"
+    uri = f"spotify:track:{sp_id}"
+    storage.save_spotify_cache(norm_key, sp_id, uri, is_manual=True)
+    if item_id:
+        storage.retry_queue_item(int(item_id))
+        _queue_wakeup.set()
+    notify_state_change()
+    return jsonify({"ok": True, "spotify_id": sp_id, "spotify_uri": uri})
+
+
+@app.route("/api/backup")
+@login_required
+def api_backup():
+    raw = storage.create_backup_bytes()
+    return Response(
+        raw,
+        mimetype="application/x-sqlite3",
+        headers={"Content-Disposition": "attachment; filename=airscrobble-backup.db"},
+    )
+
+
+@app.route("/api/restore", methods=["POST"])
+@login_required
+def api_restore():
+    f = request.files.get("file")
+    if not f:
+        return jsonify({"ok": False, "error": "Upload a .db backup file."}), 400
+    with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as tmp:
+        tmp_path = Path(tmp.name)
+        f.save(tmp_path)
+    try:
+        conn = sqlite3.connect(str(tmp_path))
+        tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        conn.close()
+        if "config" not in tables or "queue" not in tables:
+            return jsonify({"ok": False, "error": "File is not a valid AirScrobble database."}), 400
+        storage.DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(tmp_path, storage.DB_PATH)
+        storage.db_init()
+        signal_restart()
+        return jsonify({"ok": True})
+    except Exception as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+    finally:
+        try:
+            tmp_path.unlink()
+        except OSError:
+            pass
+
+
+@app.route("/badge.svg")
+def badge_svg():
+    expected = storage.get_config("badge_token")
+    provided = request.args.get("token", "").strip()
+    if not expected or not hmac.compare_digest(provided, expected):
+        return Response("unauthorized", status=401)
+    st = storage.db_get_status()
+    is_syncing = st.get("state") == "syncing" and st.get("track")
+    track = html.escape((st.get("track") or "Not playing")[:38])
+    artist = html.escape((st.get("artist") or "AirScrobble idle")[:44])
+    src_map = {
+        "apple_music": "Apple Music",
+        "lastfm": "Last.fm",
+        "listenbrainz": "ListenBrainz",
+        "webhook": "AirScrobble",
+    }
+    badge_label = html.escape(src_map.get(st.get("source") or "", "AirScrobble"))
+    dot_color = "#30D158" if is_syncing else "#6E6E73"
+    status_text = "NOW PLAYING" if is_syncing else "IDLE"
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="420" height="92" viewBox="0 0 420 92">'
+        '<rect width="420" height="92" rx="16" fill="#0D0D0F" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>'
+        '<rect x="16" y="18" width="56" height="56" rx="13" fill="#F33809"/>'
+        '<path transform="translate(16,18) scale(0.109375)" fill="#FFFBF2" d="M64 112H424L334 352C319 392 278 422 234 422C197 422 172 401 172 373C172 335 227 296 276 296C291 296 304 299 315 305L333 257C324 254 313 252 300 252H211C175 252 145 234 124 205H352C348 189 337 179 320 179H178C130 179 93 152 64 112Z"/>'
+        f'<circle cx="92" cy="27" r="4" fill="{dot_color}"/>'
+        f'<text x="102" y="31" fill="#A1A1A6" font-family="-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif" font-size="10" font-weight="600" letter-spacing="0.6">{status_text} · {badge_label}</text>'
+        f'<text x="88" y="54" fill="#F5F5F7" font-family="-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif" font-size="16" font-weight="700">{track}</text>'
+        f'<text x="88" y="73" fill="#A1A1A6" font-family="-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif" font-size="13" font-weight="400">{artist}</text>'
+        '</svg>'
+    )
+    return Response(svg, mimetype="image/svg+xml", headers={"Cache-Control": "no-cache, max-age=0"})
 
 
 @app.route("/api/queue")
@@ -220,6 +426,7 @@ def api_save_settings():
         "playback_length",
         "min_stream_seconds",
         "poll_interval",
+        "idle_sleep_minutes",
         "notify_webhook_url",
     )
     for key in editable:
@@ -957,6 +1164,7 @@ def source_poller_loop() -> None:
                         album=t.album,
                         artwork=t.artwork,
                         dedupe_key=t.dedupe_key,
+                        isrc=t.isrc,
                     ):
                         added += 1
                     ts = int(time.time()) - max(0, (len(tracks) - 1 - idx) * 60)
@@ -1016,6 +1224,7 @@ def source_poller_loop() -> None:
                         album=t.album,
                         artwork=t.artwork,
                         dedupe_key=t.dedupe_key,
+                        isrc=t.isrc,
                     ):
                         added += 1
             except Exception as exc:
@@ -1041,6 +1250,7 @@ def source_poller_loop() -> None:
                         album=t.album,
                         artwork=t.artwork,
                         dedupe_key=t.dedupe_key,
+                        isrc=t.isrc,
                     ):
                         added += 1
             except Exception as exc:
@@ -1049,19 +1259,29 @@ def source_poller_loop() -> None:
         if added > 0:
             log.info("Queued %d new track(s).", added)
             _queue_wakeup.set()
+            notify_state_change()
 
         _restart_event.wait(timeout=interval)
 
 
 def playback_worker_loop() -> None:
     backoff = 5
+    last_prune = 0.0
     while True:
         _restart_event.clear()
         cfg = storage.get_all_config()
         if not storage.is_configured(cfg):
             storage.db_set_status("not_configured", detail="Configure a music source and Spotify in Settings.")
+            notify_state_change()
             _restart_event.wait()
             continue
+
+        if (time.monotonic() - last_prune) > 86400:
+            try:
+                storage.prune_old_records(days=90)
+            except Exception:
+                pass
+            last_prune = time.monotonic()
 
         storage.reset_stale_playing()
         spotify_mode = cfg.get("spotify_mode", "free_web")
@@ -1071,40 +1291,73 @@ def playback_worker_loop() -> None:
             target_sec = min(180, max(30, int(cfg.get("min_stream_seconds", "42"))))
         except ValueError:
             target_sec = 42
+        try:
+            idle_sleep_min = max(0, int(cfg.get("idle_sleep_minutes", "20")))
+        except ValueError:
+            idle_sleep_min = 20
+
+        if idle_sleep_min > 0 and not storage.has_pending_tracks():
+            storage.db_set_status("sleeping", detail="Browser sleeping to save RAM until next track", target=target_sec)
+            notify_state_change()
+            while not _restart_event.is_set() and not storage.has_pending_tracks():
+                _queue_wakeup.wait(timeout=5)
+                _queue_wakeup.clear()
+            if _restart_event.is_set():
+                continue
 
         try:
             storage.db_set_status("starting", detail="Launching Spotify web session...")
+            notify_state_change()
             _spotify_player.launch()
             if not _spotify_player.is_alive():
                 msg = "Spotify session is logged out. Refresh sp_dc in Settings."
                 storage.db_set_status("error", error=msg)
+                notify_state_change()
                 sources.send_expiry_alert(notify_url, "Spotify", msg)
                 _restart_event.wait(timeout=60)
                 continue
 
             backoff = 5
+            last_activity = time.monotonic()
             storage.db_set_status("idle", detail="Listening for new tracks", target=target_sec)
+            notify_state_change()
 
             while not _restart_event.is_set():
                 if not _spotify_player.is_alive():
                     storage.db_set_status("error", error="Spotify browser session closed. Restarting...")
+                    notify_state_change()
                     break
+
+                if storage.get_config("sync_paused") == "1":
+                    _spotify_player.pause()
+                    storage.db_set_status("paused", detail="Syncing paused by user", target=target_sec)
+                    notify_state_change()
+                    _queue_wakeup.wait(timeout=5)
+                    _queue_wakeup.clear()
+                    continue
 
                 if sources.in_quiet_hours(cfg.get("quiet_hours_start", ""), cfg.get("quiet_hours_end", "")):
                     _spotify_player.pause()
                     storage.db_set_status("idle", detail="Paused during quiet hours", target=target_sec)
+                    notify_state_change()
                     _restart_event.wait(timeout=30)
                     continue
 
                 item = storage.claim_next_pending()
                 if not item:
+                    if idle_sleep_min > 0 and (time.monotonic() - last_activity) >= idle_sleep_min * 60:
+                        log.info("No playback for %dm. Sleeping browser to save RAM.", idle_sleep_min)
+                        break
                     _queue_wakeup.wait(timeout=4)
                     _queue_wakeup.clear()
                     continue
 
+                last_activity = time.monotonic()
+                _skip_event.clear()
                 track = item["track"]
                 artist = item["artist"]
                 source = item["source"]
+                isrc = item.get("isrc", "")
                 storage.db_set_status(
                     "syncing",
                     source=source,
@@ -1116,12 +1369,14 @@ def playback_worker_loop() -> None:
                     elapsed=0,
                     target=target_sec,
                 )
+                notify_state_change()
 
-                match = _spotify_player.search_track(track, artist)
+                match = _spotify_player.search_track(track, artist, isrc=isrc)
                 if not match:
-                    log.info("No Spotify match for %s — %s", track, artist)
-                    storage.finish_queue_item(item["id"], "skipped", error="No close match on Spotify")
+                    log.info("Not on Spotify (unreleased/local): %s — %s", track, artist)
+                    storage.finish_queue_item(item["id"], "unreleased", error="Not found on Spotify — click Map URL to override")
                     storage.db_set_status("idle", detail="Listening for new tracks", target=target_sec)
+                    notify_state_change()
                     continue
 
                 track_id, track_uri = match
@@ -1142,6 +1397,7 @@ def playback_worker_loop() -> None:
                             elapsed=target_sec,
                             target=target_sec,
                         )
+                        notify_state_change()
                         _restart_event.wait(timeout=target_sec)
 
                 if not ok:
@@ -1158,15 +1414,21 @@ def playback_worker_loop() -> None:
                             elapsed=sec,
                             target=goal,
                         )
+                        notify_state_change()
 
-                    ok = _spotify_player.play_track_free(
-                        track_id=track_id,
-                        target_seconds=target_sec,
-                        stop_event=_restart_event,
-                        on_progress=on_progress,
-                        full_track=full_track,
-                        has_next_fn=storage.has_pending_tracks,
-                    )
+                    for attempt in range(2):
+                        ok = _spotify_player.play_track_free(
+                            track_id=track_id,
+                            target_seconds=target_sec,
+                            stop_event=_restart_event,
+                            on_progress=on_progress,
+                            full_track=full_track,
+                            has_next_fn=storage.has_pending_tracks,
+                            skip_event=_skip_event,
+                        )
+                        if ok or _restart_event.is_set() or _skip_event.is_set():
+                            break
+                        log.warning("Playback attempt %d failed for %s — retrying.", attempt + 1, track)
 
                 if ok:
                     storage.finish_queue_item(item["id"], "synced", spotify_uri=track_uri)
@@ -1182,14 +1444,16 @@ def playback_worker_loop() -> None:
                 if not storage.list_queue(limit=1):
                     _spotify_player.pause()
                     storage.db_set_status("idle", detail="Listening for new tracks", target=target_sec)
+                notify_state_change()
 
         except Exception as exc:
             log.error("Playback worker error: %s", exc)
             storage.db_set_status("error", error=str(exc))
+            notify_state_change()
         finally:
             _spotify_player.shutdown()
 
-        if not _restart_event.is_set():
+        if not _restart_event.is_set() and not (idle_sleep_min > 0 and not storage.has_pending_tracks()):
             _restart_event.wait(timeout=backoff)
             backoff = min(backoff * 2, 120)
 
@@ -1211,11 +1475,24 @@ def playlist_sync_loop() -> None:
                 log.warning("Auto playlist sync failed for %s: %s", item["id"], exc)
 
 
+def start_background_workers() -> None:
+    global _workers_started
+    with _workers_lock:
+        if _workers_started:
+            return
+        _workers_started = True
+        storage.db_init()
+        threading.Thread(target=source_poller_loop, daemon=True, name="poller").start()
+        threading.Thread(target=playback_worker_loop, daemon=True, name="player").start()
+        threading.Thread(target=playlist_sync_loop, daemon=True, name="playlists").start()
+
+
+if os.getenv("AIRSCROBBLE_START_WORKERS") == "1":
+    start_background_workers()
+
+
 def main() -> None:
-    storage.db_init()
-    threading.Thread(target=source_poller_loop, daemon=True, name="poller").start()
-    threading.Thread(target=playback_worker_loop, daemon=True, name="player").start()
-    threading.Thread(target=playlist_sync_loop, daemon=True, name="playlists").start()
+    start_background_workers()
     log.info("AirScrobble listening on http://0.0.0.0:5000")
     app.run(host="0.0.0.0", port=5000, debug=False)
 

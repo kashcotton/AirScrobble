@@ -361,10 +361,28 @@ class SpotifyPlayer:
             return self._access_token
         return self._get_client_credentials_token() or self._access_token
 
-    def search_track(self, title: str, artist: str) -> Optional[tuple[str, str]]:
-        key = (normalize_text(title), normalize_text(artist))
+    def search_track(self, title: str, artist: str, isrc: str = "") -> Optional[tuple[str, str]]:
+        norm_title = normalize_text(title)
+        norm_artist = normalize_text(artist)
+        norm_key = f"norm:{norm_artist}::{norm_title}"
+        clean_isrc = (isrc or "").strip().upper()
+        isrc_key = f"isrc:{clean_isrc}" if clean_isrc else ""
+
+        cached = storage.get_spotify_cache([norm_key, isrc_key])
+        if cached:
+            return cached
+
+        key = (norm_title, norm_artist)
         if key in self._track_cache:
             return self._track_cache[key]
+
+        if clean_isrc:
+            isrc_hit = self.search_by_isrc(clean_isrc)
+            if isrc_hit:
+                self._track_cache[key] = isrc_hit
+                storage.save_spotify_cache(isrc_key, isrc_hit[0], isrc_hit[1])
+                storage.save_spotify_cache(norm_key, isrc_hit[0], isrc_hit[1])
+                return isrc_hit
 
         token = self.get_search_token()
         if not token:
@@ -410,6 +428,9 @@ class SpotifyPlayer:
             if len(self._track_cache) >= 500:
                 self._track_cache.clear()
             self._track_cache[key] = (best_id, best_uri)
+            storage.save_spotify_cache(norm_key, best_id, best_uri)
+            if isrc_key:
+                storage.save_spotify_cache(isrc_key, best_id, best_uri)
             return best_id, best_uri
         return None
 
@@ -492,6 +513,7 @@ class SpotifyPlayer:
         on_progress: Optional[Callable[[int, int, str], None]] = None,
         full_track: bool = True,
         has_next_fn: Optional[Callable[[], bool]] = None,
+        skip_event: Optional[threading.Event] = None,
     ) -> bool:
         if not self._page:
             return False
@@ -518,6 +540,9 @@ class SpotifyPlayer:
             stalled_ticks = 0
 
             while not stop_event.is_set():
+                if skip_event and skip_event.is_set():
+                    skip_event.clear()
+                    return True
                 if self._is_playing_ad():
                     if on_progress:
                         on_progress(played_seconds, track_duration or target_seconds, "Waiting for ad")

@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}AirScrobble{% endblock %}</title>
   <meta name="theme-color" content="#000000">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='logo.svg') }}">
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='logo.svg') }}">
   <script src="https://cdn.tailwindcss.com"></script>
@@ -136,6 +139,7 @@
           <a href="/library" class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors {% if active_nav == 'library' %}bg-white/15 text-[#F5F5F7]{% else %}text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]{% endif %}">Library</a>
           <a href="/blends" class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors {% if active_nav == 'blends' %}bg-white/15 text-[#F5F5F7]{% else %}text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]{% endif %}">Playlists &amp; Blends</a>
           <a href="/insights" class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors {% if active_nav == 'insights' %}bg-white/15 text-[#F5F5F7]{% else %}text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]{% endif %}">Insights</a>
+          <a href="/logs" class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors {% if active_nav == 'logs' %}bg-white/15 text-[#F5F5F7]{% else %}text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]{% endif %}">Logs</a>
           <a href="/settings" class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors {% if active_nav == 'settings' %}bg-white/15 text-[#F5F5F7]{% else %}text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]{% endif %}">Settings</a>
         </nav>
       </div>

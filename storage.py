@@ -4,6 +4,7 @@ import json
 import os
 import secrets
 import sqlite3
+import tempfile
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -41,7 +42,10 @@ ENV_MAP = {
     "playback_length": "PLAYBACK_LENGTH",
     "min_stream_seconds": "MIN_STREAM_SECONDS",
     "poll_interval": "POLL_INTERVAL_SECONDS",
+    "idle_sleep_minutes": "IDLE_SLEEP_MINUTES",
+    "sync_paused": "SYNC_PAUSED",
     "webhook_token": "WEBHOOK_TOKEN",
+    "badge_token": "BADGE_TOKEN",
     "notify_webhook_url": "NOTIFY_WEBHOOK_URL",
 }
 
@@ -58,6 +62,8 @@ DEFAULTS = {
     "playback_length": "full",
     "min_stream_seconds": "42",
     "poll_interval": "15",
+    "idle_sleep_minutes": "20",
+    "sync_paused": "0",
 }
 
 
@@ -133,6 +139,7 @@ def db_init() -> None:
                 artist      TEXT NOT NULL,
                 album       TEXT NOT NULL DEFAULT '',
                 artwork     TEXT NOT NULL DEFAULT '',
+                isrc        TEXT NOT NULL DEFAULT '',
                 dedupe_key  TEXT NOT NULL DEFAULT '',
                 status      TEXT NOT NULL DEFAULT 'pending',
                 spotify_uri TEXT,
@@ -144,6 +151,20 @@ def db_init() -> None:
         )
         conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_queue_status ON queue(status, id)"
+        )
+        q_cols = {row["name"] for row in conn.execute("PRAGMA table_info(queue)")}
+        if "isrc" not in q_cols:
+            conn.execute("ALTER TABLE queue ADD COLUMN isrc TEXT NOT NULL DEFAULT ''")
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS spotify_cache (
+                cache_key   TEXT PRIMARY KEY,
+                spotify_id  TEXT NOT NULL,
+                spotify_uri TEXT NOT NULL,
+                is_manual   INTEGER NOT NULL DEFAULT 0,
+                updated_at  TEXT NOT NULL
+            )
+            """
         )
         conn.execute(
             """
@@ -259,16 +280,17 @@ def db_init() -> None:
         conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_library_flags ON library_tracks(in_spotify, in_apple)"
         )
-        existing_token = conn.execute(
-            "SELECT value FROM config WHERE key = 'webhook_token'"
-        ).fetchone()
-        if not existing_token or not existing_token["value"]:
-            token = os.getenv("WEBHOOK_TOKEN") or secrets.token_hex(20)
-            conn.execute(
-                "INSERT INTO config (key, value) VALUES ('webhook_token', ?) "
-                "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-                (token,),
-            )
+        for token_key, env_name in (("webhook_token", "WEBHOOK_TOKEN"), ("badge_token", "BADGE_TOKEN")):
+            existing_token = conn.execute(
+                "SELECT value FROM config WHERE key = ?", (token_key,)
+            ).fetchone()
+            if not existing_token or not existing_token["value"]:
+                token = os.getenv(env_name) or secrets.token_hex(20)
+                conn.execute(
+                    "INSERT INTO config (key, value) VALUES (?, ?) "
+                    "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                    (token_key, token),
+                )
 
 
 def get_config(key: str, default: str = "") -> str:
@@ -455,6 +477,7 @@ def enqueue_track(
     album: str = "",
     artwork: str = "",
     dedupe_key: str = "",
+    isrc: str = "",
 ) -> Optional[int]:
     track = track.strip()
     artist = artist.strip()
@@ -471,10 +494,10 @@ def enqueue_track(
                 return None
         cur = conn.execute(
             """
-            INSERT INTO queue (source, track, artist, album, artwork, dedupe_key, status, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)
+            INSERT INTO queue (source, track, artist, album, artwork, isrc, dedupe_key, status, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)
             """,
-            (source, track, artist, album.strip(), artwork.strip(), dedupe_key, now, now),
+            (source, track, artist, album.strip(), artwork.strip(), isrc.strip().upper(), dedupe_key, now, now),
         )
         return int(cur.lastrowid)
 
@@ -558,7 +581,7 @@ def list_queue(limit: int = 50) -> list[dict[str, Any]]:
 def list_history(limit: int = 40) -> list[dict[str, Any]]:
     with connect_db() as conn:
         rows = conn.execute(
-            "SELECT * FROM queue WHERE status IN ('synced', 'skipped', 'failed') "
+            "SELECT * FROM queue WHERE status IN ('synced', 'skipped', 'unreleased', 'failed') "
             "ORDER BY id DESC LIMIT ?",
             (limit,),
         ).fetchall()
@@ -1019,6 +1042,73 @@ def update_library_artwork(norm_key: str, artwork_url: str) -> None:
             "UPDATE library_tracks SET artwork = ? WHERE norm_key = ? AND artwork = ''",
             (artwork_url, norm_key),
         )
+
+
+def get_spotify_cache(keys: list[str]) -> Optional[tuple[str, str]]:
+    clean = [k for k in keys if k]
+    if not clean:
+        return None
+    with connect_db() as conn:
+        for k in clean:
+            row = conn.execute(
+                "SELECT spotify_id, spotify_uri FROM spotify_cache WHERE cache_key = ?",
+                (k,),
+            ).fetchone()
+            if row:
+                return str(row["spotify_id"]), str(row["spotify_uri"])
+    return None
+
+
+def save_spotify_cache(
+    cache_key: str,
+    spotify_id: str,
+    spotify_uri: str,
+    is_manual: bool = False,
+) -> None:
+    if not cache_key or not spotify_id or not spotify_uri:
+        return
+    with connect_db() as conn:
+        conn.execute(
+            """
+            INSERT INTO spotify_cache (cache_key, spotify_id, spotify_uri, is_manual, updated_at)
+            VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(cache_key) DO UPDATE SET
+                spotify_id = excluded.spotify_id,
+                spotify_uri = excluded.spotify_uri,
+                is_manual = MAX(spotify_cache.is_manual, excluded.is_manual),
+                updated_at = excluded.updated_at
+            """,
+            (cache_key, spotify_id, spotify_uri, 1 if is_manual else 0, utc_now()),
+        )
+
+
+def prune_old_records(days: int = 90) -> int:
+    cutoff = datetime.fromtimestamp(
+        datetime.now(timezone.utc).timestamp() - days * 86400, tz=timezone.utc
+    ).isoformat()
+    with connect_db() as conn:
+        cur1 = conn.execute("DELETE FROM seen_tracks WHERE first_seen < ?", (cutoff,))
+        cur2 = conn.execute("DELETE FROM scrobble_log WHERE created_at < ?", (cutoff,))
+        return int(cur1.rowcount + cur2.rowcount)
+
+
+def create_backup_bytes() -> bytes:
+    with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as tmp:
+        tmp_path = Path(tmp.name)
+    try:
+        src = sqlite3.connect(str(DB_PATH), timeout=10)
+        dst = sqlite3.connect(str(tmp_path))
+        try:
+            src.backup(dst)
+        finally:
+            dst.close()
+            src.close()
+        return tmp_path.read_bytes()
+    finally:
+        try:
+            tmp_path.unlink()
+        except OSError:
+            pass
 
 
 def library_stats() -> dict[str, int]:

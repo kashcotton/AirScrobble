@@ -328,6 +328,33 @@ class AirScrobbleTests(unittest.TestCase):
         )
         self.assertTrue(ok_koito)
 
+    def test_persistent_cache_override_badge_and_backup(self):
+        client = app.app.test_client()
+        self.assertEqual(client.get("/badge.svg").status_code, 401)
+        badge_tok = storage.get_config("badge_token")
+        svg_res = client.get(f"/badge.svg?token={badge_tok}")
+        self.assertEqual(svg_res.status_code, 200)
+        self.assertIn(b"<svg", svg_res.data)
+
+        with client.session_transaction() as sess:
+            sess["authed"] = True
+        ov = client.post(
+            "/api/override",
+            json={
+                "track": "Unreleased Track",
+                "artist": "Custom Artist",
+                "spotify_url": "https://open.spotify.com/track/7eqoqGkKwgOaWNNHx90uEZ",
+            },
+        )
+        self.assertEqual(ov.status_code, 200)
+        cached = storage.get_spotify_cache(["norm:custom artist::unreleased track"])
+        self.assertEqual(cached, ("7eqoqGkKwgOaWNNHx90uEZ", "spotify:track:7eqoqGkKwgOaWNNHx90uEZ"))
+
+        pause_res = client.post("/api/control/pause", json={"paused": True})
+        self.assertTrue(pause_res.json["paused"])
+        self.assertEqual(client.get("/api/logs").status_code, 200)
+        self.assertGreater(len(storage.create_backup_bytes()), 1000)
+
     def test_spotify_scoring_and_parsers(self):
         good = {"name": "Nights", "artists": [{"name": "Frank Ocean"}]}
         bad = {"name": "Nights (Karaoke Tribute)", "artists": [{"name": "Cover Band"}]}

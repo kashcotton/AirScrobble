@@ -15,4 +15,5 @@ sleep 1
 pactl load-module module-null-sink sink_name=virtual_output sink_properties=device.description=VirtualOutput 2>/dev/null || true
 pactl set-default-sink virtual_output 2>/dev/null || true
 
-exec python3 app.py
+export AIRSCROBBLE_START_WORKERS=1
+exec gunicorn --workers 1 --threads 8 --bind 0.0.0.0:5000 --timeout 120 --access-logfile - app:app

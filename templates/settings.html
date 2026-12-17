@@ -212,7 +212,7 @@
           <option value="fast" {% if config.playback_length == 'fast' %}selected{% endif %}>Fast sync (Minimum stream seconds only)</option>
         </select>
       </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div>
           <label class="block text-xs font-medium text-[#A1A1A6] mb-1.5">Minimum stream seconds (30–180)</label>
           <input type="number" name="min_stream_seconds" value="{{ config.min_stream_seconds or 42 }}" min="30" max="180" class="field tabular">
@@ -220,6 +220,10 @@
         <div>
           <label class="block text-xs font-medium text-[#A1A1A6] mb-1.5">Poll interval seconds (5–300)</label>
           <input type="number" name="poll_interval" value="{{ config.poll_interval or 15 }}" min="5" max="300" class="field tabular">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-[#A1A1A6] mb-1.5">Idle Chrome sleep minutes (0 = off)</label>
+          <input type="number" name="idle_sleep_minutes" value="{{ config.idle_sleep_minutes or 20 }}" min="0" max="1440" class="field tabular">
         </div>
       </div>
       <div>
@@ -247,6 +251,26 @@
           <button type="button" id="copy-webhook-btn" class="btn-secondary shrink-0">Copy</button>
         </div>
         <p class="text-xs text-[#6E6E73]">Use <code class="font-mono text-[#A1A1A6]">Authorization: Bearer &lt;token&gt;</code> with <code class="font-mono text-[#A1A1A6]">POST /api/scrobble</code> or <code class="font-mono text-[#A1A1A6]">POST /api/convert</code>.</p>
+      </div>
+      <div class="pt-3 border-t border-white/[0.08] space-y-2">
+        <label class="block text-xs font-medium text-[#A1A1A6]">Live "Now Playing" SVG Badge (GitHub README / Website)</label>
+        <div class="flex items-center gap-2">
+          <input id="badge-md" type="text" readonly value="" class="field font-mono text-xs">
+          <button type="button" id="copy-badge-btn" class="btn-secondary shrink-0">Copy</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel p-6 space-y-4">
+      <h2 class="text-[15px] font-semibold">Backup &amp; Restore Database</h2>
+      <p class="text-xs text-[#A1A1A6]">Download a consistent SQLite backup of your settings, unified library, synced playlists, and listening insights — or restore on a new server.</p>
+      <div class="flex flex-wrap items-center gap-3">
+        <a href="/api/backup" class="btn-secondary">Download Backup (.db)</a>
+        <label class="btn-secondary cursor-pointer">
+          <span>Restore Backup (.db)</span>
+          <input type="file" id="restore-file" accept=".db" class="hidden">
+        </label>
+        <span id="restore-msg" class="text-xs font-medium"></span>
       </div>
     </section>
 
@@ -456,6 +480,31 @@ $('copy-webhook-btn').addEventListener('click', async () => {
   await navigator.clipboard.writeText($('webhook-token').value);
   $('copy-webhook-btn').textContent = 'Copied';
   setTimeout(() => $('copy-webhook-btn').textContent = 'Copy', 1500);
+});
+
+const badgeToken = '{{ config.badge_token }}';
+if ($('badge-md') && badgeToken) {
+  $('badge-md').value = '![Now Playing](' + location.origin + '/badge.svg?token=' + badgeToken + ')';
+}
+$('copy-badge-btn').addEventListener('click', async () => {
+  await navigator.clipboard.writeText($('badge-md').value);
+  $('copy-badge-btn').textContent = 'Copied';
+  setTimeout(() => $('copy-badge-btn').textContent = 'Copy', 1500);
+});
+
+$('restore-file').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const msg = $('restore-msg');
+  msg.textContent = 'Restoring...';
+  msg.className = 'text-xs font-medium text-[#A1A1A6]';
+  const fd = new FormData();
+  fd.append('file', file);
+  const r = await fetch('/api/restore', { method: 'POST', body: fd });
+  const j = await r.json();
+  msg.textContent = j.ok ? 'Database restored. Reloading...' : (j.error || 'Restore failed.');
+  msg.className = 'text-xs font-medium ' + (j.ok ? 'text-[#30D158]' : 'text-red-400');
+  if (j.ok) setTimeout(() => location.reload(), 1200);
 });
 </script>
 {% endblock %}

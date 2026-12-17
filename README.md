@@ -51,6 +51,8 @@ Spotify does not offer an API for importing external listening history, its play
 | **ListenBrainz, Koito & Maloja** | 100% free ListenBrainz-compatible inbound sync and outbound scrobbling with custom API URL support (`LISTENBRAINZ_URL`) for self-hosted servers like **Koito** and **Maloja**. |
 | **Private Insights & Export** | Built-in local analytics (7d / 30d / all-time top artists, top tracks, active streak, match accuracy) with 1-click CSV and JSON history export. |
 | **Ignore Filters & Quiet Hours** | Exclude ambient/sleep artists or keywords (e.g. *White Noise, Rain Sounds*) and pause Spotify syncing during quiet hours so background audio never pollutes your Blends or Discord status. |
+| **ISRC-First Matching & Overrides** | Matches tracks via persistent SQLite cache → exact Spotify ISRC lookup → scored title/artist fallback, plus 1-click custom Spotify URL override mapping for unreleased or alternate-titled tracks. |
+| **Performance & Ops** | Runs on Gunicorn WSGI with real-time Server-Sent Events (`/api/stream`), automatic Idle Chrome Sleep mode (~45 MB idle RAM on Pi 5), live in-app Logs (`/logs`), global Pause/Skip controls, 1-click SQLite Backup & Restore, PWA installability, and an embeddable Live "Now Playing" SVG Badge (`/badge.svg`). |
 
 <p align="center">
   <img src="docs/screenshots/library.png" alt="AirScrobble Unified Music Library" width="100%">

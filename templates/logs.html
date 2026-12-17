@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Live Logs — AirScrobble{% endblock %}
+
+{% block content %}
+<div class="space-y-5">
+  <div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-bold tracking-[-0.03em]">Live Worker Logs</h1>
+      <p class="text-[13px] text-[#A1A1A6] mt-1">Real-time container diagnostics for source polling, Spotify playback, playlists, and scrobblers.</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <select id="log-level" class="field !w-auto text-xs py-1.5">
+        <option value="ALL">All Levels</option>
+        <option value="INFO">INFO</option>
+        <option value="WARNING">WARNING</option>
+        <option value="ERROR">ERROR</option>
+      </select>
+      <button type="button" id="copy-logs-btn" class="btn-secondary">Copy Logs</button>
+      <button type="button" id="refresh-logs-btn" class="btn-primary !py-1.5 !px-4 !text-xs">Refresh</button>
+    </div>
+  </div>
+
+  <div class="panel overflow-hidden">
+    <div id="log-container" class="p-4 font-mono text-xs leading-relaxed max-h-[68vh] overflow-y-auto space-y-1 bg-[#0A0A0C]">
+      <div class="text-[#6E6E73]">Loading logs...</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let latestLines = [];
+
+function escapeHtml(s) {
+  return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+async function loadLogs() {
+  const lvl = $('log-level').value;
+  const res = await fetch('/api/logs?level=' + encodeURIComponent(lvl));
+  if (res.status === 401) { location.href = '/login'; return; }
+  const data = await res.json();
+  const items = data.items || [];
+  latestLines = items.map(e => `${e.time} [${e.level}] ${e.logger}: ${e.message}`);
+  const el = $('log-container');
+  if (!items.length) {
+    el.innerHTML = '<div class="text-[#6E6E73]">No log entries matching this level yet.</div>';
+    return;
+  }
+  const colors = {
+    ERROR: 'text-red-400',
+    WARNING: 'text-amber-300',
+    INFO: 'text-[#D1D1D6]',
+  };
+  el.innerHTML = items.map(e => `
+    <div class="flex gap-2.5 ${colors[e.level] || 'text-[#D1D1D6]'}">
+      <span class="text-[#6E6E73] shrink-0 tabular">${escapeHtml(e.time)}</span>
+      <span class="font-semibold shrink-0 w-16">${escapeHtml(e.level)}</span>
+      <span class="break-all">${escapeHtml(e.message)}</span>
+    </div>
+  `).join('');
+  el.scrollTop = el.scrollHeight;
+}
+
+$('log-level').addEventListener('change', loadLogs);
+$('refresh-logs-btn').addEventListener('click', loadLogs);
+$('copy-logs-btn').addEventListener('click', async () => {
+  await navigator.clipboard.writeText(latestLines.join('\n'));
+  $('copy-logs-btn').textContent = 'Copied';
+  setTimeout(() => $('copy-logs-btn').textContent = 'Copy Logs', 1500);
+});
+
+loadLogs();
+setInterval(loadLogs, 4000);
+</script>
+{% endblock %}

@@ -31,6 +31,7 @@ class SourceTrack:
     artwork: str = ""
     source: str = "apple_music"
     dedupe_key: str = ""
+    isrc: str = ""
 
 
 class TokenExpiredError(RuntimeError):
@@ -206,6 +207,7 @@ class AppleMusicClient:
                     artwork=_format_apple_artwork(attrs.get("artwork")),
                     source="apple_music",
                     dedupe_key=f"am:{item_id}",
+                    isrc=(attrs.get("isrc") or "").strip().upper(),
                 )
             )
         return tracks
@@ -1027,6 +1029,7 @@ class ListenBrainzClient:
                         and not storage.was_recently_scrobbled(norm_key, window_seconds=900)
                     ):
                         self._last_now_playing_key = np_key
+                        add_info = meta.get("additional_info") or {}
                         results.append(
                             SourceTrack(
                                 track=track_name,
@@ -1034,6 +1037,7 @@ class ListenBrainzClient:
                                 album=(meta.get("release_name") or "").strip(),
                                 source="listenbrainz",
                                 dedupe_key=f"lb:np:{int(time.time() // 60)}:{artist_name.lower()}:{track_name.lower()}",
+                                isrc=(add_info.get("isrc") or "").strip().upper(),
                             )
                         )
                 else:
@@ -1069,6 +1073,7 @@ class ListenBrainzClient:
                             and not storage.is_seen("listenbrainz", dkey)
                             and not storage.was_recently_scrobbled(norm_key, window_seconds=900)
                         ):
+                            add_info = meta.get("additional_info") or {}
                             caught_up.append(
                                 SourceTrack(
                                     track=track_name,
@@ -1076,6 +1081,7 @@ class ListenBrainzClient:
                                     album=(meta.get("release_name") or "").strip(),
                                     source="listenbrainz",
                                     dedupe_key=dkey,
+                                    isrc=(add_info.get("isrc") or "").strip().upper(),
                                 )
                             )
                     if keys_to_mark:
