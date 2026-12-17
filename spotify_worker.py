@@ -1087,16 +1087,31 @@ class SpotifyPlayer:
                 """() => {
                     const main = document.querySelector('main') || document;
                     const h1 = main.querySelector('h1');
-                    const img = main.querySelector('img[src*="i.scdn.co"], img[src*="blend-playlist-covers"], img[src*="mosaic.scdn.co"]');
+                    const img = main.querySelector('img[data-testid="playlist-image"], img[src*="blend-playlist-covers"], img[src*="i.scdn.co"], img[src*="mosaic.scdn.co"]');
+                    const ogImg = document.querySelector('meta[property="og:image"]');
+                    const ogDesc = document.querySelector('meta[name="description"], meta[property="og:description"]');
+                    let desc = '';
+                    if (h1 && h1.parentElement) {
+                        const sibs = Array.from(h1.parentElement.querySelectorAll('span, p, div'));
+                        for (const el of sibs) {
+                            const txt = (el.textContent || '').trim();
+                            if (txt && txt !== (h1.textContent || '').trim() && txt.length > 12 && txt.length < 240 && !txt.includes('•')) {
+                                desc = txt;
+                                break;
+                            }
+                        }
+                    }
+                    if (!desc && ogDesc) desc = (ogDesc.getAttribute('content') || '').trim();
                     return {
                         name: h1 ? h1.textContent.trim() : 'Spotify Playlist',
-                        cover_url: img ? (img.getAttribute('src') || '') : '',
+                        description: desc,
+                        cover_url: (img ? (img.getAttribute('src') || '') : '') || (ogImg ? (ogImg.getAttribute('content') || '') : ''),
                     };
                 }"""
             )
             stale_passes = 0
             tab.mouse.move(640, 460)
-            for _ in range(28):
+            for _ in range(40):
                 batch = tab.evaluate(
                     """() => {
                         const out = [];
@@ -1106,9 +1121,13 @@ class SpotifyPlayer:
                             if (!link) continue;
                             const m = (link.getAttribute('href') || '').match(/\\/track\\/([A-Za-z0-9]{22})/);
                             if (!m) continue;
-                            const artists = Array.from(row.querySelectorAll('a[href*="/artist/"]'))
+                            let artists = Array.from(row.querySelectorAll('a[href*="/artist/"]'))
                                 .map(a => (a.textContent || '').trim())
                                 .filter(Boolean);
+                            if (!artists.length) {
+                                const sub = link.parentElement ? link.parentElement.querySelector('span:last-child') : null;
+                                if (sub && sub.textContent) artists = [sub.textContent.trim()];
+                            }
                             const img = row.querySelector('img');
                             out.push({
                                 spotify_id: m[1],
@@ -1118,7 +1137,8 @@ class SpotifyPlayer:
                             });
                         }
                         if (rows.length) {
-                            rows[rows.length - 1].scrollIntoView({ block: 'end' });
+                            const stepIdx = Math.min(rows.length - 1, Math.max(0, Math.floor(rows.length * 0.65)));
+                            rows[stepIdx].scrollIntoView({ block: 'start' });
                         }
                         return out;
                     }"""
@@ -1139,11 +1159,11 @@ class SpotifyPlayer:
                                 + urllib.parse.urlencode({"term": f"{row['artist']} {row['track']}"}),
                             },
                         )
-                tab.mouse.wheel(0, 900)
-                time.sleep(0.45)
+                tab.mouse.wheel(0, 420)
+                time.sleep(0.35)
                 if len(seen_map) == prev_count:
                     stale_passes += 1
-                    if stale_passes >= 3:
+                    if stale_passes >= 4:
                         break
                 else:
                     stale_passes = 0
@@ -1154,7 +1174,7 @@ class SpotifyPlayer:
             log.info("Fetched playlist %s via Spotify Web UI (%d tracks).", playlist_id, len(tracks))
             return {
                 "name": (meta or {}).get("name") or "Spotify Playlist",
-                "description": "",
+                "description": (meta or {}).get("description") or "",
                 "cover_url": (meta or {}).get("cover_url") or "",
                 "snapshot_id": snap,
                 "tracks": tracks,

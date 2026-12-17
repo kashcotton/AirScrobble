@@ -215,7 +215,7 @@ class AppleMusicClient:
     def _request_recent(self, dev_token: str, user_token: str, limit: int) -> requests.Response:
         return self._http.get(
             f"{APPLE_API_BASE}/me/recent/played/tracks",
-            params={"limit": limit},
+            params={"limit": limit, "types": "songs,library-songs"},
             headers={
                 "Authorization": f"Bearer {dev_token}",
                 "Music-User-Token": user_token,
