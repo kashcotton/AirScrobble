@@ -72,6 +72,7 @@ class AppleMusicClient:
         self._http = http or requests.Session()
         self._cached_dev_token: Optional[str] = None
         self._cached_dev_exp: float = 0.0
+        self._cached_storefront: Optional[str] = None
         self._last_head_key: Optional[str] = None
         self._last_window_keys: list[str] = []
 
@@ -268,6 +269,267 @@ class AppleMusicClient:
             return {"ok": False, "error": str(exc)}
         except Exception as exc:
             return {"ok": False, "error": str(exc)}
+
+    def _apple_headers(self, dev_token: str, user_token: str) -> dict[str, str]:
+        return {
+            "Authorization": f"Bearer {dev_token}",
+            "Music-User-Token": user_token,
+            "Origin": APPLE_WEB_BASE,
+            "Referer": f"{APPLE_WEB_BASE}/",
+            "Content-Type": "application/json",
+        }
+
+    def get_storefront(self, cfg: dict[str, str]) -> str:
+        if self._cached_storefront:
+            return self._cached_storefront
+        user_token = cfg.get("apple_user_token", "").strip()
+        if not user_token:
+            return "us"
+        dev_token = self.get_developer_token(cfg)
+        try:
+            r = self._http.get(
+                f"{APPLE_API_BASE}/me/storefront",
+                headers=self._apple_headers(dev_token, user_token),
+                timeout=10,
+            )
+            if r.status_code == 200:
+                items = r.json().get("data", [])
+                if items and items[0].get("id"):
+                    self._cached_storefront = str(items[0]["id"]).lower()
+                    return self._cached_storefront
+        except Exception:
+            pass
+        return "us"
+
+    def lookup_isrc_batch(
+        self,
+        cfg: dict[str, str],
+        storefront: str,
+        isrcs: list[str],
+    ) -> dict[str, str]:
+        user_token = cfg.get("apple_user_token", "").strip()
+        dev_token = self.get_developer_token(cfg)
+        headers = self._apple_headers(dev_token, user_token)
+        found: dict[str, str] = {}
+        unique = [i for i in dict.fromkeys(isrcs) if i]
+        for start in range(0, len(unique), 25):
+            chunk = unique[start : start + 25]
+            try:
+                r = self._http.get(
+                    f"{APPLE_API_BASE}/catalog/{storefront}/songs",
+                    params={"filter[isrc]": ",".join(chunk)},
+                    headers=headers,
+                    timeout=15,
+                )
+                if r.status_code != 200:
+                    continue
+                for item in r.json().get("data", []):
+                    isrc = ((item.get("attributes") or {}).get("isrc") or "").strip().upper()
+                    song_id = str(item.get("id") or "")
+                    if isrc and song_id and isrc not in found:
+                        found[isrc] = song_id
+            except Exception as exc:
+                log.warning("Apple ISRC lookup failed: %s", exc)
+        return found
+
+    def search_catalog_song(
+        self,
+        cfg: dict[str, str],
+        storefront: str,
+        title: str,
+        artist: str,
+    ) -> Optional[str]:
+        user_token = cfg.get("apple_user_token", "").strip()
+        dev_token = self.get_developer_token(cfg)
+        target_norm = normalize_scrobble_key(artist, title)
+        try:
+            r = self._http.get(
+                f"{APPLE_API_BASE}/catalog/{storefront}/search",
+                params={"types": "songs", "term": f"{artist} {title}", "limit": 5},
+                headers=self._apple_headers(dev_token, user_token),
+                timeout=12,
+            )
+            if r.status_code != 200:
+                return None
+            songs = (r.json().get("results") or {}).get("songs", {}).get("data", [])
+            for item in songs:
+                attrs = item.get("attributes") or {}
+                cand_norm = normalize_scrobble_key(attrs.get("artistName", ""), attrs.get("name", ""))
+                if cand_norm == target_norm:
+                    return str(item.get("id"))
+            if songs:
+                return str(songs[0].get("id"))
+        except Exception as exc:
+            log.warning("Apple catalog search failed: %s", exc)
+        return None
+
+    def resolve_spotify_tracks(
+        self,
+        cfg: dict[str, str],
+        spotify_tracks: list[dict[str, str]],
+    ) -> list[str]:
+        storefront = self.get_storefront(cfg)
+        cached = storage.get_cached_apple_ids([t.get("spotify_id", "") for t in spotify_tracks])
+        missing_isrcs = [
+            t.get("isrc", "")
+            for t in spotify_tracks
+            if t.get("spotify_id", "") not in cached and t.get("isrc")
+        ]
+        isrc_map = self.lookup_isrc_batch(cfg, storefront, missing_isrcs) if missing_isrcs else {}
+
+        resolved: list[str] = []
+        seen_ids: set[str] = set()
+        new_cache: dict[str, str] = {}
+
+        for tr in spotify_tracks:
+            sp_id = tr.get("spotify_id", "")
+            isrc = tr.get("isrc", "")
+            apple_id = cached.get(sp_id) or (isrc_map.get(isrc) if isrc else None)
+            if not apple_id:
+                apple_id = self.search_catalog_song(cfg, storefront, tr.get("track", ""), tr.get("artist", ""))
+            if apple_id:
+                if sp_id and sp_id not in cached:
+                    new_cache[sp_id] = apple_id
+                if apple_id not in seen_ids:
+                    seen_ids.add(apple_id)
+                    resolved.append(apple_id)
+
+        if new_cache:
+            storage.save_cached_apple_ids(new_cache)
+        return resolved
+
+    def get_library_playlist_catalog_ids(
+        self,
+        cfg: dict[str, str],
+        apple_playlist_id: str,
+    ) -> set[str]:
+        user_token = cfg.get("apple_user_token", "").strip()
+        dev_token = self.get_developer_token(cfg)
+        headers = self._apple_headers(dev_token, user_token)
+        existing: set[str] = set()
+        offset = 0
+        for _ in range(10):
+            r = self._http.get(
+                f"{APPLE_API_BASE}/me/library/playlists/{apple_playlist_id}/tracks",
+                params={"limit": 100, "offset": offset},
+                headers=headers,
+                timeout=15,
+            )
+            if r.status_code in (401, 403):
+                raise TokenExpiredError("Apple Music token expired or unauthorized.")
+            if r.status_code == 404:
+                return set()
+            if r.status_code != 200:
+                break
+            body = r.json()
+            items = body.get("data", [])
+            for it in items:
+                play_params = (it.get("attributes") or {}).get("playParams") or {}
+                cid = str(play_params.get("catalogId") or play_params.get("id") or "")
+                if cid:
+                    existing.add(cid)
+            if not body.get("next") or not items:
+                break
+            offset += len(items)
+        return existing
+
+    def create_library_playlist(
+        self,
+        cfg: dict[str, str],
+        name: str,
+        description: str,
+        song_ids: list[str],
+    ) -> str:
+        user_token = cfg.get("apple_user_token", "").strip()
+        dev_token = self.get_developer_token(cfg)
+        payload: dict[str, Any] = {
+            "attributes": {
+                "name": name.strip() or "Spotify Sync",
+                "description": (description or "").strip(),
+            }
+        }
+        if song_ids:
+            payload["relationships"] = {
+                "tracks": {
+                    "data": [{"id": sid, "type": "songs"} for sid in song_ids[:100]]
+                }
+            }
+        r = self._http.post(
+            f"{APPLE_API_BASE}/me/library/playlists",
+            headers=self._apple_headers(dev_token, user_token),
+            json=payload,
+            timeout=20,
+        )
+        if r.status_code in (401, 403):
+            raise TokenExpiredError("Apple Music token expired or unauthorized.")
+        r.raise_for_status()
+        items = r.json().get("data", [])
+        if not items or not items[0].get("id"):
+            raise RuntimeError("Apple Music did not return a playlist ID.")
+        playlist_id = str(items[0]["id"])
+        if len(song_ids) > 100:
+            self.add_tracks_to_library_playlist(cfg, playlist_id, song_ids[100:])
+        return playlist_id
+
+    def add_tracks_to_library_playlist(
+        self,
+        cfg: dict[str, str],
+        apple_playlist_id: str,
+        song_ids: list[str],
+    ) -> int:
+        if not song_ids:
+            return 0
+        user_token = cfg.get("apple_user_token", "").strip()
+        dev_token = self.get_developer_token(cfg)
+        headers = self._apple_headers(dev_token, user_token)
+        added = 0
+        for start in range(0, len(song_ids), 100):
+            chunk = song_ids[start : start + 100]
+            r = self._http.post(
+                f"{APPLE_API_BASE}/me/library/playlists/{apple_playlist_id}/tracks",
+                headers=headers,
+                json={"data": [{"id": sid, "type": "songs"} for sid in chunk]},
+                timeout=20,
+            )
+            if r.status_code in (401, 403):
+                raise TokenExpiredError("Apple Music token expired or unauthorized.")
+            r.raise_for_status()
+            added += len(chunk)
+        return added
+
+    def sync_spotify_playlist(
+        self,
+        cfg: dict[str, str],
+        playlist_data: dict[str, Any],
+        existing_apple_id: str = "",
+    ) -> dict[str, Any]:
+        if not cfg.get("apple_user_token", "").strip():
+            raise RuntimeError("Connect Apple Music in Settings before syncing playlists.")
+        song_ids = self.resolve_spotify_tracks(cfg, playlist_data.get("tracks", []))
+        if not song_ids:
+            raise RuntimeError("No tracks from this Spotify playlist matched in Apple Music.")
+
+        if not existing_apple_id:
+            new_id = self.create_library_playlist(
+                cfg,
+                name=playlist_data.get("name", "Spotify Playlist"),
+                description=playlist_data.get("description", ""),
+                song_ids=song_ids,
+            )
+            return {
+                "apple_playlist_id": new_id,
+                "matched_count": len(song_ids),
+                "added_count": len(song_ids),
+            }
+
+        existing_ids = self.get_library_playlist_catalog_ids(cfg, existing_apple_id)
+        to_add = [sid for sid in song_ids if sid not in existing_ids]
+        added = self.add_tracks_to_library_playlist(cfg, existing_apple_id, to_add)
+        return {
+            "apple_playlist_id": existing_apple_id,
+            "matched_count": len(song_ids),
+            "added_count": added,
+        }
 
 
 class LastFmClient:

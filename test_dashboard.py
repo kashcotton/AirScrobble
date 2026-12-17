@@ -186,6 +186,58 @@ class AirScrobbleTests(unittest.TestCase):
         self.assertFalse(ok3)
         self.assertEqual(http.post.call_count, 1)
 
+    def test_spotify_to_apple_playlist_sync(self):
+        http = Mock()
+
+        def fake_get(url, **kwargs):
+            r = Mock()
+            r.status_code = 200
+            r.raise_for_status = Mock()
+            if url.endswith("/me/storefront"):
+                r.json.return_value = {"data": [{"id": "us"}]}
+            elif "/catalog/us/songs" in url:
+                r.json.return_value = {
+                    "data": [
+                        {"id": "111", "attributes": {"isrc": "US1234567890"}},
+                        {"id": "222", "attributes": {"isrc": "US0987654321"}},
+                    ]
+                }
+            elif "/me/library/playlists/p.abc/tracks" in url:
+                r.json.return_value = {
+                    "data": [{"attributes": {"playParams": {"catalogId": "111"}}}]
+                }
+            else:
+                r.json.return_value = {}
+            return r
+
+        def fake_post(url, **kwargs):
+            r = Mock()
+            r.status_code = 201
+            r.raise_for_status = Mock()
+            r.json.return_value = {"data": [{"id": "p.abc"}]}
+            return r
+
+        http.get.side_effect = fake_get
+        http.post.side_effect = fake_post
+
+        client = sources.AppleMusicClient(http=http)
+        cfg = {"apple_mode": "web", "apple_dev_token": "dev", "apple_user_token": "usr"}
+        playlist = {
+            "name": "Late Night Drive",
+            "description": "Synced from Spotify",
+            "tracks": [
+                {"spotify_id": "sp1", "isrc": "US1234567890", "track": "Nights", "artist": "Frank Ocean"},
+                {"spotify_id": "sp2", "isrc": "US0987654321", "track": "Ivy", "artist": "Frank Ocean"},
+            ],
+        }
+
+        created = client.sync_spotify_playlist(cfg, playlist)
+        self.assertEqual(created["apple_playlist_id"], "p.abc")
+        self.assertEqual(created["matched_count"], 2)
+
+        updated = client.sync_spotify_playlist(cfg, playlist, existing_apple_id="p.abc")
+        self.assertEqual(updated["added_count"], 1)
+
     def test_spotify_scoring_and_parsers(self):
         good = {"name": "Nights", "artists": [{"name": "Frank Ocean"}]}
         bad = {"name": "Nights (Karaoke Tribute)", "artists": [{"name": "Cover Band"}]}

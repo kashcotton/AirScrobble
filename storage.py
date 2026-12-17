@@ -188,6 +188,33 @@ def db_init() -> None:
         conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_scrobble_dedupe ON scrobble_log(dedupe_key)"
         )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS playlist_syncs (
+                id                  TEXT PRIMARY KEY,
+                name                TEXT NOT NULL DEFAULT 'Spotify Playlist',
+                description         TEXT NOT NULL DEFAULT '',
+                cover_url           TEXT NOT NULL DEFAULT '',
+                spotify_url         TEXT NOT NULL,
+                spotify_snapshot_id TEXT NOT NULL DEFAULT '',
+                apple_playlist_id   TEXT NOT NULL DEFAULT '',
+                auto_sync           INTEGER NOT NULL DEFAULT 1,
+                matched_count       INTEGER NOT NULL DEFAULT 0,
+                total_count         INTEGER NOT NULL DEFAULT 0,
+                last_synced         TEXT,
+                error               TEXT
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS track_map (
+                spotify_id TEXT PRIMARY KEY,
+                apple_id   TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+            """
+        )
         existing_token = conn.execute(
             "SELECT value FROM config WHERE key = 'webhook_token'"
         ).fetchone()
@@ -603,3 +630,123 @@ def scrobble_count() -> int:
             "SELECT COUNT(*) AS cnt FROM scrobble_log WHERE status = 'scrobbled'"
         ).fetchone()
         return int(row["cnt"]) if row else 0
+
+
+def upsert_playlist_sync(
+    playlist_id: str,
+    spotify_url: str,
+    *,
+    name: str = "Spotify Playlist",
+    description: str = "",
+    cover_url: str = "",
+    spotify_snapshot_id: str = "",
+    apple_playlist_id: str = "",
+    auto_sync: bool = True,
+    matched_count: int = 0,
+    total_count: int = 0,
+    error: Optional[str] = None,
+) -> None:
+    with connect_db() as conn:
+        conn.execute(
+            """
+            INSERT INTO playlist_syncs (
+                id, name, description, cover_url, spotify_url, spotify_snapshot_id,
+                apple_playlist_id, auto_sync, matched_count, total_count, last_synced, error
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                name = excluded.name,
+                description = excluded.description,
+                cover_url = excluded.cover_url,
+                spotify_url = excluded.spotify_url,
+                spotify_snapshot_id = excluded.spotify_snapshot_id,
+                apple_playlist_id = CASE WHEN excluded.apple_playlist_id != '' THEN excluded.apple_playlist_id ELSE playlist_syncs.apple_playlist_id END,
+                auto_sync = excluded.auto_sync,
+                matched_count = excluded.matched_count,
+                total_count = excluded.total_count,
+                last_synced = excluded.last_synced,
+                error = excluded.error
+            """,
+            (
+                playlist_id,
+                name,
+                description,
+                cover_url,
+                spotify_url,
+                spotify_snapshot_id,
+                apple_playlist_id,
+                1 if auto_sync else 0,
+                matched_count,
+                total_count,
+                utc_now(),
+                error,
+            ),
+        )
+
+
+def set_playlist_auto_sync(playlist_id: str, enabled: bool) -> bool:
+    with connect_db() as conn:
+        cur = conn.execute(
+            "UPDATE playlist_syncs SET auto_sync = ? WHERE id = ?",
+            (1 if enabled else 0, playlist_id),
+        )
+        return cur.rowcount > 0
+
+
+def clear_playlist_apple_id(playlist_id: str) -> None:
+    with connect_db() as conn:
+        conn.execute(
+            "UPDATE playlist_syncs SET apple_playlist_id = '', spotify_snapshot_id = '' WHERE id = ?",
+            (playlist_id,),
+        )
+
+
+def list_playlist_syncs() -> list[dict[str, Any]]:
+    with connect_db() as conn:
+        rows = conn.execute("SELECT * FROM playlist_syncs ORDER BY name ASC").fetchall()
+    out: list[dict[str, Any]] = []
+    for r in rows:
+        d = dict(r)
+        d["auto_sync"] = bool(d.get("auto_sync"))
+        out.append(d)
+    return out
+
+
+def get_playlist_sync(playlist_id: str) -> Optional[dict[str, Any]]:
+    with connect_db() as conn:
+        row = conn.execute("SELECT * FROM playlist_syncs WHERE id = ?", (playlist_id,)).fetchone()
+    if not row:
+        return None
+    d = dict(row)
+    d["auto_sync"] = bool(d.get("auto_sync"))
+    return d
+
+
+def delete_playlist_sync(playlist_id: str) -> bool:
+    with connect_db() as conn:
+        cur = conn.execute("DELETE FROM playlist_syncs WHERE id = ?", (playlist_id,))
+        return cur.rowcount > 0
+
+
+def get_cached_apple_ids(spotify_ids: list[str]) -> dict[str, str]:
+    clean = [s for s in set(spotify_ids) if s]
+    if not clean:
+        return {}
+    placeholders = ",".join("?" for _ in clean)
+    with connect_db() as conn:
+        rows = conn.execute(
+            f"SELECT spotify_id, apple_id FROM track_map WHERE spotify_id IN ({placeholders})",
+            clean,
+        ).fetchall()
+    return {r["spotify_id"]: r["apple_id"] for r in rows}
+
+
+def save_cached_apple_ids(mapping: dict[str, str]) -> None:
+    if not mapping:
+        return
+    now = utc_now()
+    with connect_db() as conn:
+        conn.executemany(
+            "INSERT INTO track_map (spotify_id, apple_id, updated_at) VALUES (?, ?, ?) "
+            "ON CONFLICT(spotify_id) DO UPDATE SET apple_id = excluded.apple_id, updated_at = excluded.updated_at",
+            [(k, v, now) for k, v in mapping.items() if k and v],
+        )

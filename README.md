@@ -41,7 +41,7 @@ Spotify does not offer an API for importing external listening history, its play
 | **One-Click MusicKit Auth** | Authorize via official Apple MusicKit JS at [airscrobble.pages.dev](https://airscrobble.pages.dev/connect) with zero Apple Developer account required, or bring your own `.p8` MusicKit key. |
 | **Works With Any Last.fm Source** | Not limited to Apple Music — any platform or player that scrobbles to Last.fm (YouTube Music, Tidal, Qobuz, SoundCloud, Plex / Plexamp, Jellyfin, Navidrome, Deezer, Bandcamp, Amazon Music, and more) syncs automatically with live Now Playing and recent-scrobble catch-up, plus `POST /api/scrobble` for iOS Shortcuts and scripts. |
 | **Persistent SQLite Queue** | Deduplicates and queues every track so back-to-back albums and offline listening sessions are never dropped. |
-| **Blends Tracker** | Save Spotify Blend links, inspect tracklists in the dashboard, and jump straight to any track in Apple Music. |
+| **Blends & Playlist Sync** | Mirror any Spotify playlist or Blend directly into your Apple Music library with batched ISRC matching, description sync, cached cover thumbnails (with 1-click download), and automatic 30-minute snapshot-based updates. |
 
 <p align="center">
   <img src="docs/screenshots/blends.png" alt="AirScrobble Spotify Blends Tracker" width="100%">

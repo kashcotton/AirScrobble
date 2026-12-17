@@ -599,14 +599,14 @@ class SpotifyPlayer:
             except Exception:
                 pass
 
-    def fetch_playlist(self, playlist_id: str) -> dict[str, Any]:
+    def fetch_playlist_snapshot(self, playlist_id: str) -> dict[str, str]:
         token = self.get_search_token()
         if not token:
             raise RuntimeError("Spotify session token is not ready yet.")
         r = self._http.get(
             f"https://api.spotify.com/v1/playlists/{playlist_id}",
             headers={"Authorization": token},
-            params={"fields": "name,tracks.items(track(name,artists(name),album(name,images)))"},
+            params={"fields": "name,description,snapshot_id,images"},
             timeout=12,
         )
         if r.status_code == 401:
@@ -615,27 +615,83 @@ class SpotifyPlayer:
             raise RuntimeError("Playlist not found or access denied by Spotify.")
         r.raise_for_status()
         data = r.json()
+        images = data.get("images") or []
+        return {
+            "name": data.get("name") or "Spotify Playlist",
+            "description": data.get("description") or "",
+            "snapshot_id": data.get("snapshot_id") or "",
+            "cover_url": images[0]["url"] if images else "",
+        }
+
+    def fetch_playlist(self, playlist_id: str) -> dict[str, Any]:
+        token = self.get_search_token()
+        if not token:
+            raise RuntimeError("Spotify session token is not ready yet.")
+        r = self._http.get(
+            f"https://api.spotify.com/v1/playlists/{playlist_id}",
+            headers={"Authorization": token},
+            params={
+                "fields": (
+                    "name,description,snapshot_id,images,"
+                    "tracks.next,tracks.items(track(id,name,external_ids,artists(name),album(name,images)))"
+                )
+            },
+            timeout=15,
+        )
+        if r.status_code == 401:
+            raise RuntimeError("Spotify token expired.")
+        if r.status_code == 404:
+            raise RuntimeError("Playlist not found or access denied by Spotify.")
+        r.raise_for_status()
+        data = r.json()
+        images = data.get("images") or []
+        cover_url = images[0]["url"] if images else ""
         tracks: list[dict[str, str]] = []
-        for row in data.get("tracks", {}).get("items", []):
-            tr = row.get("track") or {}
-            name = tr.get("name")
-            artists = tr.get("artists") or []
-            if not name or not artists:
-                continue
-            artist_name = ", ".join(a.get("name", "") for a in artists if a.get("name"))
-            images = (tr.get("album") or {}).get("images") or []
-            art = images[-1]["url"] if images else ""
-            tracks.append(
-                {
-                    "track": name,
-                    "artist": artist_name,
-                    "album": (tr.get("album") or {}).get("name", ""),
-                    "artwork": art,
-                    "apple_url": "https://music.apple.com/search?"
-                    + urllib.parse.urlencode({"term": f"{artist_name} {name}"}),
-                }
-            )
-        return {"name": data.get("name", "Spotify Blend"), "tracks": tracks}
+
+        def collect(rows: list[dict[str, Any]]) -> None:
+            for row in rows:
+                tr = row.get("track") or {}
+                name = tr.get("name")
+                artists = tr.get("artists") or []
+                if not name or not artists:
+                    continue
+                artist_name = ", ".join(a.get("name", "") for a in artists if a.get("name"))
+                album_imgs = (tr.get("album") or {}).get("images") or []
+                art = album_imgs[-1]["url"] if album_imgs else ""
+                isrc = ((tr.get("external_ids") or {}).get("isrc") or "").strip().upper()
+                tracks.append(
+                    {
+                        "spotify_id": tr.get("id") or "",
+                        "isrc": isrc,
+                        "track": name,
+                        "artist": artist_name,
+                        "album": (tr.get("album") or {}).get("name", ""),
+                        "artwork": art,
+                        "apple_url": "https://music.apple.com/search?"
+                        + urllib.parse.urlencode({"term": f"{artist_name} {name}"}),
+                    }
+                )
+
+        tracks_obj = data.get("tracks") or {}
+        collect(tracks_obj.get("items", []))
+        next_url = tracks_obj.get("next")
+        pages = 1
+        while next_url and pages < 5:
+            pr = self._http.get(next_url, headers={"Authorization": token}, timeout=15)
+            if pr.status_code != 200:
+                break
+            pdata = pr.json()
+            collect(pdata.get("items", []))
+            next_url = pdata.get("next")
+            pages += 1
+
+        return {
+            "name": data.get("name", "Spotify Playlist"),
+            "description": data.get("description") or "",
+            "cover_url": cover_url,
+            "snapshot_id": data.get("snapshot_id") or "",
+            "tracks": tracks,
+        }
 
     def test_session(self, sp_dc: str) -> dict[str, Any]:
         if not sp_dc:

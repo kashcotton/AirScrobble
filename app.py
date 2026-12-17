@@ -347,6 +347,125 @@ def api_delete_blend(blend_id: str):
     return jsonify({"ok": storage.delete_blend(blend_id)})
 
 
+def _run_playlist_sync(playlist_id: str, force: bool = False) -> dict:
+    clean_id = spotify_worker.parse_playlist_id(playlist_id)
+    if not clean_id:
+        raise RuntimeError("Enter a valid Spotify playlist URL, URI, or 22-character ID.")
+    cfg = storage.get_all_config()
+    if not storage.has_apple_configured(cfg):
+        raise RuntimeError("Connect Apple Music in Settings before syncing playlists.")
+
+    canonical_url = f"https://open.spotify.com/playlist/{clean_id}"
+    existing = storage.get_playlist_sync(clean_id)
+    auto_sync = existing["auto_sync"] if existing else True
+    existing_apple_id = existing["apple_playlist_id"] if existing else ""
+
+    if not force and existing and existing.get("spotify_snapshot_id") and existing_apple_id:
+        snap = _spotify_player.fetch_playlist_snapshot(clean_id)
+        if snap["snapshot_id"] and snap["snapshot_id"] == existing["spotify_snapshot_id"]:
+            return {
+                "ok": True,
+                "id": clean_id,
+                "name": snap["name"],
+                "unchanged": True,
+                "matched_count": existing["matched_count"],
+                "total_count": existing["total_count"],
+            }
+
+    fetched = _spotify_player.fetch_playlist(clean_id)
+    result = _apple_client.sync_spotify_playlist(cfg, fetched, existing_apple_id=existing_apple_id)
+    storage.upsert_playlist_sync(
+        clean_id,
+        canonical_url,
+        name=fetched["name"],
+        description=fetched["description"],
+        cover_url=fetched["cover_url"],
+        spotify_snapshot_id=fetched["snapshot_id"],
+        apple_playlist_id=result["apple_playlist_id"],
+        auto_sync=auto_sync,
+        matched_count=result["matched_count"],
+        total_count=len(fetched["tracks"]),
+        error=None,
+    )
+    return {
+        "ok": True,
+        "id": clean_id,
+        "name": fetched["name"],
+        "apple_playlist_id": result["apple_playlist_id"],
+        "matched_count": result["matched_count"],
+        "added_count": result["added_count"],
+        "total_count": len(fetched["tracks"]),
+    }
+
+
+@app.route("/api/playlists", methods=["GET", "POST"])
+@login_required
+def api_playlists():
+    if request.method == "GET":
+        return jsonify({"items": storage.list_playlist_syncs()})
+
+    data = request.json or {}
+    raw_url = str(data.get("url", "")).strip()
+    clean_id = spotify_worker.parse_playlist_id(raw_url)
+    if not clean_id:
+        return jsonify({"ok": False, "error": "Enter a valid Spotify playlist URL, URI, or 22-character ID."}), 400
+
+    canonical_url = f"https://open.spotify.com/playlist/{clean_id}"
+    try:
+        return jsonify(_run_playlist_sync(clean_id, force=True))
+    except Exception as exc:
+        storage.upsert_playlist_sync(clean_id, canonical_url, error=str(exc))
+        return jsonify({"ok": False, "id": clean_id, "error": str(exc)}), 400
+
+
+@app.route("/api/playlists/<playlist_id>/sync", methods=["POST"])
+@login_required
+def api_sync_playlist(playlist_id: str):
+    try:
+        return jsonify(_run_playlist_sync(playlist_id, force=True))
+    except Exception as exc:
+        existing = storage.get_playlist_sync(playlist_id)
+        if existing:
+            storage.upsert_playlist_sync(
+                playlist_id,
+                existing["spotify_url"],
+                name=existing["name"],
+                description=existing["description"],
+                cover_url=existing["cover_url"],
+                spotify_snapshot_id=existing["spotify_snapshot_id"],
+                apple_playlist_id=existing["apple_playlist_id"],
+                auto_sync=existing["auto_sync"],
+                matched_count=existing["matched_count"],
+                total_count=existing["total_count"],
+                error=str(exc),
+            )
+        return jsonify({"ok": False, "error": str(exc)}), 400
+
+
+@app.route("/api/playlists/<playlist_id>/rebuild", methods=["POST"])
+@login_required
+def api_rebuild_playlist(playlist_id: str):
+    storage.clear_playlist_apple_id(playlist_id)
+    try:
+        return jsonify(_run_playlist_sync(playlist_id, force=True))
+    except Exception as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+
+
+@app.route("/api/playlists/<playlist_id>/toggle", methods=["POST"])
+@login_required
+def api_toggle_playlist(playlist_id: str):
+    data = request.json or {}
+    enabled = bool(data.get("auto_sync", True))
+    return jsonify({"ok": storage.set_playlist_auto_sync(playlist_id, enabled), "auto_sync": enabled})
+
+
+@app.route("/api/playlists/<playlist_id>", methods=["DELETE"])
+@login_required
+def api_delete_playlist(playlist_id: str):
+    return jsonify({"ok": storage.delete_playlist_sync(playlist_id)})
+
+
 @app.route("/api/scrobble", methods=["POST"])
 def api_scrobble():
     expected = storage.get_config("webhook_token")
@@ -603,10 +722,28 @@ def playback_worker_loop() -> None:
             backoff = min(backoff * 2, 120)
 
 
+def playlist_sync_loop() -> None:
+    while True:
+        time.sleep(1800)
+        cfg = storage.get_all_config()
+        if not storage.has_apple_configured(cfg) or not cfg.get("spotify_sp_dc"):
+            continue
+        for item in storage.list_playlist_syncs():
+            if not item.get("auto_sync"):
+                continue
+            try:
+                res = _run_playlist_sync(item["id"], force=False)
+                if not res.get("unchanged"):
+                    log.info("Auto-synced playlist %s (%d/%d tracks).", res.get("name"), res.get("matched_count", 0), res.get("total_count", 0))
+            except Exception as exc:
+                log.warning("Auto playlist sync failed for %s: %s", item["id"], exc)
+
+
 def main() -> None:
     storage.db_init()
     threading.Thread(target=source_poller_loop, daemon=True, name="poller").start()
     threading.Thread(target=playback_worker_loop, daemon=True, name="player").start()
+    threading.Thread(target=playlist_sync_loop, daemon=True, name="playlists").start()
     log.info("AirScrobble listening on http://0.0.0.0:5000")
     app.run(host="0.0.0.0", port=5000, debug=False)
 
