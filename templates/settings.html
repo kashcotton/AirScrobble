@@ -35,12 +35,24 @@
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="text-[15px] font-semibold">Apple Music (Cloud History)</h2>
         <select name="apple_mode" id="apple-mode" class="field !w-auto text-xs py-1.5">
-          <option value="musickit" {% if config.apple_mode == 'musickit' %}selected{% endif %}>Official MusicKit (Apple Developer)</option>
-          <option value="web" {% if config.apple_mode == 'web' %}selected{% endif %}>Web Token Fallback (No Dev Account)</option>
+          <option value="portal" {% if config.apple_mode == 'portal' or not config.apple_mode %}selected{% endif %}>AirScrobble Auth Portal (1-Click)</option>
+          <option value="musickit" {% if config.apple_mode == 'musickit' %}selected{% endif %}>Own MusicKit Key (Apple Developer)</option>
+          <option value="web" {% if config.apple_mode == 'web' %}selected{% endif %}>Web Token Fallback</option>
         </select>
       </div>
 
-      <div id="musickit-fields" class="space-y-4">
+      <div id="portal-fields" class="space-y-4">
+        <div>
+          <label class="block text-[13px] font-medium text-[#575752] mb-1.5">Auth Portal URL</label>
+          <input type="url" id="apple-auth-server" name="apple_auth_server" value="{{ config.apple_auth_server or 'https://airscrobble.pages.dev' }}" placeholder="https://airscrobble.pages.dev" spellcheck="false" class="field font-mono text-xs">
+        </div>
+        <div class="flex flex-wrap items-center gap-3">
+          <button type="button" id="portal-connect-btn" class="btn-primary">Connect Apple Music</button>
+          <span id="portal-msg" class="text-xs font-medium text-[#575752]">Opens official MusicKit sign-in and sends your token back here.</span>
+        </div>
+      </div>
+
+      <div id="musickit-fields" class="hidden space-y-4">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label class="block text-[13px] font-medium text-[#575752] mb-1.5">Apple Team ID</label>
@@ -169,12 +181,32 @@ const $ = id => document.getElementById(id);
 const form = $('settings-form');
 
 function toggleAppleMode() {
-  const isKit = $('apple-mode').value === 'musickit';
-  $('musickit-fields').classList.toggle('hidden', !isKit);
-  $('web-token-hint').classList.toggle('hidden', isKit);
+  const mode = $('apple-mode').value;
+  $('portal-fields').classList.toggle('hidden', mode !== 'portal');
+  $('musickit-fields').classList.toggle('hidden', mode !== 'musickit');
+  $('web-token-hint').classList.toggle('hidden', mode !== 'web');
 }
 $('apple-mode').addEventListener('change', toggleAppleMode);
 toggleAppleMode();
+
+if (location.hash && location.hash.includes('apple_user_token=')) {
+  const hashParams = new URLSearchParams(location.hash.slice(1));
+  const returnedToken = hashParams.get('apple_user_token');
+  if (returnedToken) {
+    $('apple-user-token').value = returnedToken;
+    $('apple-mode').value = 'portal';
+    toggleAppleMode();
+    $('portal-msg').textContent = 'Apple Music token received. Click Save Settings to activate.';
+    $('portal-msg').className = 'text-xs font-medium text-[#15803D]';
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+}
+
+$('portal-connect-btn').addEventListener('click', () => {
+  const base = ($('apple-auth-server').value || 'https://airscrobble.pages.dev').trim().replace(/\/+$/, '');
+  const returnUrl = location.origin + location.pathname;
+  location.href = base + '/connect?return=' + encodeURIComponent(returnUrl);
+});
 
 form.addEventListener('submit', async e => {
   e.preventDefault();

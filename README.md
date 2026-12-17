@@ -63,20 +63,22 @@ Use the included [`portainer-stack.yml`](portainer-stack.yml) as a Portainer sta
 
 ### 1. Connect Apple Music
 
-Pick either mode in **Settings → Apple Music (Cloud History)**:
+Pick any of the three modes in **Settings → Apple Music (Cloud History)**:
 
-**Option A — Official MusicKit (recommended if you have an Apple Developer account)**
+**Option A — AirScrobble Auth Portal (1-Click, no Apple Developer account needed)**
+1. Leave Apple Music mode on **AirScrobble Auth Portal (1-Click)** (defaults to `https://airscrobble.pages.dev`).
+2. Click **Connect Apple Music**, sign in with Apple in the official MusicKit popup, and you'll be returned to Settings with your Music User Token pre-filled.
+3. Click **Save Settings** and run **Test Apple Music**.
+
+**Option B — Own MusicKit Key (if you have an Apple Developer account)**
 1. In the Apple Developer portal, create a **MusicKit** key under **Certificates, Identifiers & Profiles → Keys** and download the `.p8` file.
-2. Enter your 10-character **Team ID**, 10-character **Key ID**, and paste the `.p8` private key into Settings.
-3. Click **Save Settings**.
-4. Click **Connect Apple Music** and authorize in Apple's MusicKit popup. AirScrobble fills in your `Music-User-Token` automatically and auto-rotates Developer JWTs in the background.
-5. Click **Save Settings** again and run **Test Apple Music**.
+2. Switch Apple Music mode to **Own MusicKit Key**, enter your 10-character **Team ID**, 10-character **Key ID**, and `.p8` private key, and click **Save Settings**.
+3. Click **Connect Apple Music**, authorize in the MusicKit popup, click **Save Settings**, and run **Test Apple Music**.
 
-**Option B — Web Token Fallback (no Apple Developer account needed)**
+**Option C — Web Token Fallback**
 1. Switch Apple Music mode to **Web Token Fallback**.
-2. Sign in to [music.apple.com](https://music.apple.com) in your browser.
-3. Open DevTools (`F12`) → **Application** → **Cookies** → `https://music.apple.com` and copy the `media-user-token` value.
-4. Paste it into **Music User Token**, click **Save Settings**, and run **Test Apple Music**. AirScrobble fetches the web Developer Token automatically.
+2. Sign in to [music.apple.com](https://music.apple.com), open DevTools (`F12`) → **Application** → **Cookies** → `https://music.apple.com`, and copy `media-user-token`.
+3. Paste it into **Music User Token**, click **Save Settings**, and run **Test Apple Music**.
 
 ### 2. Connect Spotify (Free or Premium)
 
@@ -128,6 +130,18 @@ All source and Spotify credentials can also be provided via environment variable
 - **Blend update timing:** Spotify recalculates official Blends once per day on their servers using your recent streaming history. Once AirScrobble streams your tracks past 30 seconds, your Blends pick them up on Spotify's next daily refresh.
 - **Session longevity:** `sp_dc` cookies typically stay valid for months (and rotated cookies are persisted automatically). Apple Music user tokens typically last around 6 months before needing a quick re-authorization in Settings.
 - **Security:** Treat `sp_dc`, `media-user-token`, and `.p8` keys like passwords. Keep AirScrobble on a private network or behind a reverse proxy with HTTPS.
+
+## Hosting the Auth Portal on Cloudflare Pages (`pages.dev`)
+
+The [`web/`](web/) directory is a zero-dependency Cloudflare Pages site + Pages Function (`web/functions/api/token.js`) that signs MusicKit Developer JWTs using Web Crypto and hosts the one-click `/connect` flow.
+
+1. In the Cloudflare dashboard, create a new **Workers & Pages → Pages** project connected to this repository.
+2. Set **Root directory** to `web` and leave the build command empty.
+3. Under **Settings → Environment variables (Encrypted / Secrets)**, add:
+   - `APPLE_TEAM_ID` — your 10-character Apple Developer Team ID
+   - `APPLE_KEY_ID` — your 10-character MusicKit Key ID
+   - `APPLE_PRIVATE_KEY` — the full PEM contents of your MusicKit `.p8` file
+4. Deploy. Your portal will be live at `https://<project>.pages.dev` with `/connect` and `/api/token` ready to use.
 
 ## Native macOS app
 

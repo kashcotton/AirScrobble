@@ -14,6 +14,7 @@ DB_PATH = Path("data/airscrobble.db")
 ENV_MAP = {
     "source_mode": "SOURCE_MODE",
     "apple_mode": "APPLE_MODE",
+    "apple_auth_server": "APPLE_AUTH_SERVER",
     "apple_team_id": "APPLE_TEAM_ID",
     "apple_key_id": "APPLE_KEY_ID",
     "apple_private_key": "APPLE_PRIVATE_KEY",
@@ -34,7 +35,8 @@ ENV_MAP = {
 
 DEFAULTS = {
     "source_mode": "apple_music",
-    "apple_mode": "musickit",
+    "apple_mode": "portal",
+    "apple_auth_server": "https://airscrobble.pages.dev",
     "lastfm_catchup": "1",
     "spotify_mode": "free_web",
     "min_stream_seconds": "42",
@@ -208,7 +210,10 @@ def get_all_config() -> dict[str, str]:
 def has_apple_configured(cfg: dict[str, str]) -> bool:
     if not cfg.get("apple_user_token"):
         return False
-    if cfg.get("apple_mode") == "musickit":
+    mode = cfg.get("apple_mode", "portal")
+    if mode == "portal":
+        return bool(cfg.get("apple_auth_server"))
+    if mode == "musickit":
         has_key = bool(
             cfg.get("apple_team_id")
             and cfg.get("apple_key_id")

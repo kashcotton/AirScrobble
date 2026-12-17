@@ -99,14 +99,34 @@ class AppleMusicClient:
                 continue
         raise RuntimeError("Could not extract Apple Music web developer token.")
 
+    def fetch_portal_developer_token(self, auth_server: str) -> str:
+        base = auth_server.strip().rstrip("/")
+        if not base:
+            raise RuntimeError("Apple Music Auth Server URL is required.")
+        res = self._http.get(f"{base}/api/token", timeout=12)
+        res.raise_for_status()
+        body = res.json()
+        token = body.get("token", "")
+        if not body.get("ok") or not token:
+            raise RuntimeError(body.get("error", "Auth server did not return a MusicKit token."))
+        return token
+
     def get_developer_token(self, cfg: dict[str, str], force_refresh: bool = False) -> str:
         if not force_refresh and self._cached_dev_token and time.time() < self._cached_dev_exp:
             return self._cached_dev_token
 
+        mode = cfg.get("apple_mode", "portal")
+        auth_server = cfg.get("apple_auth_server", "").strip()
         team_id = cfg.get("apple_team_id", "").strip()
         key_id = cfg.get("apple_key_id", "").strip()
         private_key = cfg.get("apple_private_key", "").strip()
         manual_dev = cfg.get("apple_dev_token", "").strip()
+
+        if mode == "portal" and auth_server:
+            token = self.fetch_portal_developer_token(auth_server)
+            self._cached_dev_token = token
+            self._cached_dev_exp = time.time() + 6 * 3600
+            return token
 
         if team_id and key_id and private_key:
             token = self.generate_musickit_jwt(team_id, key_id, private_key)

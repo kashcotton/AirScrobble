@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AirScrobble — Sync Apple Music to Spotify Blends</title>
+  <link rel="icon" type="image/svg+xml" href="/logo.svg">
+  <link rel="apple-touch-icon" href="/logo.svg">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #F7F7F5;
+      color: #141413;
+    }
+    ::selection { background-color: #141413; color: #FFFFFF; }
+    .panel {
+      background-color: #FFFFFF;
+      border: 1px solid #E4E4DE;
+      border-radius: 14px;
+    }
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      background-color: #141413;
+      color: #FFFFFF;
+      font-size: 0.875rem;
+      font-weight: 600;
+      padding: 0.625rem 1.25rem;
+      border-radius: 10px;
+      transition: background-color 150ms ease;
+    }
+    .btn-primary:hover { background-color: #2B2B28; }
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      background-color: #FFFFFF;
+      color: #141413;
+      border: 1px solid #E4E4DE;
+      font-size: 0.875rem;
+      font-weight: 500;
+      padding: 0.625rem 1.25rem;
+      border-radius: 10px;
+      transition: border-color 150ms ease, background-color 150ms ease;
+    }
+    .btn-secondary:hover { border-color: #CECEC6; background-color: #F0F0EC; }
+  </style>
+</head>
+<body class="min-h-screen antialiased flex flex-col">
+  <header class="border-b border-[#E4E4DE] bg-white">
+    <div class="max-w-4xl mx-auto px-5 h-14 flex items-center justify-between">
+      <a href="/" class="flex items-center gap-2.5 text-[15px] font-semibold tracking-[-0.02em]">
+        <img src="/logo.svg" alt="AirScrobble" class="w-7 h-7 rounded-[7px]">
+        AirScrobble
+      </a>
+      <nav class="flex items-center gap-5 text-[13px] font-medium text-[#575752]">
+        <a href="/connect" class="hover:text-[#141413] transition-colors">Connect Apple Music</a>
+        <a href="https://github.com/kashcotton/AirScrobble" target="_blank" rel="noopener" class="hover:text-[#141413] transition-colors">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-5 py-16 flex-1 space-y-14">
+    <section class="max-w-2xl space-y-5">
+      <img src="/logo.svg" alt="AirScrobble" class="w-14 h-14 rounded-[14px]">
+      <h1 class="text-3xl sm:text-4xl font-bold tracking-[-0.03em] leading-tight">
+        Keep Spotify Blends updated from Apple Music — without Spotify Premium.
+      </h1>
+      <p class="text-base text-[#575752] leading-relaxed">
+        AirScrobble runs in a self-hosted Docker container, polls your Apple Music cloud history across all devices, and silently streams matching tracks on a Spotify Free web session with uBlock Origin Lite built in.
+      </p>
+      <div class="flex flex-wrap items-center gap-3 pt-2">
+        <a href="/connect" class="btn-primary">Connect Apple Music</a>
+        <a href="https://github.com/kashcotton/AirScrobble" target="_blank" rel="noopener" class="btn-secondary">Self-Host with Docker</a>
+      </div>
+    </section>
+
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div class="panel p-5 space-y-2">
+        <h2 class="text-[15px] font-semibold">One-click Apple Music auth</h2>
+        <p class="text-[13px] text-[#575752] leading-relaxed">
+          Authorize through official MusicKit JS right here. No Apple Developer account, no Mac awake 24/7, and no cookie hunting.
+        </p>
+      </div>
+      <div class="panel p-5 space-y-2">
+        <h2 class="text-[15px] font-semibold">Built for Spotify Free</h2>
+        <p class="text-[13px] text-[#575752] leading-relaxed">
+          Streams matched tracks directly on open.spotify.com past the 30-second mark so Spotify counts real listens for daily Blends.
+        </p>
+      </div>
+      <div class="panel p-5 space-y-2">
+        <h2 class="text-[15px] font-semibold">Private by design</h2>
+        <p class="text-[13px] text-[#575752] leading-relaxed">
+          This site only issues signed MusicKit tokens. Your listening queue, Spotify cookie, and playback stay on your own server.
+        </p>
+      </div>
+    </section>
+
+    <section class="panel p-6 space-y-3">
+      <div class="flex items-center justify-between gap-4">
+        <h2 class="text-[15px] font-semibold">Run on your server in 30 seconds</h2>
+        <button type="button" id="copy-cmd" class="text-xs font-medium text-[#575752] hover:text-[#141413]">Copy</button>
+      </div>
+      <pre id="cmd-block" class="p-4 rounded-xl bg-[#F7F7F5] border border-[#E4E4DE] text-xs font-mono text-[#141413] overflow-x-auto leading-relaxed">git clone https://github.com/kashcotton/AirScrobble.git
+cd AirScrobble
+cp .env.example .env
+docker compose up -d --build</pre>
+    </section>
+  </main>
+
+  <footer class="border-t border-[#E4E4DE] py-6">
+    <div class="max-w-4xl mx-auto px-5 flex flex-wrap items-center justify-between gap-4 text-xs text-[#73736D]">
+      <span>AirScrobble</span>
+      <a href="https://github.com/kashcotton/AirScrobble" target="_blank" rel="noopener" class="hover:text-[#141413]">Source on GitHub</a>
+    </div>
+  </footer>
+
+  <script>
+    document.getElementById('copy-cmd').addEventListener('click', async () => {
+      await navigator.clipboard.writeText(document.getElementById('cmd-block').textContent);
+      const btn = document.getElementById('copy-cmd');
+      btn.textContent = 'Copied';
+      setTimeout(() => btn.textContent = 'Copy', 1500);
+    });
+  </script>
+</body>
+</html>

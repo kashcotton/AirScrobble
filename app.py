@@ -173,6 +173,7 @@ def api_save_settings():
     editable = (
         "source_mode",
         "apple_mode",
+        "apple_auth_server",
         "apple_team_id",
         "apple_key_id",
         "apple_dev_token",
@@ -224,7 +225,7 @@ def api_apple_dev_token():
 def api_test_apple():
     data = request.json or {}
     cfg = storage.get_all_config()
-    for key in ("apple_mode", "apple_team_id", "apple_key_id", "apple_private_key", "apple_dev_token", "apple_user_token"):
+    for key in ("apple_mode", "apple_auth_server", "apple_team_id", "apple_key_id", "apple_private_key", "apple_dev_token", "apple_user_token"):
         if data.get(key):
             cfg[key] = str(data[key]).strip()
     result = _apple_client.test_connection(cfg)

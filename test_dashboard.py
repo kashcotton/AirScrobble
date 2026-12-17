@@ -81,6 +81,21 @@ class AirScrobbleTests(unittest.TestCase):
         new_tracks = client.poll_new_tracks(cfg)
         self.assertEqual([t.track for t in new_tracks], ["Song C", "Song D"])
 
+    def test_apple_portal_token_fetch(self):
+        http = Mock()
+        res = Mock()
+        res.raise_for_status = Mock()
+        res.json.return_value = {"ok": True, "token": "portal.jwt.token"}
+        http.get.return_value = res
+
+        client = sources.AppleMusicClient(http=http)
+        tok = client.get_developer_token({
+            "apple_mode": "portal",
+            "apple_auth_server": "https://airscrobble.pages.dev",
+        })
+        self.assertEqual(tok, "portal.jwt.token")
+        http.get.assert_called_once_with("https://airscrobble.pages.dev/api/token", timeout=12)
+
     def test_lastfm_now_playing_and_catchup(self):
         http = Mock()
         client = sources.LastFmClient(http=http)
