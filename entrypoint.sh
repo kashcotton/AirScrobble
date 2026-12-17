@@ -6,7 +6,7 @@ dbus-daemon --system --fork 2>/dev/null || true
 eval $(dbus-launch --sh-syntax)
 export DBUS_SESSION_BUS_ADDRESS
 
-Xvfb :99 -screen 0 1280x800x24 -ac +extension GLX +render -noreset &
+Xvfb :99 -screen 0 1280x800x16 -ac +extension GLX +render -noreset &
 export DISPLAY=:99
 sleep 1
 
@@ -16,4 +16,4 @@ pactl load-module module-null-sink sink_name=virtual_output sink_properties=devi
 pactl set-default-sink virtual_output 2>/dev/null || true
 
 export AIRSCROBBLE_START_WORKERS=1
-exec gunicorn --workers 1 --threads 8 --bind 0.0.0.0:5000 --timeout 120 --access-logfile - app:app
+exec gunicorn --workers 1 --threads 4 --bind 0.0.0.0:5000 --timeout 120 --access-logfile - app:app

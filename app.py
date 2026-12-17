@@ -15,6 +15,7 @@ import tempfile
 import threading
 import time
 import urllib.parse
+from datetime import timedelta
 from functools import wraps
 from pathlib import Path
 from typing import Optional
@@ -23,6 +24,7 @@ from dotenv import load_dotenv
 from flask import (
     Flask,
     Response,
+    g,
     jsonify,
     redirect,
     render_template,
@@ -33,6 +35,7 @@ from flask import (
 )
 from werkzeug.middleware.proxy_fix import ProxyFix
 
+import security
 import sources
 import spotify_worker
 import storage
@@ -69,7 +72,11 @@ log = logging.getLogger("airscrobble")
 app = Flask(__name__)
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
 app.secret_key = FLASK_SECRET
+app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=7)
+
+_login_limiter = security.LoginRateLimiter(max_attempts=5, window_seconds=900)
 
 _restart_event = threading.Event()
 _queue_wakeup = threading.Event()
@@ -99,10 +106,63 @@ def signal_restart() -> None:
     notify_state_change()
 
 
+def _ensure_csrf_token() -> str:
+    tok = session.get("csrf_token")
+    if not tok:
+        tok = secrets.token_hex(24)
+        session["csrf_token"] = tok
+    return tok
+
+
+@app.context_processor
+def inject_security_context():
+    return {
+        "csrf_token": _ensure_csrf_token(),
+        "current_user": getattr(g, "user", None),
+    }
+
+
+@app.before_request
+def load_user_and_check_csrf():
+    g.user = None
+    uid = session.get("user_id")
+    if uid is not None:
+        user = storage.get_user_by_id(int(uid))
+        if user and user["session_version"] == session.get("session_version"):
+            g.user = user
+        else:
+            session.clear()
+    elif session.get("authed"):
+        g.user = {"id": 0, "username": DASHBOARD_USER, "role": "admin", "session_version": 1}
+
+    if request.method in ("POST", "PUT", "DELETE", "PATCH"):
+        if request.path in ("/api/scrobble", "/api/convert") and request.headers.get("Authorization", "").startswith("Bearer "):
+            return None
+        if request.path == "/login":
+            return None
+        if g.user is not None:
+            expected = session.get("csrf_token", "")
+            provided = request.headers.get("X-CSRF-Token", "") or request.form.get("csrf_token", "")
+            if expected and provided and not hmac.compare_digest(provided, expected):
+                return jsonify({"error": "invalid csrf token"}), 403
+    return None
+
+
+@app.after_request
+def apply_security_headers(resp: Response) -> Response:
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["X-Frame-Options"] = "DENY"
+    resp.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    resp.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    if request.is_secure or request.headers.get("X-Forwarded-Proto") == "https":
+        resp.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    return resp
+
+
 def login_required(fn):
     @wraps(fn)
     def wrapper(*args, **kwargs):
-        if not session.get("authed"):
+        if g.user is None:
             if request.path.startswith("/api/"):
                 return jsonify({"error": "unauthorized"}), 401
             return redirect(url_for("login"))
@@ -111,18 +171,47 @@ def login_required(fn):
     return wrapper
 
 
+def admin_required(fn):
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        if g.user is None:
+            if request.path.startswith("/api/"):
+                return jsonify({"error": "unauthorized"}), 401
+            return redirect(url_for("login"))
+        if g.user.get("role") != "admin":
+            if request.path.startswith("/api/"):
+                return jsonify({"error": "admin access required"}), 403
+            return redirect(url_for("index"))
+        return fn(*args, **kwargs)
+
+    return wrapper
+
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
-    if session.get("authed"):
+    if g.user is not None:
         return redirect(url_for("index"))
+    storage.ensure_default_admin(DASHBOARD_USER, DASHBOARD_PASS)
     error = None
+    client_ip = request.remote_addr or "unknown"
     if request.method == "POST":
+        blocked, retry_after = _login_limiter.is_blocked(client_ip)
+        if blocked:
+            error = f"Too many failed attempts. Try again in {max(1, retry_after // 60)} minute(s)."
+            return render_template("login.html", error=error), 429
         u = request.form.get("username", "")
         p = request.form.get("password", "")
-        if hmac.compare_digest(u, DASHBOARD_USER) and hmac.compare_digest(p, DASHBOARD_PASS):
+        user = storage.authenticate_user(u, p)
+        if user:
+            _login_limiter.clear(client_ip)
+            session.clear()
             session["authed"] = True
+            session["user_id"] = user["id"]
+            session["session_version"] = user["session_version"]
+            session["csrf_token"] = secrets.token_hex(24)
             session.permanent = True
             return redirect(url_for("index"))
+        _login_limiter.record_failure(client_ip)
         error = "Invalid username or password."
     return render_template("login.html", error=error)
 
@@ -158,13 +247,19 @@ def insights_page():
 
 
 @app.route("/logs")
-@login_required
+@admin_required
 def logs_page():
     return render_template("logs.html", active_nav="logs")
 
 
-@app.route("/settings")
+@app.route("/account")
 @login_required
+def account_page():
+    return render_template("account.html", active_nav="account")
+
+
+@app.route("/settings")
+@admin_required
 def settings_page():
     cfg = storage.get_all_config()
     return render_template(
@@ -233,7 +328,7 @@ def api_stream():
 
 
 @app.route("/api/logs")
-@login_required
+@admin_required
 def api_logs():
     level = request.args.get("level", "ALL").upper()
     entries = list(_log_buffer)
@@ -290,7 +385,7 @@ def api_override_track():
 
 
 @app.route("/api/backup")
-@login_required
+@admin_required
 def api_backup():
     raw = storage.create_backup_bytes()
     return Response(
@@ -301,7 +396,7 @@ def api_backup():
 
 
 @app.route("/api/restore", methods=["POST"])
-@login_required
+@admin_required
 def api_restore():
     f = request.files.get("file")
     if not f:
@@ -327,6 +422,84 @@ def api_restore():
             tmp_path.unlink()
         except OSError:
             pass
+
+
+@app.route("/api/account/profile", methods=["POST"])
+@login_required
+def api_account_profile():
+    if not g.user or not g.user.get("id"):
+        return jsonify({"ok": False, "error": "Sign in again to update account."}), 400
+    data = request.json or {}
+    current_pw = str(data.get("current_password", ""))
+    new_user = str(data.get("username", "")).strip()
+    new_pw = str(data.get("new_password", ""))
+
+    if not storage.verify_user_password(g.user["id"], current_pw):
+        return jsonify({"ok": False, "error": "Current password is incorrect."}), 403
+
+    try:
+        updated_name = g.user["username"]
+        if new_user and new_user != g.user["username"]:
+            updated_name = storage.update_username(g.user["id"], new_user)
+        if new_pw:
+            new_ver = storage.update_password(g.user["id"], new_pw)
+            session["session_version"] = new_ver
+        return jsonify({"ok": True, "username": updated_name})
+    except ValueError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+
+
+@app.route("/api/users", methods=["GET", "POST"])
+@admin_required
+def api_users():
+    if request.method == "GET":
+        return jsonify({"items": storage.list_users()})
+    data = request.json or {}
+    try:
+        created = storage.create_user(
+            username=str(data.get("username", "")),
+            password=str(data.get("password", "")),
+            role=str(data.get("role", "user")),
+        )
+        return jsonify({"ok": True, "user": created})
+    except ValueError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+
+
+@app.route("/api/users/<int:user_id>/role", methods=["POST"])
+@admin_required
+def api_user_role(user_id: int):
+    data = request.json or {}
+    try:
+        storage.update_user_role(user_id, str(data.get("role", "user")))
+        return jsonify({"ok": True})
+    except ValueError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+
+
+@app.route("/api/users/<int:user_id>/password", methods=["POST"])
+@admin_required
+def api_user_reset_password(user_id: int):
+    data = request.json or {}
+    try:
+        new_ver = storage.update_password(user_id, str(data.get("password", "")))
+        if g.user and g.user.get("id") == user_id:
+            session["session_version"] = new_ver
+        return jsonify({"ok": True})
+    except ValueError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+
+
+@app.route("/api/users/<int:user_id>", methods=["DELETE"])
+@admin_required
+def api_user_delete(user_id: int):
+    if g.user and g.user.get("id") == user_id:
+        return jsonify({"ok": False, "error": "Cannot delete your own active account."}), 400
+    try:
+        storage.delete_user(user_id)
+        return jsonify({"ok": True})
+    except ValueError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
 
 
 @app.route("/badge.svg")
@@ -398,7 +571,7 @@ def api_clear_queue():
 
 
 @app.route("/api/settings", methods=["POST"])
-@login_required
+@admin_required
 def api_save_settings():
     data = request.json or {}
     editable = (
@@ -1482,6 +1655,7 @@ def start_background_workers() -> None:
             return
         _workers_started = True
         storage.db_init()
+        storage.ensure_default_admin(DASHBOARD_USER, DASHBOARD_PASS)
         threading.Thread(target=source_poller_loop, daemon=True, name="poller").start()
         threading.Thread(target=playback_worker_loop, daemon=True, name="player").start()
         threading.Thread(target=playlist_sync_loop, daemon=True, name="playlists").start()

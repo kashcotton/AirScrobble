@@ -10,6 +10,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
+import security
+
 DB_PATH = Path("data/airscrobble.db")
 
 ENV_MAP = {
@@ -280,17 +282,37 @@ def db_init() -> None:
         conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_library_flags ON library_tracks(in_spotify, in_apple)"
         )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS users (
+                id              INTEGER PRIMARY KEY AUTOINCREMENT,
+                username        TEXT UNIQUE NOT NULL,
+                password_hash   TEXT NOT NULL,
+                role            TEXT NOT NULL DEFAULT 'user',
+                session_version INTEGER NOT NULL DEFAULT 1,
+                created_at      TEXT NOT NULL,
+                last_login      TEXT
+            )
+            """
+        )
         for token_key, env_name in (("webhook_token", "WEBHOOK_TOKEN"), ("badge_token", "BADGE_TOKEN")):
             existing_token = conn.execute(
                 "SELECT value FROM config WHERE key = ?", (token_key,)
             ).fetchone()
             if not existing_token or not existing_token["value"]:
                 token = os.getenv(env_name) or secrets.token_hex(20)
+                stored_tok = security.encrypt_value(token, DB_PATH.parent)
                 conn.execute(
                     "INSERT INTO config (key, value) VALUES (?, ?) "
                     "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-                    (token_key, token),
+                    (token_key, stored_tok),
                 )
+
+        for row in conn.execute("SELECT key, value FROM config").fetchall():
+            k, v = row["key"], row["value"]
+            if k in security.SENSITIVE_KEYS and v and not v.startswith(security.ENC_PREFIX):
+                enc = security.encrypt_value(v, DB_PATH.parent)
+                conn.execute("UPDATE config SET value = ? WHERE key = ?", (enc, k))
 
 
 def get_config(key: str, default: str = "") -> str:
@@ -299,7 +321,10 @@ def get_config(key: str, default: str = "") -> str:
             "SELECT value FROM config WHERE key = ?", (key,)
         ).fetchone()
         if row and row["value"]:
-            return row["value"]
+            raw = row["value"]
+            if key in security.SENSITIVE_KEYS:
+                return security.decrypt_value(raw, DB_PATH.parent)
+            return raw
     env_key = ENV_MAP.get(key)
     if env_key:
         val = os.getenv(env_key, "")
@@ -309,11 +334,16 @@ def get_config(key: str, default: str = "") -> str:
 
 
 def set_config(key: str, value: str) -> None:
+    stored = (
+        security.encrypt_value(value, DB_PATH.parent)
+        if key in security.SENSITIVE_KEYS and value
+        else value
+    )
     with connect_db() as conn:
         conn.execute(
             "INSERT INTO config (key, value) VALUES (?, ?) "
             "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-            (key, value),
+            (key, stored),
         )
 
 
@@ -322,7 +352,11 @@ def get_all_config() -> dict[str, str]:
         stored = dict(conn.execute("SELECT key, value FROM config"))
     result: dict[str, str] = {}
     for key, env in ENV_MAP.items():
-        val = stored.get(key) or os.getenv(env) or DEFAULTS.get(key, "")
+        raw = stored.get(key)
+        if raw and key in security.SENSITIVE_KEYS:
+            val = security.decrypt_value(raw, DB_PATH.parent)
+        else:
+            val = raw or os.getenv(env) or DEFAULTS.get(key, "")
         result[key] = val
     return result
 
@@ -1109,6 +1143,135 @@ def create_backup_bytes() -> bytes:
             tmp_path.unlink()
         except OSError:
             pass
+
+
+def ensure_default_admin(username: str, password: str) -> None:
+    with connect_db() as conn:
+        count = conn.execute("SELECT COUNT(*) AS c FROM users").fetchone()["c"]
+        if count == 0:
+            conn.execute(
+                "INSERT INTO users (username, password_hash, role, session_version, created_at) "
+                "VALUES (?, ?, 'admin', 1, ?)",
+                (username.strip() or "admin", security.hash_password(password), utc_now()),
+            )
+
+
+def authenticate_user(username: str, password: str) -> Optional[dict[str, Any]]:
+    clean = (username or "").strip()
+    if not clean or not password:
+        return None
+    with connect_db() as conn:
+        row = conn.execute(
+            "SELECT * FROM users WHERE lower(username) = lower(?)", (clean,)
+        ).fetchone()
+        if not row or not security.verify_password(password, row["password_hash"]):
+            return None
+        conn.execute("UPDATE users SET last_login = ? WHERE id = ?", (utc_now(), row["id"]))
+        return {
+            "id": row["id"],
+            "username": row["username"],
+            "role": row["role"],
+            "session_version": row["session_version"],
+        }
+
+
+def get_user_by_id(user_id: int) -> Optional[dict[str, Any]]:
+    with connect_db() as conn:
+        row = conn.execute(
+            "SELECT id, username, role, session_version, created_at, last_login FROM users WHERE id = ?",
+            (user_id,),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def verify_user_password(user_id: int, password: str) -> bool:
+    with connect_db() as conn:
+        row = conn.execute("SELECT password_hash FROM users WHERE id = ?", (user_id,)).fetchone()
+    return bool(row and security.verify_password(password, row["password_hash"]))
+
+
+def list_users() -> list[dict[str, Any]]:
+    with connect_db() as conn:
+        rows = conn.execute(
+            "SELECT id, username, role, created_at, last_login FROM users ORDER BY id ASC"
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def create_user(username: str, password: str, role: str = "user") -> dict[str, Any]:
+    clean = (username or "").strip()
+    if len(clean) < 2 or len(clean) > 48:
+        raise ValueError("Username must be between 2 and 48 characters.")
+    if len(password or "") < 8:
+        raise ValueError("Password must be at least 8 characters.")
+    role_val = "admin" if role == "admin" else "user"
+    with connect_db() as conn:
+        existing = conn.execute(
+            "SELECT 1 FROM users WHERE lower(username) = lower(?)", (clean,)
+        ).fetchone()
+        if existing:
+            raise ValueError("Username already exists.")
+        cur = conn.execute(
+            "INSERT INTO users (username, password_hash, role, session_version, created_at) "
+            "VALUES (?, ?, ?, 1, ?)",
+            (clean, security.hash_password(password), role_val, utc_now()),
+        )
+        return {"id": int(cur.lastrowid), "username": clean, "role": role_val}
+
+
+def update_username(user_id: int, new_username: str) -> str:
+    clean = (new_username or "").strip()
+    if len(clean) < 2 or len(clean) > 48:
+        raise ValueError("Username must be between 2 and 48 characters.")
+    with connect_db() as conn:
+        existing = conn.execute(
+            "SELECT id FROM users WHERE lower(username) = lower(?) AND id != ?", (clean, user_id)
+        ).fetchone()
+        if existing:
+            raise ValueError("Username is already taken.")
+        conn.execute("UPDATE users SET username = ? WHERE id = ?", (clean, user_id))
+    return clean
+
+
+def update_password(user_id: int, new_password: str) -> int:
+    if len(new_password or "") < 8:
+        raise ValueError("Password must be at least 8 characters.")
+    with connect_db() as conn:
+        conn.execute(
+            "UPDATE users SET password_hash = ?, session_version = session_version + 1 WHERE id = ?",
+            (security.hash_password(new_password), user_id),
+        )
+        row = conn.execute("SELECT session_version FROM users WHERE id = ?", (user_id,)).fetchone()
+    return int(row["session_version"]) if row else 1
+
+
+def update_user_role(user_id: int, role: str) -> None:
+    role_val = "admin" if role == "admin" else "user"
+    with connect_db() as conn:
+        if role_val != "admin":
+            admins = conn.execute(
+                "SELECT COUNT(*) AS c FROM users WHERE role = 'admin' AND id != ?", (user_id,)
+            ).fetchone()["c"]
+            if admins == 0:
+                raise ValueError("Cannot demote the last admin account.")
+        conn.execute(
+            "UPDATE users SET role = ?, session_version = session_version + 1 WHERE id = ?",
+            (role_val, user_id),
+        )
+
+
+def delete_user(user_id: int) -> None:
+    with connect_db() as conn:
+        row = conn.execute("SELECT role FROM users WHERE id = ?", (user_id,)).fetchone()
+        if not row:
+            raise ValueError("User not found.")
+        if row["role"] == "admin":
+            admins = conn.execute(
+                "SELECT COUNT(*) AS c FROM users WHERE role = 'admin' AND id != ?", (user_id,)
+            ).fetchone()["c"]
+            if admins == 0:
+                raise ValueError("Cannot delete the last admin account.")
+        conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
 
 
 def library_stats() -> dict[str, int]:

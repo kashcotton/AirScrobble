@@ -209,6 +209,13 @@ class SpotifyPlayer:
             "--no-sandbox",
             "--disable-dev-shm-usage",
             "--disable-gpu",
+            "--renderer-process-limit=2",
+            "--disable-background-networking",
+            "--disable-sync",
+            "--disable-default-apps",
+            "--disable-translate",
+            "--metrics-recording-only",
+            "--js-flags=--max-old-space-size=256",
             "--window-size=1280,800",
         ]
         if extensions:

@@ -355,6 +355,37 @@ class AirScrobbleTests(unittest.TestCase):
         self.assertEqual(client.get("/api/logs").status_code, 200)
         self.assertGreater(len(storage.create_backup_bytes()), 1000)
 
+    def test_encryption_at_rest_and_multi_user_auth(self):
+        import security
+        security.reset_key_cache()
+        storage.set_config("spotify_sp_dc", "super_secret_cookie_value")
+        with storage.connect_db() as conn:
+            raw = conn.execute("SELECT value FROM config WHERE key = 'spotify_sp_dc'").fetchone()["value"]
+        self.assertTrue(raw.startswith(security.ENC_PREFIX))
+        self.assertNotIn("super_secret_cookie_value", raw)
+        self.assertEqual(storage.get_config("spotify_sp_dc"), "super_secret_cookie_value")
+
+        storage.ensure_default_admin("boss", "InitialPass123!")
+        authed = storage.authenticate_user("boss", "InitialPass123!")
+        self.assertIsNotNone(authed)
+        self.assertEqual(authed["role"], "admin")
+        self.assertIsNone(storage.authenticate_user("boss", "WrongPassword"))
+
+        u2 = storage.create_user("friend", "FriendPass123!", role="user")
+        self.assertEqual(u2["role"], "user")
+        with self.assertRaises(ValueError):
+            storage.delete_user(authed["id"])
+
+        new_ver = storage.update_password(u2["id"], "NewFriendPass456!")
+        self.assertEqual(new_ver, 2)
+        self.assertIsNotNone(storage.authenticate_user("friend", "NewFriendPass456!"))
+
+        limiter = security.LoginRateLimiter(max_attempts=2, window_seconds=60)
+        limiter.record_failure("1.2.3.4")
+        self.assertFalse(limiter.is_blocked("1.2.3.4")[0])
+        limiter.record_failure("1.2.3.4")
+        self.assertTrue(limiter.is_blocked("1.2.3.4")[0])
+
     def test_spotify_scoring_and_parsers(self):
         good = {"name": "Nights", "artists": [{"name": "Frank Ocean"}]}
         bad = {"name": "Nights (Karaoke Tribute)", "artists": [{"name": "Cover Band"}]}

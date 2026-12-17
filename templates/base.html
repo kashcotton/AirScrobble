@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}AirScrobble{% endblock %}</title>
   <meta name="theme-color" content="#000000">
+  <meta name="csrf-token" content="{{ csrf_token }}">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
@@ -139,8 +140,11 @@
           <a href="/library" class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors {% if active_nav == 'library' %}bg-white/15 text-[#F5F5F7]{% else %}text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]{% endif %}">Library</a>
           <a href="/blends" class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors {% if active_nav == 'blends' %}bg-white/15 text-[#F5F5F7]{% else %}text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]{% endif %}">Playlists &amp; Blends</a>
           <a href="/insights" class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors {% if active_nav == 'insights' %}bg-white/15 text-[#F5F5F7]{% else %}text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]{% endif %}">Insights</a>
+          {% if current_user and current_user.role == 'admin' %}
           <a href="/logs" class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors {% if active_nav == 'logs' %}bg-white/15 text-[#F5F5F7]{% else %}text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]{% endif %}">Logs</a>
           <a href="/settings" class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors {% if active_nav == 'settings' %}bg-white/15 text-[#F5F5F7]{% else %}text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]{% endif %}">Settings</a>
+          {% endif %}
+          <a href="/account" class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors {% if active_nav == 'account' %}bg-white/15 text-[#F5F5F7]{% else %}text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]{% endif %}">Account</a>
         </nav>
       </div>
       <a href="/logout" class="text-xs font-medium text-[#A1A1A6] hover:text-[#F5F5F7] transition-colors shrink-0">Sign out</a>
@@ -150,5 +154,21 @@
   <main class="w-full max-w-5xl mx-auto px-5 py-8 flex-1">
     {% block content %}{% endblock %}
   </main>
+  <script>
+    (() => {
+      const origFetch = window.fetch.bind(window);
+      const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+      const csrfToken = csrfMeta ? csrfMeta.getAttribute('content') : '';
+      window.fetch = (input, init = {}) => {
+        const method = (init.method || 'GET').toUpperCase();
+        if (csrfToken && method !== 'GET' && method !== 'HEAD') {
+          const headers = new Headers(init.headers || {});
+          if (!headers.has('X-CSRF-Token')) headers.set('X-CSRF-Token', csrfToken);
+          init = { ...init, headers };
+        }
+        return origFetch(input, init);
+      };
+    })();
+  </script>
 </body>
 </html>
