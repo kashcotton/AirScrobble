@@ -2180,6 +2180,7 @@ def playback_worker_loop() -> None:
             notify_state_change()
 
             while not _restart_event.is_set():
+                _spotify_player.process_pending_browser_tasks()
                 if not _spotify_player.is_alive():
                     storage.db_set_status("error", error="Spotify browser session closed. Restarting...")
                     notify_state_change()
@@ -2189,7 +2190,7 @@ def playback_worker_loop() -> None:
                     _spotify_player.pause()
                     storage.db_set_status("paused", detail="Syncing paused by user", target=target_sec)
                     notify_state_change()
-                    _queue_wakeup.wait(timeout=5)
+                    _queue_wakeup.wait(timeout=1.5)
                     _queue_wakeup.clear()
                     continue
 
@@ -2197,7 +2198,7 @@ def playback_worker_loop() -> None:
                     _spotify_player.pause()
                     storage.db_set_status("idle", detail="Paused during quiet hours", target=target_sec)
                     notify_state_change()
-                    _restart_event.wait(timeout=30)
+                    _restart_event.wait(timeout=5)
                     continue
 
                 item = storage.claim_latest_pending()
@@ -2205,7 +2206,7 @@ def playback_worker_loop() -> None:
                     if idle_sleep_min > 0 and (time.monotonic() - last_activity) >= idle_sleep_min * 60:
                         log.info("No playback for %dm. Sleeping browser to save RAM.", idle_sleep_min)
                         break
-                    _queue_wakeup.wait(timeout=4)
+                    _queue_wakeup.wait(timeout=1.0)
                     _queue_wakeup.clear()
                     continue
 

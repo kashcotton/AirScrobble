@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import queue
 import re
 import threading
 import time
@@ -197,6 +198,8 @@ class SpotifyPlayer:
         self._device_id: Optional[str] = None
         self._track_cache: dict[tuple[str, str], tuple[str, str]] = {}
         self._lock = threading.Lock()
+        self._browser_tasks: queue.Queue = queue.Queue()
+        self._browser_thread_id: Optional[int] = None
         self._http = requests.Session()
         self._session_expired = False
 
@@ -233,6 +236,7 @@ class SpotifyPlayer:
         from playwright.sync_api import sync_playwright
 
         self._session_expired = False
+        self._browser_thread_id = threading.get_ident()
         BROWSER_DATA_DIR.mkdir(parents=True, exist_ok=True)
         for lock_file in BROWSER_DATA_DIR.glob("Singleton*"):
             try:
@@ -365,6 +369,36 @@ class SpotifyPlayer:
         self._pw = None
         self._access_token = None
         self._device_id = None
+        self._browser_thread_id = None
+
+    def process_pending_browser_tasks(self) -> None:
+        if threading.get_ident() != self._browser_thread_id or not self._ctx:
+            return
+        while True:
+            try:
+                fn, box, done = self._browser_tasks.get_nowait()
+            except queue.Empty:
+                break
+            try:
+                box["result"] = fn()
+            except Exception as exc:
+                box["error"] = exc
+            finally:
+                done.set()
+
+    def _run_on_browser_thread(self, fn: Callable[[], Any], timeout: float = 40.0) -> Any:
+        if not self._ctx or self._browser_thread_id is None:
+            return None
+        if threading.get_ident() == self._browser_thread_id:
+            return fn()
+        box: dict[str, Any] = {}
+        done = threading.Event()
+        self._browser_tasks.put((fn, box, done))
+        if not done.wait(timeout=timeout):
+            raise RuntimeError("Timed out waiting for Spotify browser session.")
+        if "error" in box:
+            raise box["error"]
+        return box.get("result")
 
     def is_alive(self) -> bool:
         if self._session_expired:
@@ -875,6 +909,7 @@ class SpotifyPlayer:
                     return False
 
                 stop_event.wait(timeout=1.0)
+                self.process_pending_browser_tasks()
 
             return played_seconds >= min(target_seconds, 30)
 
@@ -1029,93 +1064,108 @@ class SpotifyPlayer:
         except Exception:
             return None
 
-    def _fetch_playlist_via_browser(self, playlist_id: str) -> Optional[dict[str, Any]]:
+    def _scrape_playlist_in_tab(self, playlist_id: str) -> Optional[dict[str, Any]]:
         import hashlib as _hl
 
-        if not self._page:
+        if not self._ctx:
             return None
-        with self._lock:
-            try:
-                self._page.goto(
-                    f"{self.BASE_URL}/playlist/{playlist_id}",
-                    wait_until="domcontentloaded",
-                    timeout=25_000,
-                )
-                self._page.locator('main [data-testid="tracklist-row"]').first.wait_for(
-                    state="visible", timeout=15_000
-                )
-                time.sleep(0.6)
-                seen_map: dict[str, dict[str, str]] = {}
-                meta = self._page.evaluate(
+        tab = None
+        try:
+            tab = self._ctx.new_page()
+            tab.route("**/*", self._on_route)
+            tab.goto(
+                f"{self.BASE_URL}/playlist/{playlist_id}",
+                wait_until="domcontentloaded",
+                timeout=25_000,
+            )
+            tab.locator('main [data-testid="tracklist-row"]').first.wait_for(
+                state="visible", timeout=15_000
+            )
+            time.sleep(0.6)
+            seen_map: dict[str, dict[str, str]] = {}
+            meta = tab.evaluate(
+                """() => {
+                    const main = document.querySelector('main') || document;
+                    const h1 = main.querySelector('h1');
+                    const img = main.querySelector('img[src*="i.scdn.co"], img[src*="blend-playlist-covers"], img[src*="mosaic.scdn.co"]');
+                    return {
+                        name: h1 ? h1.textContent.trim() : 'Spotify Playlist',
+                        cover_url: img ? (img.getAttribute('src') || '') : '',
+                    };
+                }"""
+            )
+            for _ in range(12):
+                batch = tab.evaluate(
                     """() => {
-                        const main = document.querySelector('main') || document;
-                        const h1 = main.querySelector('h1');
-                        const img = main.querySelector('img[src*="i.scdn.co"], img[src*="blend-playlist-covers"], img[src*="mosaic.scdn.co"]');
-                        return {
-                            name: h1 ? h1.textContent.trim() : 'Spotify Playlist',
-                            cover_url: img ? (img.getAttribute('src') || '') : '',
-                        };
+                        const out = [];
+                        const rows = (document.querySelector('main') || document).querySelectorAll('[data-testid="tracklist-row"]');
+                        for (const row of rows) {
+                            const link = row.querySelector('a[href*="/track/"]');
+                            if (!link) continue;
+                            const m = (link.getAttribute('href') || '').match(/\\/track\\/([A-Za-z0-9]{22})/);
+                            if (!m) continue;
+                            const artists = Array.from(row.querySelectorAll('a[href*="/artist/"]'))
+                                .map(a => (a.textContent || '').trim())
+                                .filter(Boolean);
+                            const img = row.querySelector('img');
+                            out.push({
+                                spotify_id: m[1],
+                                track: (link.textContent || '').trim(),
+                                artist: artists.join(', '),
+                                artwork: img ? (img.getAttribute('src') || '') : '',
+                            });
+                        }
+                        return out;
                     }"""
                 )
-                for _ in range(12):
-                    batch = self._page.evaluate(
-                        """() => {
-                            const out = [];
-                            const rows = (document.querySelector('main') || document).querySelectorAll('[data-testid="tracklist-row"]');
-                            for (const row of rows) {
-                                const link = row.querySelector('a[href*="/track/"]');
-                                if (!link) continue;
-                                const m = (link.getAttribute('href') || '').match(/\\/track\\/([A-Za-z0-9]{22})/);
-                                if (!m) continue;
-                                const artists = Array.from(row.querySelectorAll('a[href*="/artist/"]'))
-                                    .map(a => (a.textContent || '').trim())
-                                    .filter(Boolean);
-                                const img = row.querySelector('img');
-                                out.push({
-                                    spotify_id: m[1],
-                                    track: (link.textContent || '').trim(),
-                                    artist: artists.join(', '),
-                                    artwork: img ? (img.getAttribute('src') || '') : '',
-                                });
-                            }
-                            return out;
-                        }"""
-                    )
-                    prev_count = len(seen_map)
-                    for row in batch or []:
-                        if row.get("spotify_id") and row.get("track") and row.get("artist"):
-                            seen_map.setdefault(
-                                row["spotify_id"],
-                                {
-                                    "spotify_id": row["spotify_id"],
-                                    "isrc": "",
-                                    "track": row["track"],
-                                    "artist": row["artist"],
-                                    "album": "",
-                                    "artwork": row.get("artwork") or "",
-                                    "apple_url": "https://music.apple.com/search?"
-                                    + urllib.parse.urlencode({"term": f"{row['artist']} {row['track']}"}),
-                                },
-                            )
-                    self._page.mouse.wheel(0, 1200)
-                    time.sleep(0.45)
-                    if len(seen_map) == prev_count and len(seen_map) >= 10:
-                        break
-                tracks = list(seen_map.values())
-                if not tracks:
-                    return None
-                snap = _hl.md5("|".join(t["spotify_id"] for t in tracks).encode("utf-8")).hexdigest()
-                log.info("Fetched playlist %s via Spotify Web UI (%d tracks).", playlist_id, len(tracks))
-                return {
-                    "name": (meta or {}).get("name") or "Spotify Playlist",
-                    "description": "",
-                    "cover_url": (meta or {}).get("cover_url") or "",
-                    "snapshot_id": snap,
-                    "tracks": tracks,
-                }
-            except Exception as exc:
-                log.warning("Browser playlist scrape failed for %s: %s", playlist_id, exc)
+                prev_count = len(seen_map)
+                for row in batch or []:
+                    if row.get("spotify_id") and row.get("track") and row.get("artist"):
+                        seen_map.setdefault(
+                            row["spotify_id"],
+                            {
+                                "spotify_id": row["spotify_id"],
+                                "isrc": "",
+                                "track": row["track"],
+                                "artist": row["artist"],
+                                "album": "",
+                                "artwork": row.get("artwork") or "",
+                                "apple_url": "https://music.apple.com/search?"
+                                + urllib.parse.urlencode({"term": f"{row['artist']} {row['track']}"}),
+                            },
+                        )
+                tab.mouse.wheel(0, 1200)
+                time.sleep(0.45)
+                if len(seen_map) == prev_count and len(seen_map) >= 10:
+                    break
+            tracks = list(seen_map.values())
+            if not tracks:
                 return None
+            snap = _hl.md5("|".join(t["spotify_id"] for t in tracks).encode("utf-8")).hexdigest()
+            log.info("Fetched playlist %s via Spotify Web UI (%d tracks).", playlist_id, len(tracks))
+            return {
+                "name": (meta or {}).get("name") or "Spotify Playlist",
+                "description": "",
+                "cover_url": (meta or {}).get("cover_url") or "",
+                "snapshot_id": snap,
+                "tracks": tracks,
+            }
+        except Exception as exc:
+            log.warning("Browser playlist scrape failed for %s: %s", playlist_id, exc)
+            return None
+        finally:
+            if tab is not None:
+                try:
+                    tab.close()
+                except Exception:
+                    pass
+
+    def _fetch_playlist_via_browser(self, playlist_id: str) -> Optional[dict[str, Any]]:
+        try:
+            return self._run_on_browser_thread(lambda: self._scrape_playlist_in_tab(playlist_id), timeout=45.0)
+        except Exception as exc:
+            log.warning("Browser playlist scrape failed for %s: %s", playlist_id, exc)
+            return None
 
     def fetch_playlist_snapshot(self, playlist_id: str) -> dict[str, str]:
         token = self.get_search_token()
