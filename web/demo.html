@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="en" class="dark scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Live Demo — AirScrobble</title>
+  <meta name="description" content="Try AirScrobble live in your browser: simulate Apple Music, Plex, and Navidrome plays syncing to Spotify Free, test regex metadata transformers, preview the Apple-style Live SVG Badge, and customize Discord Rich Presence.">
+  <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#000000">
+  <link rel="canonical" href="https://airscrobble.pages.dev/demo">
+  <link rel="icon" type="image/svg+xml" href="/logo.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="AirScrobble">
+  <meta property="og:title" content="AirScrobble — Interactive Live Demo">
+  <meta property="og:description" content="Experience AirScrobble in your browser before self-hosting: live Spotify Free sync simulator, regex transformers, Unified Library, and Discord Rich Presence preview.">
+  <meta property="og:url" content="https://airscrobble.pages.dev/demo">
+  <meta property="og:image" content="https://airscrobble.pages.dev/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://airscrobble.pages.dev/og-image.png">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+      background-color: #000000;
+      color: #F5F5F7;
+      -webkit-font-smoothing: antialiased;
+    }
+    ::selection { background-color: #F33809; color: #FFFFFF; }
+    .surface {
+      background-color: #161618;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 18px;
+    }
+    .surface-subtle {
+      background-color: #111113;
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 14px;
+    }
+    .nav-bar {
+      background-color: rgba(0, 0, 0, 0.78);
+      backdrop-filter: saturate(180%) blur(20px);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .field {
+      width: 100%;
+      background-color: #0D0D0F;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 0.55rem 0.85rem;
+      font-size: 0.8125rem;
+      color: #F5F5F7;
+    }
+    .field:focus { outline: none; border-color: rgba(255, 255, 255, 0.35); }
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      background-color: #F5F5F7;
+      color: #000000;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      padding: 0.5rem 1.05rem;
+      border-radius: 9999px;
+      transition: background-color 150ms ease;
+    }
+    .btn-primary:hover { background-color: #FFFFFF; }
+    .btn-accent {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      background-color: #F33809;
+      color: #FFFFFF;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      padding: 0.5rem 1.05rem;
+      border-radius: 9999px;
+      transition: background-color 150ms ease;
+    }
+    .btn-accent:hover { background-color: #FF4A1C; }
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      background-color: rgba(255, 255, 255, 0.08);
+      color: #F5F5F7;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 0.8125rem;
+      font-weight: 500;
+      padding: 0.45rem 0.95rem;
+      border-radius: 9999px;
+      transition: background-color 150ms ease;
+    }
+    .btn-secondary:hover { background-color: rgba(255, 255, 255, 0.14); }
+    .demo-tab {
+      padding: 0.42rem 0.95rem;
+      border-radius: 9999px;
+      font-size: 0.8125rem;
+      font-weight: 500;
+      color: #A1A1A6;
+      transition: background-color 150ms ease, color 150ms ease;
+    }
+    .demo-tab[aria-selected="true"] {
+      background-color: rgba(255, 255, 255, 0.14);
+      color: #F5F5F7;
+    }
+    .tabular { font-variant-numeric: tabular-nums; }
+    a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 2px solid #F33809;
+      outline-offset: 2px;
+    }
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 0;
+      z-index: 100;
+      background: #F5F5F7;
+      color: #000000;
+      padding: 0.5rem 1rem;
+      border-radius: 9999px;
+      font-size: 0.8125rem;
+      font-weight: 600;
+    }
+    .skip-link:focus { left: 1rem; top: 0.75rem; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+  <header class="nav-bar sticky top-0 z-50">
+    <div class="max-w-5xl mx-auto px-6 h-12 flex items-center justify-between gap-4">
+      <a href="/" class="flex items-center gap-2.5 text-[15px] font-semibold tracking-[-0.02em] text-[#F5F5F7]">
+        <img src="/logo.svg" alt="" aria-hidden="true" class="w-6 h-6 object-contain">
+        AirScrobble
+      </a>
+      <nav class="hidden md:flex items-center gap-6 text-xs font-medium text-[#A1A1A6]" aria-label="Main">
+        <a href="/#features" class="hover:text-[#F5F5F7] transition-colors">Features</a>
+        <a href="/#deploy" class="hover:text-[#F5F5F7] transition-colors">Deploy</a>
+        <a href="/demo" aria-current="page" class="text-[#F5F5F7] transition-colors">Live Demo</a>
+        <a href="/wiki" class="hover:text-[#F5F5F7] transition-colors">Wiki</a>
+        <a href="https://github.com/kashcotton/AirScrobble" target="_blank" rel="noopener" class="hover:text-[#F5F5F7] transition-colors">GitHub</a>
+      </nav>
+      <a href="/#deploy" class="px-3.5 py-1.5 rounded-full bg-[#F33809] hover:bg-[#FF4A1C] text-white text-xs font-semibold transition-colors">Deploy Your Own</a>
+    </div>
+  </header>
+
+  <main id="main-content" tabindex="-1" class="flex-1 max-w-5xl w-full mx-auto px-6 py-8 space-y-6">
+    <div class="surface-subtle px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div class="flex items-center gap-2.5">
+        <span class="w-2 h-2 rounded-full bg-[#30D158] shrink-0" aria-hidden="true"></span>
+        <span class="text-[#D1D1D6]"><strong class="text-[#F5F5F7]">Interactive Sandbox</strong> — Simulated locally in your browser. Trigger plays, test regex transformers, and preview Discord &amp; Live Badges.</span>
+      </div>
+      <a href="/#deploy" class="text-[#F33809] font-semibold hover:underline shrink-0">Self-host in 2 minutes &rarr;</a>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div class="inline-flex items-center gap-1 p-1 rounded-full bg-[#161618] border border-white/10" role="tablist" aria-label="Demo views">
+        <button type="button" class="demo-tab" role="tab" aria-selected="true" data-view="dashboard">Dashboard</button>
+        <button type="button" class="demo-tab" role="tab" aria-selected="false" data-view="pipeline">Pipeline &amp; DLQ</button>
+        <button type="button" class="demo-tab" role="tab" aria-selected="false" data-view="library">Unified Library</button>
+        <button type="button" class="demo-tab" role="tab" aria-selected="false" data-view="discord">Discord RPC</button>
+      </div>
+      <div id="demoToast" role="status" aria-live="polite" class="text-xs text-[#30D158] font-medium"></div>
+    </div>
+
+    <section id="view-dashboard" class="space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="surface p-6 lg:col-span-7 space-y-5">
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2 text-xs text-[#A1A1A6]">
+              <span id="liveDot" class="w-2 h-2 rounded-full bg-[#30D158]"></span>
+              <span id="liveStatusLabel">Streaming full track on Spotify Free · uBlock Origin Lite active</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" id="btnPause" onclick="togglePause()" class="btn-secondary text-xs">Pause</button>
+              <button type="button" onclick="nextSample()" class="btn-secondary text-xs">Skip</button>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-4">
+            <img id="npArt" src="" alt="Album artwork" class="w-20 h-20 rounded-xl object-cover bg-[#2C2C2E] border border-white/10 shrink-0">
+            <div class="min-w-0 flex-1 space-y-1">
+              <div class="flex items-center gap-2">
+                <span id="npSource" class="px-2 py-0.5 rounded-full bg-white/10 text-[11px] font-medium text-[#D1D1D6]">Apple Music</span>
+                <span id="npMatch" class="text-[11px] text-[#8E8E93] font-mono">Matched in 240ms</span>
+              </div>
+              <h2 id="npTrack" class="text-xl font-bold tracking-[-0.02em] text-[#F5F5F7] truncate">Chasing Cars</h2>
+              <p id="npArtist" class="text-sm text-[#A1A1A6] truncate">Snow Patrol — Eyes Open</p>
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
+              <div id="npBar" class="h-full bg-[#F5F5F7] rounded-full transition-all duration-500" style="width: 35%"></div>
+            </div>
+            <div class="flex items-center justify-between text-[11px] font-mono text-[#8E8E93] tabular">
+              <span id="npElapsed">1:32</span>
+              <span id="npTarget">4:27</span>
+            </div>
+          </div>
+
+          <div class="pt-4 border-t border-white/[0.08] space-y-3">
+            <p class="text-xs font-medium text-[#A1A1A6]">Simulate playing any song from another platform:</p>
+            <form id="simForm" class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+              <label for="simSource" class="sr-only">Source platform</label>
+              <select id="simSource" class="field sm:col-span-3">
+                <option value="Apple Music">Apple Music</option>
+                <option value="Plex">Plex</option>
+                <option value="Jellyfin">Jellyfin</option>
+                <option value="Navidrome">Navidrome</option>
+                <option value="WebScrobbler">WebScrobbler</option>
+              </select>
+              <label for="simTrack" class="sr-only">Track name</label>
+              <input id="simTrack" type="text" class="field sm:col-span-4" placeholder="Track title (e.g. Nights)" required>
+              <label for="simArtist" class="sr-only">Artist name</label>
+              <input id="simArtist" type="text" class="field sm:col-span-3" placeholder="Artist" required>
+              <button type="submit" class="btn-accent sm:col-span-2">Play</button>
+            </form>
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button type="button" onclick="playPreset(0)" class="btn-secondary text-[11px]">Chasing Cars — Snow Patrol</button>
+              <button type="button" onclick="playPreset(1)" class="btn-secondary text-[11px]">Nights — Frank Ocean</button>
+              <button type="button" onclick="playPreset(2)" class="btn-secondary text-[11px]">The Less I Know The Better — Tame Impala</button>
+              <button type="button" onclick="playPreset(3)" class="btn-secondary text-[11px]">Redbone — Childish Gambino</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="surface p-6 lg:col-span-5 flex flex-col justify-between gap-5">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-semibold text-[#F5F5F7]">Live /badge.svg Preview</h3>
+              <span class="text-[11px] text-[#8E8E93]">Updates live</span>
+            </div>
+            <div id="liveBadgeHost" class="w-full overflow-x-auto flex justify-center py-2"></div>
+          </div>
+          <div class="space-y-2 pt-3 border-t border-white/[0.08]">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-medium text-[#F5F5F7]">Recent Activity</span>
+              <span id="syncedCount" class="font-mono text-[#8E8E93]">4 synced</span>
+            </div>
+            <div id="demoLog" class="space-y-1.5 text-xs text-[#A1A1A6] max-h-40 overflow-y-auto"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-pipeline" class="hidden space-y-6">
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-3" id="demoClientsGrid"></div>
+
+      <div class="surface p-6 space-y-4">
+        <div>
+          <h2 class="text-base font-semibold text-[#F5F5F7]">Interactive Metadata Transformer Playground</h2>
+          <p class="text-xs text-[#A1A1A6] mt-0.5">Toggle built-in cleaners or type a custom regex to see how messy titles are cleaned before scrobbling.</p>
+        </div>
+        <div class="flex flex-wrap gap-5 text-xs text-[#F5F5F7]">
+          <label class="flex items-center gap-2 cursor-pointer"><input id="dTfVideo" type="checkbox" checked class="accent-[#F33809]" onchange="updateDemoTransform()"> Strip YouTube / video tags</label>
+          <label class="flex items-center gap-2 cursor-pointer"><input id="dTfRemaster" type="checkbox" checked class="accent-[#F33809]" onchange="updateDemoTransform()"> Strip Remaster / Deluxe</label>
+          <label class="flex items-center gap-2 cursor-pointer"><input id="dTfFeat" type="checkbox" class="accent-[#F33809]" onchange="updateDemoTransform()"> Strip feat. credits</label>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="space-y-1">
+            <label for="dTfInput" class="text-[11px] text-[#8E8E93]">Input track title</label>
+            <input id="dTfInput" type="text" class="field" value="Set the Fire to the Third Bar (feat. Martha Wainwright) (2019 Remastered) [Official Video]" oninput="updateDemoTransform()">
+          </div>
+          <div class="space-y-1">
+            <label for="dTfRegex" class="text-[11px] text-[#8E8E93]">Optional custom regex to strip</label>
+            <input id="dTfRegex" type="text" class="field font-mono" placeholder="\s*\(Live\)" oninput="updateDemoTransform()">
+          </div>
+        </div>
+        <div id="dTfOutput" class="rounded-xl bg-black/50 border border-white/[0.08] px-4 py-3 text-xs font-mono text-[#30D158]"></div>
+      </div>
+
+      <div class="surface p-6 space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-base font-semibold text-[#F5F5F7]">Dead Letter Queue (Simulated)</h2>
+            <p class="text-xs text-[#A1A1A6]">Failed deliveries are preserved and retried automatically with exponential backoff.</p>
+          </div>
+        </div>
+        <div id="demoDlqList" class="divide-y divide-white/[0.06]"></div>
+      </div>
+    </section>
+
+    <section id="view-library" class="hidden space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="setLibFilter('all')" class="btn-secondary text-xs">All (6)</button>
+          <button type="button" onclick="setLibFilter('apple')" class="btn-secondary text-xs">Apple Music</button>
+          <button type="button" onclick="setLibFilter('spotify')" class="btn-secondary text-xs">Spotify</button>
+          <button type="button" onclick="setLibFilter('missing')" class="btn-secondary text-xs">Missing on 1 Platform</button>
+        </div>
+        <button type="button" onclick="syncAllMissingDemo()" class="btn-primary text-xs">Sync Missing Across Platforms</button>
+      </div>
+      <div id="demoLibGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <section id="view-discord" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div class="surface p-6 lg:col-span-6 space-y-4">
+        <div>
+          <h2 class="text-base font-semibold text-[#F5F5F7]">Customize Discord Rich Presence</h2>
+          <p class="text-xs text-[#A1A1A6] mt-0.5">Preview your native "Listening to..." Discord card in real time.</p>
+        </div>
+        <div class="space-y-3 text-xs">
+          <div class="space-y-1">
+            <label for="dDcHeader" class="text-[#8E8E93]">Status header mode</label>
+            <select id="dDcHeader" class="field" onchange="renderDiscordPreview()">
+              <option value="artist">Listening to Artist</option>
+              <option value="song">Listening to Song</option>
+              <option value="app">Listening to AirScrobble</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div class="space-y-1">
+              <label for="dDcBtn1" class="text-[#8E8E93]">Button 1 label</label>
+              <input id="dDcBtn1" type="text" class="field" value="Listen on Apple Music" oninput="renderDiscordPreview()">
+            </div>
+            <div class="space-y-1">
+              <label for="dDcBtn2" class="text-[#8E8E93]">Button 2 label</label>
+              <input id="dDcBtn2" type="text" class="field" value="AirScrobble on GitHub" oninput="renderDiscordPreview()">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="surface p-6 lg:col-span-6 space-y-3">
+        <span class="text-xs font-medium text-[#8E8E93]">Live Discord Profile Card Preview</span>
+        <div class="rounded-xl bg-[#111214] border border-white/[0.08] p-4 space-y-3 max-w-sm">
+          <div id="dcPreviewHeader" class="text-xs font-semibold text-[#F2F3F5]">Listening to Snow Patrol</div>
+          <div class="flex items-center gap-3.5">
+            <div class="relative shrink-0">
+              <img id="dcPreviewArt" src="" alt="Track artwork" class="w-16 h-16 rounded-lg object-cover bg-[#2C2C2E]">
+              <img src="/apple-touch-icon.png" alt="AirScrobble" class="w-5 h-5 rounded-full absolute -bottom-1 -right-1 ring-2 ring-[#111214]">
+            </div>
+            <div class="min-w-0 flex-1 space-y-0.5">
+              <div id="dcPreviewTrack" class="text-sm font-semibold text-[#F2F3F5] truncate">Chasing Cars</div>
+              <div id="dcPreviewSub" class="text-xs text-[#B5BAC1] truncate">Snow Patrol — Eyes Open</div>
+              <div class="pt-1.5 flex items-center gap-2 text-[10px] font-mono text-[#B5BAC1]">
+                <span id="dcPreviewEl">1:32</span>
+                <div class="flex-1 h-1 rounded-full bg-white/15 overflow-hidden"><div id="dcPreviewBar" class="h-full bg-[#F2F3F5]" style="width:35%"></div></div>
+                <span id="dcPreviewDur">4:27</span>
+              </div>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 gap-1.5 pt-1">
+            <a id="dcPreviewB1" href="#view-discord" class="block text-center py-1.5 rounded bg-[#4E5058] hover:bg-[#5D6069] text-xs font-medium text-white transition-colors">Listen on Apple Music</a>
+            <a id="dcPreviewB2" href="https://github.com/kashcotton/AirScrobble" target="_blank" rel="noopener" class="block text-center py-1.5 rounded bg-[#4E5058] hover:bg-[#5D6069] text-xs font-medium text-white transition-colors">AirScrobble on GitHub</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-white/[0.08] py-7">
+    <div class="max-w-5xl mx-auto px-6 flex flex-wrap items-center justify-between gap-4 text-xs text-[#8E8E93]">
+      <div class="flex items-center gap-2">
+        <img src="/logo.svg" alt="" aria-hidden="true" class="w-4 h-4 object-contain">
+        <span>Built by <a href="https://kashcotton.com" target="_blank" rel="noopener" class="text-[#A1A1A6] hover:text-[#F5F5F7] transition-colors">kashcotton.com</a></span>
+      </div>
+      <div class="flex items-center gap-5">
+        <a href="/" class="hover:text-[#F5F5F7] transition-colors">Home</a>
+        <a href="/wiki" class="hover:text-[#F5F5F7] transition-colors">Wiki</a>
+        <a href="/connect" class="hover:text-[#F5F5F7] transition-colors">Connect Apple Music</a>
+        <a href="https://ko-fi.com/kashcotton" target="_blank" rel="noopener" class="hover:text-[#F5F5F7] transition-colors">Donate on Ko-fi</a>
+        <a href="https://github.com/kashcotton/AirScrobble" target="_blank" rel="noopener" class="hover:text-[#F5F5F7] transition-colors">GitHub</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    function makeCover(bg, accent, title, sub) {
+      const c = document.createElement('canvas');
+      c.width = 240; c.height = 240;
+      const g = c.getContext('2d');
+      const gr = g.createLinearGradient(0, 0, 240, 240);
+      gr.addColorStop(0, accent); gr.addColorStop(1, bg);
+      g.fillStyle = gr; g.fillRect(0, 0, 240, 240);
+      g.fillStyle = 'rgba(0,0,0,0.38)'; g.fillRect(0, 156, 240, 84);
+      g.fillStyle = 'rgba(255,255,255,0.92)';
+      g.font = '600 18px -apple-system, BlinkMacSystemFont, sans-serif';
+      g.fillText(title.slice(0, 18), 18, 192);
+      g.fillStyle = 'rgba(255,255,255,0.65)';
+      g.font = '400 13px -apple-system, BlinkMacSystemFont, sans-serif';
+      g.fillText(sub.slice(0, 22), 18, 214);
+      return c.toDataURL('image/jpeg', 0.9);
+    }
+
+    const TRACKS = [
+      { track: 'Chasing Cars', artist: 'Snow Patrol', album: 'Eyes Open', source: 'Apple Music', dur: 267, art: makeCover('#1B2430', '#3E5166', 'Eyes Open', 'Snow Patrol') },
+      { track: 'Nights', artist: 'Frank Ocean', album: 'Blonde', source: 'Apple Music', dur: 307, art: makeCover('#202B24', '#395244', 'Blonde', 'Frank Ocean') },
+      { track: 'The Less I Know The Better', artist: 'Tame Impala', album: 'Currents', source: 'Plex', dur: 216, art: makeCover('#2A1D35', '#6B346E', 'Currents', 'Tame Impala') },
+      { track: 'Redbone', artist: 'Childish Gambino', album: 'Awaken, My Love!', source: 'Navidrome', dur: 326, art: makeCover('#16263A', '#2D5A7B', 'Awaken, My Love!', 'Childish Gambino') },
+    ];
+
+    const LIB = [
+      { id: 1, track: 'Chasing Cars', artist: 'Snow Patrol', album: 'Eyes Open', apple: true, spotify: true, ytm: true, sc: false, art: TRACKS[0].art },
+      { id: 2, track: 'Nights', artist: 'Frank Ocean', album: 'Blonde', apple: true, spotify: true, ytm: true, sc: true, art: TRACKS[1].art },
+      { id: 3, track: 'The Less I Know The Better', artist: 'Tame Impala', album: 'Currents', apple: true, spotify: false, ytm: true, sc: false, art: TRACKS[2].art },
+      { id: 4, track: 'Redbone', artist: 'Childish Gambino', album: 'Awaken, My Love!', apple: false, spotify: true, ytm: false, sc: true, art: TRACKS[3].art },
+      { id: 5, track: 'Weird Fishes / Arpeggi', artist: 'Radiohead', album: 'In Rainbows', apple: true, spotify: false, ytm: true, sc: false, art: makeCover('#2E1F18', '#8C4327', 'In Rainbows', 'Radiohead') },
+      { id: 6, track: 'See You Again', artist: 'Tyler, The Creator', album: 'Flower Boy', apple: true, spotify: true, ytm: false, sc: true, art: makeCover('#2E2414', '#9A6F26', 'Flower Boy', 'Tyler, The Creator') },
+    ];
+
+    const CLIENTS = [
+      { id: 'spotify', name: 'Spotify (Free & Blends)', enabled: true, delivered: 142 },
+      { id: 'listenbrainz', name: 'ListenBrainz / Koito', enabled: true, delivered: 142 },
+      { id: 'maloja', name: 'Maloja', enabled: true, delivered: 139 },
+      { id: 'lastfm', name: 'Last.fm API 2.0', enabled: false, delivered: 0 },
+    ];
+
+    let dlqItems = [
+      { id: 1, client: 'maloja', track: 'Life On Earth', artist: 'Snow Patrol', error: 'Connection timed out (retrying in 48s)', attempts: 1 },
+    ];
+
+    let curIdx = 0;
+    let current = { ...TRACKS[0] };
+    let elapsed = 92;
+    let paused = false;
+    let totalSynced = 4;
+    let libFilter = 'all';
+
+    function fmt(s) {
+      const m = Math.floor(s / 60);
+      const r = Math.floor(s % 60);
+      return m + ':' + String(r).padStart(2, '0');
+    }
+
+    function esc(s) {
+      const d = document.createElement('div');
+      d.textContent = s == null ? '' : String(s);
+      return d.innerHTML;
+    }
+
+    function toast(msg) {
+      const el = document.getElementById('demoToast');
+      el.textContent = msg;
+      setTimeout(() => { if (el.textContent === msg) el.textContent = ''; }, 3500);
+    }
+
+    function addLog(text) {
+      const box = document.getElementById('demoLog');
+      const row = document.createElement('div');
+      row.className = 'flex items-center justify-between gap-2 py-1 border-b border-white/[0.05]';
+      const now = new Date().toTimeString().slice(0, 8);
+      row.innerHTML = `<span class="truncate text-[#D1D1D6]">${esc(text)}</span><span class="font-mono text-[10px] text-[#8E8E93] shrink-0">${now}</span>`;
+      box.prepend(row);
+      while (box.children.length > 6) box.lastChild.remove();
+    }
+
+    function renderBadge() {
+      const barW = 316;
+      const ratio = Math.max(0.04, Math.min(1, elapsed / current.dur));
+      const fillW = Math.round(barW * ratio);
+      const rem = Math.max(0, current.dur - elapsed);
+      const sub = current.album ? `${current.artist} — ${current.album}` : current.artist;
+      const footer = paused
+        ? `<text x="104" y="83" fill="rgba(255,255,255,0.46)" font-family="-apple-system,BlinkMacSystemFont,Helvetica Neue,Arial,sans-serif" font-size="12" font-weight="500">Played Just now · ${esc(current.source)}</text>`
+        : `<rect x="104" y="74" width="${barW}" height="3" rx="1.5" fill="rgba(255,255,255,0.22)"/>
+           <rect x="104" y="74" width="${fillW}" height="3" rx="1.5" fill="rgba(255,255,255,0.88)"/>
+           <text x="104" y="90" fill="rgba(255,255,255,0.52)" font-family="-apple-system,BlinkMacSystemFont,Helvetica Neue,Arial,sans-serif" font-size="10.5" font-weight="500">${fmt(elapsed)}</text>
+           <text x="420" y="90" text-anchor="end" fill="rgba(255,255,255,0.52)" font-family="-apple-system,BlinkMacSystemFont,Helvetica Neue,Arial,sans-serif" font-size="10.5" font-weight="500">-${fmt(rem)}</text>`;
+      document.getElementById('liveBadgeHost').innerHTML = `
+        <svg xmlns="http://www.w3.org/2000/svg" width="440" height="104" viewBox="0 0 440 104" class="max-w-full h-auto block" role="img" aria-label="${esc(current.track)} by ${esc(current.artist)}">
+          <defs>
+            <clipPath id="dcC"><rect width="440" height="104" rx="22"/></clipPath>
+            <clipPath id="dcA"><rect x="16" y="16" width="72" height="72" rx="12"/></clipPath>
+            <filter id="dcB" x="-25%" y="-25%" width="150%" height="150%"><feGaussianBlur stdDeviation="28"/></filter>
+          </defs>
+          <g clip-path="url(#dcC)">
+            <rect width="440" height="104" fill="#1C1C1E"/>
+            <image href="${current.art}" x="-40" y="-120" width="520" height="360" preserveAspectRatio="xMidYMid slice" filter="url(#dcB)" opacity="0.62"/>
+            <rect width="440" height="104" fill="rgba(18,18,20,0.68)"/>
+          </g>
+          <rect x="0.5" y="0.5" width="439" height="103" rx="21.5" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="1"/>
+          <g clip-path="url(#dcA)"><image href="${current.art}" x="16" y="16" width="72" height="72" preserveAspectRatio="xMidYMid slice"/></g>
+          <rect x="16.5" y="16.5" width="71" height="71" rx="11.5" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>
+          <text x="104" y="${paused ? 41 : 36}" fill="#FFFFFF" font-family="-apple-system,BlinkMacSystemFont,Helvetica Neue,Arial,sans-serif" font-size="16" font-weight="600" letter-spacing="-0.25">${esc(current.track.slice(0, 30))}</text>
+          <text x="104" y="${paused ? 61 : 56}" fill="rgba(255,255,255,0.68)" font-family="-apple-system,BlinkMacSystemFont,Helvetica Neue,Arial,sans-serif" font-size="13.5" font-weight="400">${esc(sub.slice(0, 38))}</text>
+          ${footer}
+        </svg>`;
+    }
+
+    function renderNowPlaying() {
+      document.getElementById('npArt').src = current.art;
+      document.getElementById('npSource').textContent = current.source;
+      document.getElementById('npTrack').textContent = current.track;
+      document.getElementById('npArtist').textContent = current.album ? `${current.artist} — ${current.album}` : current.artist;
+      document.getElementById('npElapsed').textContent = fmt(elapsed);
+      document.getElementById('npTarget').textContent = fmt(current.dur);
+      document.getElementById('npBar').style.width = Math.min(100, (elapsed / current.dur) * 100).toFixed(1) + '%';
+      document.getElementById('liveDot').className = 'w-2 h-2 rounded-full ' + (paused ? 'bg-[#8E8E93]' : 'bg-[#30D158]');
+      document.getElementById('liveStatusLabel').textContent = paused
+        ? 'Paused · Badge automatically falls back to Last Played'
+        : 'Streaming full track on Spotify Free · uBlock Origin Lite active';
+      document.getElementById('btnPause').textContent = paused ? 'Resume' : 'Pause';
+      document.getElementById('syncedCount').textContent = `${totalSynced} synced`;
+      renderBadge();
+      renderDiscordPreview();
+    }
+
+    function playTrackObj(obj) {
+      current = { ...obj };
+      elapsed = 0;
+      paused = false;
+      totalSynced += 1;
+      const activeNames = CLIENTS.filter(c => c.enabled).map(c => c.name.split(' ')[0]);
+      CLIENTS.forEach(c => { if (c.enabled) c.delivered += 1; });
+      document.getElementById('npMatch').textContent = `Matched in ${180 + Math.floor(Math.random() * 140)}ms`;
+      addLog(`Synced "${current.track}" from ${current.source} → ${activeNames.join(', ')}`);
+      toast(`Playing "${current.track}" on Spotify Free + ${Math.max(0, activeNames.length - 1)} client(s)`);
+      renderNowPlaying();
+      renderClients();
+    }
+
+    function playPreset(idx) {
+      curIdx = idx;
+      playTrackObj(TRACKS[idx]);
+    }
+
+    function nextSample() {
+      curIdx = (curIdx + 1) % TRACKS.length;
+      playTrackObj(TRACKS[curIdx]);
+    }
+
+    function togglePause() {
+      paused = !paused;
+      renderNowPlaying();
+    }
+
+    document.getElementById('simForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const t = document.getElementById('simTrack').value.trim();
+      const a = document.getElementById('simArtist').value.trim();
+      const src = document.getElementById('simSource').value;
+      if (!t || !a) return;
+      playTrackObj({
+        track: t,
+        artist: a,
+        album: '',
+        source: src,
+        dur: 215,
+        art: makeCover('#221E2C', '#F33809', t, a),
+      });
+      document.getElementById('simTrack').value = '';
+      document.getElementById('simArtist').value = '';
+    });
+
+    function renderClients() {
+      document.getElementById('demoClientsGrid').innerHTML = CLIENTS.map(c => `
+        <div class="surface p-4 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2 h-2 rounded-full ${c.enabled ? 'bg-[#30D158]' : 'bg-[#8E8E93]'}"></span>
+              <span class="text-xs font-semibold text-[#F5F5F7] truncate">${esc(c.name)}</span>
+            </div>
+            <input type="checkbox" aria-label="Enable ${esc(c.name)}" class="accent-[#F33809] cursor-pointer" ${c.enabled ? 'checked' : ''} onchange="toggleDemoClient('${c.id}', this.checked)">
+          </div>
+          <div class="flex items-center justify-between text-[11px] text-[#8E8E93] pt-1 border-t border-white/[0.06]">
+            <span>Delivered</span>
+            <span class="font-mono text-[#F5F5F7]">${c.delivered}</span>
+          </div>
+        </div>`).join('');
+    }
+
+    function toggleDemoClient(id, on) {
+      const c = CLIENTS.find(x => x.id === id);
+      if (c) c.enabled = on;
+      renderClients();
+      toast('Client fan-out updated.');
+    }
+
+    function updateDemoTransform() {
+      let val = document.getElementById('dTfInput').value;
+      if (document.getElementById('dTfVideo').checked) {
+        val = val.replace(/\s*[\(\[]\s*(?:official\s+(?:music\s+)?video|official\s+audio|lyric\s+video|hd|4k)\s*[\)\]]/gi, '');
+      }
+      if (document.getElementById('dTfRemaster').checked) {
+        val = val.replace(/\s*[\(\[]\s*(?:\d{4}\s+)?(?:remaster(?:ed)?(?:\s+\d{4})?|deluxe(?:\s+edition)?)\s*[\)\]]/gi, '');
+      }
+      if (document.getElementById('dTfFeat').checked) {
+        val = val.replace(/\s*[\(\[]\s*(?:feat\.?|ft\.?)\s+[^\)\]]+[\)\]]/gi, '');
+      }
+      const rxText = document.getElementById('dTfRegex').value.trim();
+      if (rxText) {
+        try { val = val.replace(new RegExp(rxText, 'gi'), ''); } catch (_) {}
+      }
+      document.getElementById('dTfOutput').textContent = 'Output: ' + val.trim();
+    }
+
+    function renderDlq() {
+      const el = document.getElementById('demoDlqList');
+      if (!dlqItems.length) {
+        el.innerHTML = '<div class="py-3 text-xs text-[#8E8E93]">Dead Letter Queue is empty. All deliveries recovered.</div>';
+        return;
+      }
+      el.innerHTML = dlqItems.map(i => `
+        <div class="py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div class="space-y-0.5">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded-full bg-red-500/15 text-red-300 text-[10px] uppercase">${esc(i.client)}</span>
+              <span class="font-semibold text-[#F5F5F7]">${esc(i.track)} — ${esc(i.artist)}</span>
+            </div>
+            <div class="text-[11px] text-[#8E8E93]">${esc(i.error)} · Attempts: ${i.attempts}</div>
+          </div>
+          <button type="button" onclick="retryDemoDlq(${i.id})" class="btn-secondary text-[11px]">Retry Now</button>
+        </div>`).join('');
+    }
+
+    function retryDemoDlq(id) {
+      dlqItems = dlqItems.filter(x => x.id !== id);
+      const m = CLIENTS.find(c => c.id === 'maloja');
+      if (m) m.delivered += 1;
+      renderDlq();
+      renderClients();
+      toast('Recovered 1 track from Dead Letter Queue.');
+    }
+
+    function setLibFilter(f) {
+      libFilter = f;
+      renderLibrary();
+    }
+
+    function renderLibrary() {
+      const items = LIB.filter(x => {
+        if (libFilter === 'apple') return x.apple;
+        if (libFilter === 'spotify') return x.spotify;
+        if (libFilter === 'missing') return !(x.apple && x.spotify);
+        return true;
+      });
+      document.getElementById('demoLibGrid').innerHTML = items.map(x => `
+        <div class="surface p-4 flex items-center gap-3.5">
+          <img src="${x.art}" alt="${esc(x.album)}" class="w-14 h-14 rounded-lg object-cover shrink-0 border border-white/10">
+          <div class="min-w-0 flex-1 space-y-1">
+            <div class="text-sm font-semibold text-[#F5F5F7] truncate">${esc(x.track)}</div>
+            <div class="text-xs text-[#A1A1A6] truncate">${esc(x.artist)}</div>
+            <div class="flex flex-wrap gap-1 pt-0.5 text-[10px]">
+              ${x.apple ? '<span class="px-1.5 py-0.5 rounded bg-white/10 text-[#F5F5F7]">Apple</span>' : ''}
+              ${x.spotify ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300">Spotify</span>' : ''}
+              ${x.ytm ? '<span class="px-1.5 py-0.5 rounded bg-red-500/15 text-red-300">YT Music</span>' : ''}
+              ${x.sc ? '<span class="px-1.5 py-0.5 rounded bg-orange-500/15 text-orange-300">SoundCloud</span>' : ''}
+            </div>
+          </div>
+        </div>`).join('');
+    }
+
+    function syncAllMissingDemo() {
+      let n = 0;
+      LIB.forEach(x => {
+        if (!x.apple) { x.apple = true; n += 1; }
+        if (!x.spotify) { x.spotify = true; n += 1; }
+      });
+      renderLibrary();
+      toast(n ? `Synced ${n} missing library track(s) across Apple Music & Spotify.` : 'Library is already 100% synced.');
+    }
+
+    function renderDiscordPreview() {
+      const mode = document.getElementById('dDcHeader').value;
+      const h = mode === 'artist' ? `Listening to ${current.artist}` : (mode === 'song' ? `Listening to ${current.track}` : 'Listening to AirScrobble');
+      document.getElementById('dcPreviewHeader').textContent = h;
+      document.getElementById('dcPreviewArt').src = current.art;
+      document.getElementById('dcPreviewTrack').textContent = current.track;
+      document.getElementById('dcPreviewSub').textContent = current.album ? `${current.artist} — ${current.album}` : current.artist;
+      document.getElementById('dcPreviewEl').textContent = fmt(elapsed);
+      document.getElementById('dcPreviewDur').textContent = fmt(current.dur);
+      document.getElementById('dcPreviewBar').style.width = Math.min(100, (elapsed / current.dur) * 100).toFixed(1) + '%';
+      document.getElementById('dcPreviewB1').textContent = document.getElementById('dDcBtn1').value || 'Listen to Track';
+      document.getElementById('dcPreviewB2').textContent = document.getElementById('dDcBtn2').value || 'AirScrobble on GitHub';
+    }
+
+    const demoTabs = Array.from(document.querySelectorAll('.demo-tab'));
+    demoTabs.forEach((btn, idx) => {
+      btn.addEventListener('click', () => {
+        const v = btn.dataset.view;
+        demoTabs.forEach(t => t.setAttribute('aria-selected', t === btn ? 'true' : 'false'));
+        ['dashboard', 'pipeline', 'library', 'discord'].forEach(k => {
+          document.getElementById('view-' + k).classList.toggle('hidden', k !== v);
+        });
+      });
+      btn.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+          e.preventDefault();
+          const next = demoTabs[(idx + (e.key === 'ArrowRight' ? 1 : -1) + demoTabs.length) % demoTabs.length];
+          next.focus(); next.click();
+        }
+      });
+    });
+
+    setInterval(() => {
+      if (!paused) {
+        elapsed += 1;
+        if (elapsed >= current.dur) nextSample();
+        else renderNowPlaying();
+      }
+    }, 1000);
+
+    addLog('Synced "Chasing Cars" from Apple Music → Spotify, ListenBrainz, Maloja');
+    addLog('Loaded uBlock Origin Lite (MV3) in headless Chrome');
+    renderNowPlaying();
+    renderClients();
+    updateDemoTransform();
+    renderDlq();
+    renderLibrary();
+  </script>
+  <script src="/snow.js" defer></script>
+</body>
+</html>

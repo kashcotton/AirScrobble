@@ -10,6 +10,7 @@
 </p>
 
 <p align="center">
+  <a href="https://airscrobble.pages.dev/demo">Live Demo</a> ·
   <a href="https://airscrobble.pages.dev">Auth Portal</a> ·
   <a href="docs/wiki/Home.md">Wiki</a> ·
   <a href="https://airscrobble.pages.dev/wiki">Web Docs</a> ·
