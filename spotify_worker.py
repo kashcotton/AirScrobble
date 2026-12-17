@@ -210,10 +210,19 @@ class SpotifyPlayer:
             "viewport": {"width": 1280, "height": 800},
             "ignore_default_args": ["--enable-automation"],
         }
-        try:
-            self._ctx = self._pw.chromium.launch_persistent_context(channel="chrome", **launch_kwargs)
-        except Exception:
-            self._ctx = self._pw.chromium.launch_persistent_context(**launch_kwargs)
+        chrome_bin = next(
+            (p for p in ("/usr/bin/google-chrome-stable", "/usr/bin/google-chrome") if Path(p).exists()),
+            None,
+        )
+        if chrome_bin:
+            self._ctx = self._pw.chromium.launch_persistent_context(
+                executable_path=chrome_bin, **launch_kwargs
+            )
+        else:
+            try:
+                self._ctx = self._pw.chromium.launch_persistent_context(channel="chrome", **launch_kwargs)
+            except Exception:
+                self._ctx = self._pw.chromium.launch_persistent_context(**launch_kwargs)
         self._ctx.add_init_script(AD_SUPPRESS_INIT_SCRIPT)
         self._page = self._ctx.pages[0] if self._ctx.pages else self._ctx.new_page()
         self._page.route("**/*", self._on_route)
