@@ -8,6 +8,7 @@ import os
 import secrets
 import threading
 import time
+import urllib.parse
 from functools import wraps
 from typing import Optional
 
@@ -51,6 +52,8 @@ _queue_wakeup = threading.Event()
 _apple_client = sources.AppleMusicClient()
 _lastfm_client = sources.LastFmClient()
 _listenbrainz_client = sources.ListenBrainzClient()
+_soundcloud_client = sources.SoundCloudClient()
+_ytmusic_client = sources.YouTubeMusicClient()
 _spotify_player = spotify_worker.SpotifyPlayer()
 
 
@@ -97,6 +100,12 @@ def logout():
 @login_required
 def index():
     return render_template("index.html", active_nav="dashboard")
+
+
+@app.route("/library")
+@login_required
+def library_page():
+    return render_template("library.html", active_nav="library")
 
 
 @app.route("/blends")
@@ -402,6 +411,8 @@ def api_convert():
                 "artwork": sp["artwork"],
                 "spotify_url": sp["spotify_url"],
                 "apple_url": apple_url,
+                "ytmusic_url": f"https://music.youtube.com/search?q={urllib.parse.quote(sp['artist'] + ' ' + sp['track'])}",
+                "soundcloud_url": f"https://soundcloud.com/search/sounds?q={urllib.parse.quote(sp['artist'] + ' ' + sp['track'])}",
                 "exact": bool(apple_id),
             }
         )
@@ -421,21 +432,84 @@ def api_convert():
         if not match:
             match = _spotify_player.search_track(am["track"], am["artist"])
         spotify_url = f"https://open.spotify.com/track/{match[0]}" if match else ""
+    return jsonify(
+        {
+            "ok": True,
+            "from": "apple_music",
+            "track": am["track"],
+            "artist": am["artist"],
+            "album": am["album"],
+            "artwork": am["artwork"],
+            "apple_url": am["apple_url"],
+            "spotify_url": spotify_url,
+            "ytmusic_url": f"https://music.youtube.com/search?q={urllib.parse.quote(am['artist'] + ' ' + am['track'])}",
+            "soundcloud_url": f"https://soundcloud.com/search/sounds?q={urllib.parse.quote(am['artist'] + ' ' + am['track'])}",
+            "exact": bool(match),
+        }
+    )
+
+    if "youtube.com" in raw_url.lower() or "youtu.be" in raw_url.lower():
+        yt = _ytmusic_client.fetch_track_metadata(raw_url)
+        if not yt:
+            return jsonify({"ok": False, "error": "Could not load track from YouTube Music."}), 404
+        sp_match = _spotify_player.search_track(yt["track"], yt["artist"])
+        storefront = _apple_client.get_storefront(cfg)
+        try:
+            am_id = _apple_client.search_catalog_song(cfg, storefront, yt["track"], yt["artist"])
+        except Exception:
+            am_id = None
         return jsonify(
             {
                 "ok": True,
-                "from": "apple_music",
-                "track": am["track"],
-                "artist": am["artist"],
-                "album": am["album"],
-                "artwork": am["artwork"],
-                "apple_url": am["apple_url"],
-                "spotify_url": spotify_url,
-                "exact": bool(match),
+                "from": "ytmusic",
+                "track": yt["track"],
+                "artist": yt["artist"],
+                "album": "",
+                "artwork": yt["artwork"],
+                "ytmusic_url": yt["ytmusic_url"],
+                "spotify_url": f"https://open.spotify.com/track/{sp_match[0]}" if sp_match else "",
+                "apple_url": f"https://music.apple.com/{storefront}/song/{am_id}" if am_id else f"https://music.apple.com/search?term={urllib.parse.quote(yt['artist'] + ' ' + yt['track'])}",
+                "soundcloud_url": f"https://soundcloud.com/search/sounds?q={urllib.parse.quote(yt['artist'] + ' ' + yt['track'])}",
+                "exact": bool(sp_match or am_id),
             }
         )
 
-    return jsonify({"ok": False, "error": "Unsupported link. Paste a Spotify or Apple Music track URL."}), 400
+    if "soundcloud.com" in raw_url.lower():
+        try:
+            sc = _soundcloud_client.resolve_url(raw_url)
+        except Exception as exc:
+            return jsonify({"ok": False, "error": str(exc)}), 400
+        if not sc or not sc.get("title"):
+            return jsonify({"ok": False, "error": "Could not load track from SoundCloud."}), 404
+        title = (sc.get("title") or "").strip()
+        artist = ((sc.get("user") or {}).get("username") or "").strip()
+        if " - " in title:
+            parts = title.split(" - ", 1)
+            artist = parts[0].strip() or artist
+            title = parts[1].strip() or title
+        sp_match = _spotify_player.search_track(title, artist)
+        storefront = _apple_client.get_storefront(cfg)
+        try:
+            am_id = _apple_client.search_catalog_song(cfg, storefront, title, artist)
+        except Exception:
+            am_id = None
+        return jsonify(
+            {
+                "ok": True,
+                "from": "soundcloud",
+                "track": title,
+                "artist": artist,
+                "album": "",
+                "artwork": (sc.get("artwork_url") or "").replace("-large", "-t500x500"),
+                "soundcloud_url": sc.get("permalink_url") or raw_url,
+                "spotify_url": f"https://open.spotify.com/track/{sp_match[0]}" if sp_match else "",
+                "apple_url": f"https://music.apple.com/{storefront}/song/{am_id}" if am_id else f"https://music.apple.com/search?term={urllib.parse.quote(artist + ' ' + title)}",
+                "ytmusic_url": f"https://music.youtube.com/search?q={urllib.parse.quote(artist + ' ' + title)}",
+                "exact": bool(sp_match or am_id),
+            }
+        )
+
+    return jsonify({"ok": False, "error": "Unsupported link. Paste a Spotify, Apple Music, YouTube Music, or SoundCloud track URL."}), 400
 
 
 @app.route("/api/test-spotify", methods=["POST"])
@@ -606,6 +680,169 @@ def api_toggle_playlist(playlist_id: str):
 @login_required
 def api_delete_playlist(playlist_id: str):
     return jsonify({"ok": storage.delete_playlist_sync(playlist_id)})
+
+
+@app.route("/api/library")
+@login_required
+def api_library():
+    flt = request.args.get("filter", "all")
+    q = request.args.get("q", "")
+    try:
+        limit = min(500, max(10, int(request.args.get("limit", "200"))))
+    except ValueError:
+        limit = 200
+    return jsonify(
+        {
+            "stats": storage.library_stats(),
+            "items": storage.list_library_tracks(platform_filter=flt, query=q, limit=limit),
+        }
+    )
+
+
+@app.route("/api/library/import", methods=["POST"])
+@login_required
+def api_library_import():
+    cfg = storage.get_all_config()
+    imported_apple = 0
+    imported_spotify = 0
+    warnings: list[str] = []
+
+    if storage.has_apple_configured(cfg):
+        try:
+            am_songs = _apple_client.fetch_library_songs(cfg, max_pages=10)
+            imported_apple = storage.upsert_library_tracks(am_songs, "apple_music")
+        except Exception as exc:
+            warnings.append(f"Apple Music: {exc}")
+    else:
+        warnings.append("Apple Music not connected")
+
+    if cfg.get("spotify_sp_dc"):
+        try:
+            sp_songs = _spotify_player.fetch_liked_tracks(max_pages=10)
+            for s in sp_songs:
+                s["norm_key"] = sources.normalize_scrobble_key(s["artist"], s["track"])
+            imported_spotify = storage.upsert_library_tracks(sp_songs, "spotify")
+        except Exception as exc:
+            warnings.append(f"Spotify: {exc}")
+    else:
+        warnings.append("Spotify not connected")
+
+    return jsonify(
+        {
+            "ok": True,
+            "imported_apple": imported_apple,
+            "imported_spotify": imported_spotify,
+            "warnings": warnings,
+            "stats": storage.library_stats(),
+        }
+    )
+
+
+@app.route("/api/library/import-external", methods=["POST"])
+@login_required
+def api_library_import_external():
+    data = request.json or {}
+    platform = str(data.get("platform", "")).strip()
+    target = str(data.get("target", "")).strip()
+    try:
+        if platform == "soundcloud":
+            tracks = _soundcloud_client.fetch_user_likes(target)
+            count = storage.upsert_library_tracks(tracks, "soundcloud")
+            return jsonify({"ok": True, "imported": count, "stats": storage.library_stats()})
+        if platform == "ytmusic":
+            tracks = _ytmusic_client.fetch_public_playlist(target)
+            count = storage.upsert_library_tracks(tracks, "ytmusic")
+            return jsonify({"ok": True, "imported": count, "stats": storage.library_stats()})
+        return jsonify({"ok": False, "error": "Unsupported platform."}), 400
+    except Exception as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+
+
+@app.route("/api/library/sync", methods=["POST"])
+@login_required
+def api_library_sync():
+    data = request.json or {}
+    direction = str(data.get("direction", "")).strip()
+    single_key = str(data.get("norm_key", "")).strip()
+    cfg = storage.get_all_config()
+
+    if direction == "to_apple":
+        if not storage.has_apple_configured(cfg):
+            return jsonify({"ok": False, "error": "Connect Apple Music in Settings first."}), 400
+        if single_key:
+            row = storage.get_library_track(single_key)
+            candidates = [row] if row and not row["in_apple"] else []
+        else:
+            candidates = storage.list_library_tracks(platform_filter="spotify_only", limit=50)
+        if not candidates:
+            return jsonify({"ok": True, "synced": 0, "stats": storage.library_stats()})
+        try:
+            storefront = _apple_client.get_storefront(cfg)
+            isrcs = [c["isrc"] for c in candidates if c.get("isrc")]
+            isrc_map = _apple_client.lookup_isrc_batch(cfg, storefront, isrcs) if isrcs else {}
+            to_add_ids: list[str] = []
+            matched_rows: list[tuple[str, str]] = []
+            for c in candidates:
+                aid = (isrc_map.get(c["isrc"]) if c.get("isrc") else None) or _apple_client.search_catalog_song(
+                    cfg, storefront, c["track"], c["artist"]
+                )
+                if aid:
+                    to_add_ids.append(aid)
+                    matched_rows.append((c["norm_key"], aid))
+            if to_add_ids:
+                _apple_client.add_songs_to_library(cfg, to_add_ids)
+                for nkey, aid in matched_rows:
+                    storage.mark_library_track_platform(nkey, "apple_music", aid)
+            return jsonify({"ok": True, "synced": len(matched_rows), "stats": storage.library_stats()})
+        except Exception as exc:
+            return jsonify({"ok": False, "error": str(exc)}), 400
+
+    if direction == "to_spotify":
+        if single_key:
+            row = storage.get_library_track(single_key)
+            candidates = [row] if row and not row["in_spotify"] else []
+        else:
+            candidates = storage.list_library_tracks(platform_filter="apple_only", limit=50)
+        if not candidates:
+            return jsonify({"ok": True, "synced": 0, "stats": storage.library_stats()})
+        try:
+            to_save_ids: list[str] = []
+            matched_rows: list[tuple[str, str]] = []
+            for c in candidates:
+                match = (_spotify_player.search_by_isrc(c["isrc"]) if c.get("isrc") else None) or _spotify_player.search_track(
+                    c["track"], c["artist"]
+                )
+                if match:
+                    to_save_ids.append(match[0])
+                    matched_rows.append((c["norm_key"], match[0]))
+            if to_save_ids:
+                _spotify_player.save_tracks_to_library(to_save_ids)
+                for nkey, sid in matched_rows:
+                    storage.mark_library_track_platform(nkey, "spotify", sid)
+            return jsonify({"ok": True, "synced": len(matched_rows), "stats": storage.library_stats()})
+        except Exception as exc:
+            return jsonify({"ok": False, "error": str(exc)}), 400
+
+    return jsonify({"ok": False, "error": "direction must be 'to_apple' or 'to_spotify'"}), 400
+
+
+@app.route("/api/library/export")
+@login_required
+def api_library_export():
+    fmt = request.args.get("format", "json").lower()
+    rows = storage.list_library_tracks(platform_filter="all", limit=5000)
+    if fmt == "csv":
+        buf = io.StringIO()
+        fields = ["track", "artist", "album", "isrc", "in_apple", "in_spotify", "apple_id", "spotify_id"]
+        writer = csv.DictWriter(buf, fieldnames=fields, extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(rows)
+        return Response(
+            buf.getvalue(),
+            mimetype="text/csv",
+            headers={"Content-Disposition": "attachment; filename=airscrobble-library.csv"},
+        )
+    return jsonify({"count": len(rows), "items": rows})
 
 
 @app.route("/api/scrobble", methods=["POST"])

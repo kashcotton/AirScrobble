@@ -531,6 +531,74 @@ class AppleMusicClient:
             "added_count": added,
         }
 
+    def fetch_library_songs(self, cfg: dict[str, str], max_pages: int = 10) -> list[dict[str, str]]:
+        user_token = cfg.get("apple_user_token", "").strip()
+        if not user_token:
+            return []
+        dev_token = self.get_developer_token(cfg)
+        headers = self._apple_headers(dev_token, user_token)
+        out: list[dict[str, str]] = []
+        offset = 0
+        for _ in range(max_pages):
+            r = self._http.get(
+                f"{APPLE_API_BASE}/me/library/songs",
+                params={"limit": 100, "offset": offset},
+                headers=headers,
+                timeout=20,
+            )
+            if r.status_code in (401, 403):
+                raise TokenExpiredError("Apple Music token expired or unauthorized.")
+            if r.status_code != 200:
+                break
+            body = r.json()
+            items = body.get("data", [])
+            for item in items:
+                attrs = item.get("attributes") or {}
+                name = (attrs.get("name") or "").strip()
+                artist = (attrs.get("artistName") or "").strip()
+                if not name or not artist:
+                    continue
+                play_params = attrs.get("playParams") or {}
+                catalog_id = str(play_params.get("catalogId") or item.get("id") or "")
+                out.append(
+                    {
+                        "norm_key": normalize_scrobble_key(artist, name),
+                        "track": name,
+                        "artist": artist,
+                        "album": (attrs.get("albumName") or "").strip(),
+                        "artwork": _format_apple_artwork(attrs.get("artwork")),
+                        "isrc": (attrs.get("isrc") or "").strip().upper(),
+                        "apple_id": catalog_id,
+                    }
+                )
+            if not body.get("next") or not items:
+                break
+            offset += len(items)
+        return out
+
+    def add_songs_to_library(self, cfg: dict[str, str], song_ids: list[str]) -> int:
+        if not song_ids:
+            return 0
+        user_token = cfg.get("apple_user_token", "").strip()
+        if not user_token:
+            raise RuntimeError("Connect Apple Music in Settings first.")
+        dev_token = self.get_developer_token(cfg)
+        headers = self._apple_headers(dev_token, user_token)
+        added = 0
+        for start in range(0, len(song_ids), 25):
+            chunk = song_ids[start : start + 25]
+            r = self._http.post(
+                f"{APPLE_API_BASE}/me/library",
+                params={"ids[songs]": ",".join(chunk)},
+                headers=headers,
+                timeout=20,
+            )
+            if r.status_code in (401, 403):
+                raise TokenExpiredError("Apple Music token expired or unauthorized.")
+            r.raise_for_status()
+            added += len(chunk)
+        return added
+
 
 class LastFmClient:
     def __init__(self, http: Optional[requests.Session] = None) -> None:
@@ -1059,6 +1127,198 @@ class ListenBrainzClient:
             except Exception as exc:
                 return {"ok": False, "error": str(exc)}
         return {"ok": False, "error": "Enter a ListenBrainz username or user token."}
+
+
+class SoundCloudClient:
+    API_BASE = "https://api-v2.soundcloud.com"
+
+    def __init__(self, http: Optional[requests.Session] = None) -> None:
+        self._http = http or requests.Session()
+        self._client_id: Optional[str] = None
+        self._client_id_exp: float = 0.0
+
+    def get_client_id(self) -> str:
+        if self._client_id and time.time() < self._client_id_exp:
+            return self._client_id
+        headers = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"}
+        home = self._http.get("https://soundcloud.com", headers=headers, timeout=12)
+        home.raise_for_status()
+        scripts = re.findall(r'src="(https://a-v2\.sndcdn\.com/assets/[^"]+\.js)"', home.text)
+        for js_url in reversed(scripts[-8:]):
+            try:
+                js = self._http.get(js_url, headers=headers, timeout=12)
+                if js.status_code != 200:
+                    continue
+                m = re.search(r'client_id:"([A-Za-z0-9]{24,40})"', js.text)
+                if m:
+                    self._client_id = m.group(1)
+                    self._client_id_exp = time.time() + 12 * 3600
+                    return self._client_id
+            except Exception:
+                continue
+        raise RuntimeError("Could not obtain SoundCloud client ID.")
+
+    def resolve_url(self, raw_url: str) -> Optional[dict[str, Any]]:
+        cid = self.get_client_id()
+        r = self._http.get(
+            f"{self.API_BASE}/resolve",
+            params={"url": raw_url.strip(), "client_id": cid},
+            timeout=12,
+        )
+        if r.status_code != 200:
+            return None
+        return r.json()
+
+    def fetch_user_likes(self, username_or_url: str, limit: int = 200) -> list[dict[str, str]]:
+        val = (username_or_url or "").strip()
+        if not val:
+            return []
+        profile_url = val if val.startswith("http") else f"https://soundcloud.com/{val.lstrip('@')}"
+        user_obj = self.resolve_url(profile_url)
+        if not user_obj or not user_obj.get("id"):
+            raise RuntimeError("SoundCloud profile not found.")
+        cid = self.get_client_id()
+        r = self._http.get(
+            f"{self.API_BASE}/users/{user_obj['id']}/track_likes",
+            params={"client_id": cid, "limit": min(200, limit)},
+            timeout=15,
+        )
+        r.raise_for_status()
+        out: list[dict[str, str]] = []
+        for item in r.json().get("collection", []):
+            tr = item.get("track") or {}
+            title = (tr.get("title") or "").strip()
+            artist = ((tr.get("user") or {}).get("username") or "").strip()
+            if not title or not artist:
+                continue
+            if " - " in title:
+                parts = title.split(" - ", 1)
+                artist = parts[0].strip() or artist
+                title = parts[1].strip() or title
+            art = (tr.get("artwork_url") or "").replace("-large", "-t500x500")
+            out.append(
+                {
+                    "norm_key": normalize_scrobble_key(artist, title),
+                    "track": title,
+                    "artist": artist,
+                    "album": "",
+                    "artwork": art,
+                    "isrc": ((tr.get("publisher_metadata") or {}).get("isrc") or "").strip().upper(),
+                    "soundcloud_url": tr.get("permalink_url") or "",
+                }
+            )
+        return out
+
+
+class YouTubeMusicClient:
+    def __init__(self, http: Optional[requests.Session] = None) -> None:
+        self._http = http or requests.Session()
+
+    def parse_video_id(self, raw_url: str) -> Optional[str]:
+        parsed = urllib.parse.urlparse((raw_url or "").strip())
+        host = (parsed.netloc or "").lower()
+        if "youtube.com" not in host and "youtu.be" not in host:
+            return None
+        if "youtu.be" in host:
+            vid = parsed.path.strip("/").split("/")[0]
+            return vid if re.fullmatch(r"[A-Za-z0-9_-]{11}", vid) else None
+        qs = urllib.parse.parse_qs(parsed.query)
+        vid = (qs.get("v") or [""])[0]
+        return vid if re.fullmatch(r"[A-Za-z0-9_-]{11}", vid) else None
+
+    def parse_playlist_id(self, raw_url: str) -> Optional[str]:
+        parsed = urllib.parse.urlparse((raw_url or "").strip())
+        host = (parsed.netloc or "").lower()
+        if "youtube.com" not in host:
+            return None
+        qs = urllib.parse.parse_qs(parsed.query)
+        lid = (qs.get("list") or [""])[0]
+        return lid if lid else None
+
+    def fetch_track_metadata(self, raw_url: str) -> Optional[dict[str, str]]:
+        vid = self.parse_video_id(raw_url)
+        if not vid:
+            return None
+        watch_url = f"https://www.youtube.com/watch?v={vid}"
+        r = self._http.get(
+            "https://www.youtube.com/oembed",
+            params={"url": watch_url, "format": "json"},
+            timeout=10,
+        )
+        if r.status_code != 200:
+            return None
+        body = r.json()
+        title = (body.get("title") or "").strip()
+        author = (body.get("author_name") or "").strip()
+        author = re.sub(r"\s*-\s*Topic$", "", author, flags=re.IGNORECASE).strip()
+        if " - " in title and (not author or author.lower() in title.lower()):
+            parts = title.split(" - ", 1)
+            author = parts[0].strip()
+            title = parts[1].strip()
+        title = re.sub(r"\s*[\(\[](Official\s+(Music\s+)?Video|Official\s+Audio|Lyric\s+Video|HD|4K)[\)\]]", "", title, flags=re.IGNORECASE).strip()
+        return {
+            "ytmusic_id": vid,
+            "track": title,
+            "artist": author,
+            "album": "",
+            "artwork": body.get("thumbnail_url") or "",
+            "ytmusic_url": f"https://music.youtube.com/watch?v={vid}",
+        }
+
+    def fetch_public_playlist(self, playlist_url: str) -> list[dict[str, str]]:
+        lid = self.parse_playlist_id(playlist_url)
+        if not lid:
+            raise RuntimeError("Enter a valid YouTube Music or YouTube playlist URL.")
+        r = self._http.get(
+            f"https://www.youtube.com/playlist?list={urllib.parse.quote(lid)}",
+            headers={"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"},
+            timeout=15,
+        )
+        r.raise_for_status()
+        m = re.search(r"var ytInitialData = (\{.*?\});</script>", r.text)
+        if not m:
+            raise RuntimeError("Could not read playlist tracks. Make sure the playlist is Public or Unlisted.")
+        import json as _json
+        data = _json.loads(m.group(1))
+        out: list[dict[str, str]] = []
+
+        def walk(node: Any) -> None:
+            if isinstance(node, dict):
+                if "playlistVideoRenderer" in node:
+                    v = node["playlistVideoRenderer"]
+                    vid = v.get("videoId") or ""
+                    runs = (v.get("title") or {}).get("runs") or []
+                    title = runs[0].get("text", "").strip() if runs else ""
+                    by_runs = (v.get("shortBylineText") or {}).get("runs") or []
+                    artist = by_runs[0].get("text", "").strip() if by_runs else ""
+                    artist = re.sub(r"\s*-\s*Topic$", "", artist, flags=re.IGNORECASE).strip()
+                    if " - " in title and (not artist or artist.lower() in title.lower()):
+                        parts = title.split(" - ", 1)
+                        artist = parts[0].strip()
+                        title = parts[1].strip()
+                    title = re.sub(r"\s*[\(\[](Official\s+(Music\s+)?Video|Official\s+Audio|Lyric\s+Video)[\)\]]", "", title, flags=re.IGNORECASE).strip()
+                    thumbs = (v.get("thumbnail") or {}).get("thumbnails") or []
+                    art = thumbs[-1].get("url", "") if thumbs else ""
+                    if title and artist:
+                        out.append(
+                            {
+                                "norm_key": normalize_scrobble_key(artist, title),
+                                "track": title,
+                                "artist": artist,
+                                "album": "",
+                                "artwork": art,
+                                "isrc": "",
+                                "ytmusic_id": vid,
+                            }
+                        )
+                for val in node.values():
+                    walk(val)
+            elif isinstance(node, list):
+                for item in node:
+                    walk(item)
+
+        walk(data)
+        return out
 
 
 def send_expiry_alert(webhook_url: str, service: str, message: str) -> None:

@@ -7,17 +7,17 @@
 
   <div class="flex flex-wrap items-center justify-between gap-4">
     <div class="flex items-center gap-3">
-      <h1 class="text-xl font-semibold tracking-[-0.02em]">Sync Monitor</h1>
-      <span id="status-pill" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-[#F0F0EC] text-[#575752]">
-        <span id="status-dot" class="w-2 h-2 rounded-full bg-[#A3A39B]"></span>
+      <h1 class="text-2xl font-bold tracking-[-0.03em]">Sync Monitor</h1>
+      <span id="status-pill" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-white/10 text-[#A1A1A6]">
+        <span id="status-dot" class="w-2 h-2 rounded-full bg-[#6E6E73]"></span>
         <span id="status-label">Connecting</span>
       </span>
     </div>
-    <div class="flex items-center gap-4 text-[13px] text-[#575752] tabular">
-      <span>Queued <strong id="stat-pending" class="text-[#141413] font-semibold">0</strong></span>
-      <span>Synced <strong id="stat-synced" class="text-[#141413] font-semibold">0</strong></span>
-      <span id="stat-lfm-wrap" class="hidden">Last.fm <strong id="stat-lfm" class="text-[#141413] font-semibold">0</strong></span>
-      <span id="adblock-badge" class="hidden text-[#15803D] font-medium">uBOL active</span>
+    <div class="flex items-center gap-4 text-[13px] text-[#A1A1A6] tabular">
+      <span>Queued <strong id="stat-pending" class="text-[#F5F5F7] font-semibold">0</strong></span>
+      <span>Synced <strong id="stat-synced" class="text-[#F5F5F7] font-semibold">0</strong></span>
+      <span id="stat-lfm-wrap" class="hidden">Last.fm <strong id="stat-lfm" class="text-[#F5F5F7] font-semibold">0</strong></span>
+      <span id="adblock-badge" class="hidden text-[#30D158] font-medium">uBOL active</span>
     </div>
   </div>
 
@@ -25,13 +25,13 @@
     <div id="view-setup" class="hidden flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div>
         <h2 class="text-base font-semibold">Connect your music source and Spotify</h2>
-        <p class="text-sm text-[#575752] mt-1">Add Apple Music or Last.fm along with your Spotify sp_dc cookie to start syncing streams without Spotify Premium.</p>
+        <p class="text-sm text-[#A1A1A6] mt-1">Add Apple Music, Last.fm, or ListenBrainz along with your Spotify sp_dc cookie to start syncing without Spotify Premium.</p>
       </div>
-      <a href="/settings" class="btn-primary shrink-0">Open Settings</a>
+      <a href="/settings" class="btn-accent shrink-0">Open Settings</a>
     </div>
 
     <div id="view-idle" class="hidden flex items-center gap-4">
-      <div class="w-14 h-14 rounded-xl bg-[#F0F0EC] border border-[#E4E4DE] flex items-center justify-center shrink-0 text-[#73736D]">
+      <div class="w-14 h-14 rounded-2xl bg-white/[0.05] border border-white/[0.08] flex items-center justify-center shrink-0 text-[#A1A1A6]">
         <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
           <path d="M9 18V5l12-2v13"></path>
           <circle cx="6" cy="18" r="3"></circle>
@@ -39,13 +39,13 @@
         </svg>
       </div>
       <div>
-        <p class="text-[15px] font-medium text-[#141413]">Waiting for playback</p>
-        <p id="idle-detail" class="text-[13px] text-[#575752] mt-0.5">Listening for new tracks from your configured source.</p>
+        <p class="text-[15px] font-semibold text-[#F5F5F7]">Waiting for playback</p>
+        <p id="idle-detail" class="text-[13px] text-[#A1A1A6] mt-0.5">Listening for new tracks from your configured source.</p>
       </div>
     </div>
 
     <div id="view-error" class="hidden flex items-start gap-3.5">
-      <div class="w-10 h-10 rounded-xl bg-red-50 border border-red-200 flex items-center justify-center shrink-0 text-red-600">
+      <div class="w-10 h-10 rounded-xl bg-red-500/15 border border-red-500/25 flex items-center justify-center shrink-0 text-red-400">
         <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="10"></circle>
           <line x1="12" y1="8" x2="12" y2="12"></line>
@@ -53,25 +53,25 @@
         </svg>
       </div>
       <div>
-        <p class="text-sm font-semibold text-red-800">Worker paused on error</p>
-        <p id="error-detail" class="text-[13px] text-red-700 mt-0.5"></p>
+        <p class="text-sm font-semibold text-red-300">Worker paused on error</p>
+        <p id="error-detail" class="text-[13px] text-red-200/80 mt-0.5"></p>
       </div>
     </div>
 
     <div id="view-playing" class="hidden flex flex-col sm:flex-row items-start sm:items-center gap-5">
-      <img id="np-art" src="" alt="" class="w-20 h-20 rounded-xl bg-[#F0F0EC] border border-[#E4E4DE] object-cover shrink-0">
+      <img id="np-art" src="" alt="" class="w-20 h-20 rounded-2xl bg-white/[0.06] border border-white/10 object-cover shrink-0">
       <div class="flex-1 min-w-0 w-full">
-        <div class="flex items-center gap-2 text-xs text-[#575752] mb-1">
-          <span id="np-source" class="px-2 py-0.5 rounded-md bg-[#F0F0EC] font-medium text-[#141413]"></span>
+        <div class="flex items-center gap-2 text-xs text-[#A1A1A6] mb-1">
+          <span id="np-source" class="px-2.5 py-0.5 rounded-full bg-white/10 font-medium text-[#F5F5F7]"></span>
           <span id="np-detail"></span>
         </div>
         <h2 id="np-track" class="text-lg font-semibold tracking-[-0.02em] truncate"></h2>
-        <p id="np-artist" class="text-sm text-[#575752] truncate"></p>
+        <p id="np-artist" class="text-sm text-[#A1A1A6] truncate"></p>
         <div class="mt-3 flex items-center gap-3">
-          <div class="flex-1 h-1.5 bg-[#F0F0EC] rounded-full overflow-hidden">
-            <div id="np-bar" class="h-full bg-[#15803D] rounded-full transition-all duration-300" style="width: 0%"></div>
+          <div class="flex-1 h-1.5 bg-white/10 rounded-full overflow-hidden">
+            <div id="np-bar" class="h-full bg-[#30D158] rounded-full transition-all duration-300" style="width: 0%"></div>
           </div>
-          <span id="np-timer" class="text-xs font-medium text-[#575752] tabular shrink-0">0s / 42s</span>
+          <span id="np-timer" class="text-xs font-medium text-[#A1A1A6] tabular shrink-0">0s / 42s</span>
         </div>
       </div>
     </div>
@@ -79,22 +79,22 @@
 
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
     <section class="panel overflow-hidden">
-      <div class="px-5 py-3.5 border-b border-[#E4E4DE] flex items-center justify-between">
+      <div class="px-5 py-3.5 border-b border-white/[0.08] flex items-center justify-between">
         <h2 class="text-sm font-semibold">Up Next Queue</h2>
-        <button id="clear-queue-btn" type="button" class="text-xs font-medium text-[#575752] hover:text-[#141413] hidden">Clear pending</button>
+        <button id="clear-queue-btn" type="button" class="text-xs font-medium text-[#A1A1A6] hover:text-[#F5F5F7] hidden">Clear pending</button>
       </div>
-      <div id="queue-list" class="divide-y divide-[#E4E4DE]">
-        <div class="px-5 py-8 text-center text-[13px] text-[#575752]">No tracks waiting in queue.</div>
+      <div id="queue-list" class="divide-y divide-white/[0.06]">
+        <div class="px-5 py-8 text-center text-[13px] text-[#A1A1A6]">No tracks waiting in queue.</div>
       </div>
     </section>
 
     <section class="panel overflow-hidden">
-      <div class="px-5 py-3.5 border-b border-[#E4E4DE] flex items-center justify-between">
+      <div class="px-5 py-3.5 border-b border-white/[0.08] flex items-center justify-between">
         <h2 class="text-sm font-semibold">Recent Activity</h2>
-        <span id="updated-ts" class="text-xs text-[#73736D] tabular"></span>
+        <span id="updated-ts" class="text-xs text-[#6E6E73] tabular"></span>
       </div>
-      <div id="history-list" class="divide-y divide-[#E4E4DE]">
-        <div class="px-5 py-8 text-center text-[13px] text-[#575752]">Synced tracks will appear here.</div>
+      <div id="history-list" class="divide-y divide-white/[0.06]">
+        <div class="px-5 py-8 text-center text-[13px] text-[#A1A1A6]">Synced tracks will appear here.</div>
       </div>
     </section>
   </div>
@@ -125,13 +125,13 @@ function renderStatus(d) {
   const label = $('status-label');
 
   const states = {
-    syncing: ['Syncing', 'bg-[#DCFCE7] text-[#15803D]', 'bg-[#15803D]'],
-    idle: ['Idle', 'bg-[#F0F0EC] text-[#575752]', 'bg-[#73736D]'],
-    starting: ['Starting', 'bg-amber-50 text-amber-800', 'bg-amber-500'],
-    not_configured: ['Setup needed', 'bg-amber-50 text-amber-800', 'bg-amber-500'],
-    error: ['Error', 'bg-red-50 text-red-700', 'bg-red-600'],
+    syncing: ['Syncing', 'bg-[#30D158]/15 text-[#30D158]', 'bg-[#30D158]'],
+    idle: ['Idle', 'bg-white/10 text-[#A1A1A6]', 'bg-[#86868B]'],
+    starting: ['Starting', 'bg-amber-500/15 text-amber-300', 'bg-amber-400'],
+    not_configured: ['Setup needed', 'bg-amber-500/15 text-amber-300', 'bg-amber-400'],
+    error: ['Error', 'bg-red-500/15 text-red-300', 'bg-red-400'],
   };
-  const cfg = states[d.state] || ['Offline', 'bg-[#F0F0EC] text-[#575752]', 'bg-[#A3A39B]'];
+  const cfg = states[d.state] || ['Offline', 'bg-white/10 text-[#A1A1A6]', 'bg-[#6E6E73]'];
   label.textContent = cfg[0];
   pill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ' + cfg[1];
   dot.className = 'w-2 h-2 rounded-full ' + cfg[2];
@@ -150,9 +150,9 @@ function renderStatus(d) {
   if (broken.length) {
     alertsEl.classList.remove('hidden');
     alertsEl.innerHTML = broken.map(([svc, info]) => `
-      <div class="px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-4 text-[13px]">
-        <div class="text-amber-900"><strong class="font-semibold">${escapeHtml(sourceLabel(svc) === 'Webhook' ? svc : sourceLabel(svc))}</strong>: ${escapeHtml(info.message)}</div>
-        <a href="/settings" class="font-semibold text-amber-900 underline underline-offset-2 shrink-0">Fix in Settings</a>
+      <div class="px-4 py-3 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex items-center justify-between gap-4 text-[13px]">
+        <div class="text-amber-200"><strong class="font-semibold">${escapeHtml(sourceLabel(svc) === 'Webhook' ? svc : sourceLabel(svc))}</strong>: ${escapeHtml(info.message)}</div>
+        <a href="/settings" class="font-semibold text-amber-200 underline underline-offset-2 shrink-0">Fix in Settings</a>
       </div>
     `).join('');
   } else {
@@ -196,7 +196,7 @@ function renderQueue(items) {
   $('clear-queue-btn').classList.toggle('hidden', pendingCount === 0);
 
   if (!items.length) {
-    el.innerHTML = '<div class="px-5 py-8 text-center text-[13px] text-[#575752]">No tracks waiting in queue.</div>';
+    el.innerHTML = '<div class="px-5 py-8 text-center text-[13px] text-[#A1A1A6]">No tracks waiting in queue.</div>';
     return;
   }
   el.innerHTML = items.map(item => `
@@ -204,11 +204,11 @@ function renderQueue(items) {
       <div class="min-w-0">
         <div class="flex items-center gap-2">
           <p class="text-[13px] font-medium truncate">${escapeHtml(item.track)}</p>
-          ${item.status === 'playing' ? '<span class="px-1.5 py-0.5 rounded text-[11px] font-medium bg-[#DCFCE7] text-[#15803D]">Playing</span>' : ''}
+          ${item.status === 'playing' ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#30D158]/15 text-[#30D158]">Playing</span>' : ''}
         </div>
-        <p class="text-xs text-[#575752] truncate">${escapeHtml(item.artist)} · ${escapeHtml(sourceLabel(item.source))}</p>
+        <p class="text-xs text-[#A1A1A6] truncate">${escapeHtml(item.artist)} · ${escapeHtml(sourceLabel(item.source))}</p>
       </div>
-      ${item.status === 'pending' ? `<button type="button" onclick="removeItem(${item.id})" class="text-xs text-[#73736D] hover:text-red-600 shrink-0">Remove</button>` : ''}
+      ${item.status === 'pending' ? `<button type="button" onclick="removeItem(${item.id})" class="text-xs text-[#6E6E73] hover:text-red-400 shrink-0">Remove</button>` : ''}
     </div>
   `).join('');
 }
@@ -216,23 +216,23 @@ function renderQueue(items) {
 function renderHistory(items) {
   const el = $('history-list');
   if (!items.length) {
-    el.innerHTML = '<div class="px-5 py-8 text-center text-[13px] text-[#575752]">Synced tracks will appear here.</div>';
+    el.innerHTML = '<div class="px-5 py-8 text-center text-[13px] text-[#A1A1A6]">Synced tracks will appear here.</div>';
     return;
   }
   const badge = {
-    synced: 'bg-[#DCFCE7] text-[#15803D]',
-    skipped: 'bg-[#F0F0EC] text-[#575752]',
-    failed: 'bg-red-50 text-red-700',
+    synced: 'bg-[#30D158]/15 text-[#30D158]',
+    skipped: 'bg-white/10 text-[#A1A1A6]',
+    failed: 'bg-red-500/15 text-red-300',
   };
   el.innerHTML = items.map(item => `
     <div class="px-5 py-3 flex items-center justify-between gap-3">
       <div class="min-w-0">
         <p class="text-[13px] font-medium truncate">${escapeHtml(item.track)}</p>
-        <p class="text-xs text-[#575752] truncate">${escapeHtml(item.artist)}${item.error ? ' · ' + escapeHtml(item.error) : ''}</p>
+        <p class="text-xs text-[#A1A1A6] truncate">${escapeHtml(item.artist)}${item.error ? ' · ' + escapeHtml(item.error) : ''}</p>
       </div>
       <div class="flex items-center gap-2 shrink-0">
-        <span class="px-2 py-0.5 rounded-md text-[11px] font-medium ${badge[item.status] || 'bg-[#F0F0EC] text-[#575752]'}">${escapeHtml(item.status)}</span>
-        ${item.status !== 'synced' ? `<button type="button" onclick="retryItem(${item.id})" class="text-xs font-medium text-[#141413] hover:underline">Retry</button>` : ''}
+        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium ${badge[item.status] || 'bg-white/10 text-[#A1A1A6]'}">${escapeHtml(item.status)}</span>
+        ${item.status !== 'synced' ? `<button type="button" onclick="retryItem(${item.id})" class="text-xs font-medium text-[#F5F5F7] hover:underline">Retry</button>` : ''}
       </div>
     </div>
   `).join('');

@@ -756,6 +756,70 @@ class SpotifyPlayer:
             "tracks": tracks,
         }
 
+    def fetch_liked_tracks(self, max_pages: int = 10) -> list[dict[str, str]]:
+        token = self._access_token
+        if not token:
+            raise RuntimeError("Spotify web session is not ready yet.")
+        out: list[dict[str, str]] = []
+        offset = 0
+        for _ in range(max_pages):
+            r = self._http.get(
+                "https://api.spotify.com/v1/me/tracks",
+                headers={"Authorization": token},
+                params={"limit": 50, "offset": offset},
+                timeout=15,
+            )
+            if r.status_code == 401:
+                raise RuntimeError("Spotify session token expired.")
+            if r.status_code != 200:
+                break
+            body = r.json()
+            items = body.get("items", [])
+            for row in items:
+                tr = row.get("track") or {}
+                name = (tr.get("name") or "").strip()
+                artists = tr.get("artists") or []
+                if not name or not artists:
+                    continue
+                artist_name = ", ".join(a.get("name", "") for a in artists if a.get("name"))
+                imgs = (tr.get("album") or {}).get("images") or []
+                art = imgs[-1]["url"] if imgs else ""
+                isrc = ((tr.get("external_ids") or {}).get("isrc") or "").strip().upper()
+                out.append(
+                    {
+                        "spotify_id": tr.get("id") or "",
+                        "track": name,
+                        "artist": artist_name,
+                        "album": (tr.get("album") or {}).get("name", ""),
+                        "artwork": art,
+                        "isrc": isrc,
+                    }
+                )
+            if not body.get("next") or not items:
+                break
+            offset += len(items)
+        return out
+
+    def save_tracks_to_library(self, track_ids: list[str]) -> int:
+        token = self._access_token
+        if not token:
+            raise RuntimeError("Spotify web session is not ready yet.")
+        clean = [tid for tid in dict.fromkeys(track_ids) if tid]
+        saved = 0
+        for start in range(0, len(clean), 50):
+            chunk = clean[start : start + 50]
+            r = self._http.put(
+                "https://api.spotify.com/v1/me/tracks",
+                headers={"Authorization": token},
+                json={"ids": chunk},
+                timeout=15,
+            )
+            if r.status_code == 401:
+                raise RuntimeError("Spotify session token expired.")
+            r.raise_for_status()
+            saved += len(chunk)
+        return saved
+
     def test_session(self, sp_dc: str) -> dict[str, Any]:
         if not sp_dc:
             return {"ok": False, "error": "sp_dc cookie is required."}

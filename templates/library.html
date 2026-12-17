@@ -1,0 +1,255 @@
+{% extends "base.html" %}
+{% block title %}Unified Library — AirScrobble{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-bold tracking-[-0.03em]">Unified Music Library</h1>
+      <p class="text-[13px] text-[#A1A1A6] mt-1">Keep your saved songs across Apple Music, Spotify, YouTube Music, and SoundCloud in one place.</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <button type="button" id="import-main-btn" class="btn-accent">Import Apple &amp; Spotify</button>
+      <a href="/api/library/export?format=csv" class="btn-secondary">Export CSV</a>
+      <a href="/api/library/export?format=json" class="btn-secondary">Export JSON</a>
+    </div>
+  </div>
+
+  <p id="lib-msg" class="text-[13px] font-medium hidden"></p>
+
+  <div class="panel p-5 grid grid-cols-2 sm:grid-cols-6 gap-4 tabular">
+    <div>
+      <p class="text-xs text-[#A1A1A6]">Total tracks</p>
+      <p id="st-total" class="text-2xl font-semibold mt-0.5">0</p>
+    </div>
+    <div>
+      <p class="text-xs text-[#A1A1A6]">On Both</p>
+      <p id="st-both" class="text-2xl font-semibold text-[#30D158] mt-0.5">0</p>
+    </div>
+    <div>
+      <p class="text-xs text-[#A1A1A6]">Spotify only</p>
+      <p id="st-sp" class="text-2xl font-semibold mt-0.5">0</p>
+    </div>
+    <div>
+      <p class="text-xs text-[#A1A1A6]">Apple only</p>
+      <p id="st-am" class="text-2xl font-semibold mt-0.5">0</p>
+    </div>
+    <div>
+      <p class="text-xs text-[#A1A1A6]">YouTube Music</p>
+      <p id="st-yt" class="text-2xl font-semibold mt-0.5">0</p>
+    </div>
+    <div>
+      <p class="text-xs text-[#A1A1A6]">SoundCloud</p>
+      <p id="st-sc" class="text-2xl font-semibold mt-0.5">0</p>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <form id="yt-import-form" class="panel p-4 flex items-center gap-2.5">
+      <input id="yt-url" type="url" placeholder="Import YouTube Music playlist URL" class="field flex-1 text-xs" required>
+      <button type="submit" id="yt-btn" class="btn-secondary shrink-0">Import YT</button>
+    </form>
+    <form id="sc-import-form" class="panel p-4 flex items-center gap-2.5">
+      <input id="sc-user" type="text" placeholder="Import SoundCloud likes (username or profile URL)" class="field flex-1 text-xs" required>
+      <button type="submit" id="sc-btn" class="btn-secondary shrink-0">Import SC</button>
+    </form>
+  </div>
+
+  <div class="panel p-4 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex flex-wrap items-center gap-1.5" id="filter-tabs">
+      <button type="button" data-filter="all" class="btn-primary !py-1.5 !px-3.5 !text-xs">All</button>
+      <button type="button" data-filter="both" class="btn-secondary !py-1.5 !px-3.5 !text-xs">Synced</button>
+      <button type="button" data-filter="spotify_only" class="btn-secondary !py-1.5 !px-3.5 !text-xs">Spotify Only</button>
+      <button type="button" data-filter="apple_only" class="btn-secondary !py-1.5 !px-3.5 !text-xs">Apple Only</button>
+      <button type="button" data-filter="ytmusic" class="btn-secondary !py-1.5 !px-3.5 !text-xs">YouTube Music</button>
+      <button type="button" data-filter="soundcloud" class="btn-secondary !py-1.5 !px-3.5 !text-xs">SoundCloud</button>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <button type="button" id="sync-to-apple-btn" class="btn-secondary !text-xs">Sync Missing → Apple</button>
+      <button type="button" id="sync-to-spotify-btn" class="btn-secondary !text-xs">Sync Missing → Spotify</button>
+    </div>
+  </div>
+
+  <div class="panel overflow-hidden">
+    <div class="px-5 py-3.5 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+      <input id="lib-search" type="search" placeholder="Search tracks, artists, or albums..." class="field max-w-sm !py-1.5 text-xs">
+      <span id="lib-count" class="text-xs text-[#6E6E73] tabular"></span>
+    </div>
+    <div id="lib-list" class="divide-y divide-white/[0.06]">
+      <div class="px-5 py-10 text-center text-[13px] text-[#A1A1A6]">Click Import Apple &amp; Spotify (or import YouTube Music / SoundCloud) to build your unified library.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let activeFilter = 'all';
+let searchTimer = null;
+
+function escapeHtml(s) {
+  return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function showMsg(text, isErr) {
+  const el = $('lib-msg');
+  el.textContent = text;
+  el.className = 'text-[13px] font-medium ' + (isErr ? 'text-red-400' : 'text-[#30D158]');
+}
+
+async function loadLibrary() {
+  const q = $('lib-search').value.trim();
+  const res = await fetch('/api/library?filter=' + encodeURIComponent(activeFilter) + '&q=' + encodeURIComponent(q));
+  if (res.status === 401) { location.href = '/login'; return; }
+  const data = await res.json();
+  const st = data.stats || {};
+  $('st-total').textContent = st.total || 0;
+  $('st-both').textContent = st.both || 0;
+  $('st-sp').textContent = st.spotify_only || 0;
+  $('st-am').textContent = st.apple_only || 0;
+  $('st-yt').textContent = st.ytmusic || 0;
+  $('st-sc').textContent = st.soundcloud || 0;
+
+  const items = data.items || [];
+  $('lib-count').textContent = items.length + ' shown';
+  const el = $('lib-list');
+  if (!items.length) {
+    el.innerHTML = '<div class="px-5 py-10 text-center text-[13px] text-[#A1A1A6]">No matching tracks in your unified library yet.</div>';
+    return;
+  }
+
+  el.innerHTML = items.map(t => {
+    const badges = [];
+    if (t.in_apple) badges.push('<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F33809]/15 text-[#FF6B47]">Apple</span>');
+    if (t.in_spotify) badges.push('<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#30D158]/15 text-[#30D158]">Spotify</span>');
+    if (t.in_ytmusic) badges.push('<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-red-500/15 text-red-300">YT Music</span>');
+    if (t.in_soundcloud) badges.push('<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-orange-500/15 text-orange-300">SoundCloud</span>');
+    const actions = [];
+    if (!t.in_apple) actions.push(`<button type="button" onclick="syncSingle('${escapeHtml(t.norm_key)}','to_apple')" class="text-xs font-medium text-[#A1A1A6] hover:text-[#F5F5F7]">+ Apple</button>`);
+    if (!t.in_spotify) actions.push(`<button type="button" onclick="syncSingle('${escapeHtml(t.norm_key)}','to_spotify')" class="text-xs font-medium text-[#A1A1A6] hover:text-[#F5F5F7]">+ Spotify</button>`);
+    return `
+      <div class="px-5 py-3 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3.5 min-w-0">
+          ${t.artwork ? `<img src="${escapeHtml(t.artwork)}" alt="" class="w-10 h-10 rounded-lg object-cover bg-white/[0.05] shrink-0">` : '<div class="w-10 h-10 rounded-lg bg-white/[0.05] shrink-0"></div>'}
+          <div class="min-w-0">
+            <p class="text-[13px] font-medium text-[#F5F5F7] truncate">${escapeHtml(t.track)}</p>
+            <p class="text-xs text-[#A1A1A6] truncate">${escapeHtml(t.artist)}${t.album ? ' · ' + escapeHtml(t.album) : ''}</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-3 shrink-0">
+          <div class="hidden sm:flex items-center gap-1.5">${badges.join('')}</div>
+          <div class="flex items-center gap-2.5">${actions.join('')}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+document.querySelectorAll('#filter-tabs button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    activeFilter = btn.dataset.filter;
+    document.querySelectorAll('#filter-tabs button').forEach(b => {
+      b.className = (b === btn ? 'btn-primary' : 'btn-secondary') + ' !py-1.5 !px-3.5 !text-xs';
+    });
+    loadLibrary();
+  });
+});
+
+$('lib-search').addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(loadLibrary, 220);
+});
+
+$('import-main-btn').addEventListener('click', async () => {
+  const btn = $('import-main-btn');
+  btn.disabled = true;
+  btn.textContent = 'Importing...';
+  try {
+    const r = await fetch('/api/library/import', { method: 'POST' });
+    const j = await r.json();
+    const note = (j.warnings && j.warnings.length) ? (' (' + j.warnings.join('; ') + ')') : '';
+    showMsg('Imported ' + (j.imported_apple || 0) + ' Apple Music and ' + (j.imported_spotify || 0) + ' Spotify tracks' + note, false);
+    loadLibrary();
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Import Apple & Spotify';
+  }
+});
+
+$('yt-import-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = $('yt-btn');
+  btn.disabled = true;
+  btn.textContent = 'Importing...';
+  try {
+    const r = await fetch('/api/library/import-external', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ platform: 'ytmusic', target: $('yt-url').value.trim() }),
+    });
+    const j = await r.json();
+    showMsg(j.ok ? ('Imported ' + j.imported + ' YouTube Music tracks.') : (j.error || 'Import failed.'), !j.ok);
+    if (j.ok) $('yt-url').value = '';
+    loadLibrary();
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Import YT';
+  }
+});
+
+$('sc-import-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = $('sc-btn');
+  btn.disabled = true;
+  btn.textContent = 'Importing...';
+  try {
+    const r = await fetch('/api/library/import-external', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ platform: 'soundcloud', target: $('sc-user').value.trim() }),
+    });
+    const j = await r.json();
+    showMsg(j.ok ? ('Imported ' + j.imported + ' SoundCloud likes.') : (j.error || 'Import failed.'), !j.ok);
+    if (j.ok) $('sc-user').value = '';
+    loadLibrary();
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Import SC';
+  }
+});
+
+async function runBatchSync(direction, btn) {
+  btn.disabled = true;
+  const orig = btn.textContent;
+  btn.textContent = 'Syncing...';
+  try {
+    const r = await fetch('/api/library/sync', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ direction }),
+    });
+    const j = await r.json();
+    showMsg(j.ok ? ('Synced ' + j.synced + ' missing tracks.') : (j.error || 'Sync failed.'), !j.ok);
+    loadLibrary();
+  } finally {
+    btn.disabled = false;
+    btn.textContent = orig;
+  }
+}
+
+$('sync-to-apple-btn').addEventListener('click', () => runBatchSync('to_apple', $('sync-to-apple-btn')));
+$('sync-to-spotify-btn').addEventListener('click', () => runBatchSync('to_spotify', $('sync-to-spotify-btn')));
+
+async function syncSingle(normKey, direction) {
+  const r = await fetch('/api/library/sync', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ direction, norm_key: normKey }),
+  });
+  const j = await r.json();
+  showMsg(j.ok ? 'Track synced.' : (j.error || 'Could not match track.'), !j.ok);
+  loadLibrary();
+}
+
+loadLibrary();
+</script>
+{% endblock %}

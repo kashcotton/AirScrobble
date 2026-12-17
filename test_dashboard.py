@@ -295,6 +295,27 @@ class AirScrobbleTests(unittest.TestCase):
         self.assertEqual(len(polled), 1)
         self.assertEqual(polled[0].track, "Reckoner")
 
+        storage.upsert_library_tracks(
+            [{"norm_key": "frank ocean::nights", "track": "Nights", "artist": "Frank Ocean", "spotify_id": "sp1"}],
+            "spotify",
+        )
+        storage.upsert_library_tracks(
+            [{"norm_key": "frank ocean::nights", "track": "Nights", "artist": "Frank Ocean", "apple_id": "am1"}],
+            "apple_music",
+        )
+        storage.upsert_library_tracks(
+            [{"norm_key": "tame impala::let it happen", "track": "Let It Happen", "artist": "Tame Impala", "ytmusic_id": "yt1"}],
+            "ytmusic",
+        )
+        lib_st = storage.library_stats()
+        self.assertEqual(lib_st["total"], 2)
+        self.assertEqual(lib_st["both"], 1)
+        self.assertEqual(lib_st["ytmusic"], 1)
+
+        yt = sources.YouTubeMusicClient()
+        self.assertEqual(yt.parse_video_id("https://music.youtube.com/watch?v=dQw4w9WgXcQ"), "dQw4w9WgXcQ")
+        self.assertEqual(yt.parse_playlist_id("https://music.youtube.com/playlist?list=PL12345"), "PL12345")
+
     def test_spotify_scoring_and_parsers(self):
         good = {"name": "Nights", "artists": [{"name": "Frank Ocean"}]}
         bad = {"name": "Nights (Karaoke Tribute)", "artists": [{"name": "Cover Band"}]}

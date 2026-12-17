@@ -224,6 +224,39 @@ def db_init() -> None:
             )
             """
         )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS library_tracks (
+                norm_key       TEXT PRIMARY KEY,
+                track          TEXT NOT NULL,
+                artist         TEXT NOT NULL,
+                album          TEXT NOT NULL DEFAULT '',
+                artwork        TEXT NOT NULL DEFAULT '',
+                isrc           TEXT NOT NULL DEFAULT '',
+                spotify_id     TEXT NOT NULL DEFAULT '',
+                apple_id       TEXT NOT NULL DEFAULT '',
+                ytmusic_id     TEXT NOT NULL DEFAULT '',
+                soundcloud_url TEXT NOT NULL DEFAULT '',
+                in_spotify     INTEGER NOT NULL DEFAULT 0,
+                in_apple       INTEGER NOT NULL DEFAULT 0,
+                in_ytmusic     INTEGER NOT NULL DEFAULT 0,
+                in_soundcloud  INTEGER NOT NULL DEFAULT 0,
+                updated_at     TEXT NOT NULL
+            )
+            """
+        )
+        lib_cols = {row["name"] for row in conn.execute("PRAGMA table_info(library_tracks)")}
+        for col, ddl in {
+            "ytmusic_id": "ALTER TABLE library_tracks ADD COLUMN ytmusic_id TEXT NOT NULL DEFAULT ''",
+            "soundcloud_url": "ALTER TABLE library_tracks ADD COLUMN soundcloud_url TEXT NOT NULL DEFAULT ''",
+            "in_ytmusic": "ALTER TABLE library_tracks ADD COLUMN in_ytmusic INTEGER NOT NULL DEFAULT 0",
+            "in_soundcloud": "ALTER TABLE library_tracks ADD COLUMN in_soundcloud INTEGER NOT NULL DEFAULT 0",
+        }.items():
+            if col not in lib_cols:
+                conn.execute(ddl)
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_library_flags ON library_tracks(in_spotify, in_apple)"
+        )
         existing_token = conn.execute(
             "SELECT value FROM config WHERE key = 'webhook_token'"
         ).fetchone()
@@ -853,3 +886,152 @@ def export_history(limit: int = 5000) -> list[dict[str, Any]]:
             (limit,),
         ).fetchall()
     return [dict(r) for r in rows]
+
+
+def upsert_library_tracks(tracks: list[dict[str, Any]], platform: str) -> int:
+    if not tracks:
+        return 0
+    now = utc_now()
+    in_sp = 1 if platform == "spotify" else 0
+    in_am = 1 if platform == "apple_music" else 0
+    in_yt = 1 if platform == "ytmusic" else 0
+    in_sc = 1 if platform == "soundcloud" else 0
+    with connect_db() as conn:
+        for t in tracks:
+            nkey = t.get("norm_key", "")
+            if not nkey:
+                continue
+            conn.execute(
+                """
+                INSERT INTO library_tracks (
+                    norm_key, track, artist, album, artwork, isrc,
+                    spotify_id, apple_id, ytmusic_id, soundcloud_url,
+                    in_spotify, in_apple, in_ytmusic, in_soundcloud, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(norm_key) DO UPDATE SET
+                    album = CASE WHEN excluded.album != '' THEN excluded.album ELSE library_tracks.album END,
+                    artwork = CASE WHEN excluded.artwork != '' THEN excluded.artwork ELSE library_tracks.artwork END,
+                    isrc = CASE WHEN excluded.isrc != '' THEN excluded.isrc ELSE library_tracks.isrc END,
+                    spotify_id = CASE WHEN excluded.spotify_id != '' THEN excluded.spotify_id ELSE library_tracks.spotify_id END,
+                    apple_id = CASE WHEN excluded.apple_id != '' THEN excluded.apple_id ELSE library_tracks.apple_id END,
+                    ytmusic_id = CASE WHEN excluded.ytmusic_id != '' THEN excluded.ytmusic_id ELSE library_tracks.ytmusic_id END,
+                    soundcloud_url = CASE WHEN excluded.soundcloud_url != '' THEN excluded.soundcloud_url ELSE library_tracks.soundcloud_url END,
+                    in_spotify = MAX(library_tracks.in_spotify, excluded.in_spotify),
+                    in_apple = MAX(library_tracks.in_apple, excluded.in_apple),
+                    in_ytmusic = MAX(library_tracks.in_ytmusic, excluded.in_ytmusic),
+                    in_soundcloud = MAX(library_tracks.in_soundcloud, excluded.in_soundcloud),
+                    updated_at = excluded.updated_at
+                """,
+                (
+                    nkey,
+                    t.get("track", ""),
+                    t.get("artist", ""),
+                    t.get("album", ""),
+                    t.get("artwork", ""),
+                    t.get("isrc", ""),
+                    t.get("spotify_id", ""),
+                    t.get("apple_id", ""),
+                    t.get("ytmusic_id", ""),
+                    t.get("soundcloud_url", ""),
+                    in_sp,
+                    in_am,
+                    in_yt,
+                    in_sc,
+                    now,
+                ),
+            )
+    return len(tracks)
+
+
+def mark_library_track_platform(norm_key: str, platform: str, platform_id: str) -> None:
+    now = utc_now()
+    with connect_db() as conn:
+        if platform == "apple_music":
+            conn.execute(
+                "UPDATE library_tracks SET in_apple = 1, apple_id = ?, updated_at = ? WHERE norm_key = ?",
+                (platform_id, now, norm_key),
+            )
+        elif platform == "spotify":
+            conn.execute(
+                "UPDATE library_tracks SET in_spotify = 1, spotify_id = ?, updated_at = ? WHERE norm_key = ?",
+                (platform_id, now, norm_key),
+            )
+
+
+def list_library_tracks(
+    platform_filter: str = "all",
+    query: str = "",
+    limit: int = 200,
+) -> list[dict[str, Any]]:
+    clauses: list[str] = []
+    params: list[Any] = []
+    if platform_filter == "both":
+        clauses.append("in_spotify = 1 AND in_apple = 1")
+    elif platform_filter == "spotify_only":
+        clauses.append("in_spotify = 1 AND in_apple = 0")
+    elif platform_filter == "apple_only":
+        clauses.append("in_apple = 1 AND in_spotify = 0")
+    elif platform_filter == "ytmusic":
+        clauses.append("in_ytmusic = 1")
+    elif platform_filter == "soundcloud":
+        clauses.append("in_soundcloud = 1")
+
+    q = (query or "").strip().lower()
+    if q:
+        clauses.append("(lower(track) LIKE ? OR lower(artist) LIKE ? OR lower(album) LIKE ?)")
+        like = f"%{q}%"
+        params.extend([like, like, like])
+
+    where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    params.append(limit)
+    with connect_db() as conn:
+        rows = conn.execute(
+            f"SELECT * FROM library_tracks {where} ORDER BY updated_at DESC, artist ASC, track ASC LIMIT ?",
+            params,
+        ).fetchall()
+    out: list[dict[str, Any]] = []
+    for r in rows:
+        d = dict(r)
+        d["in_spotify"] = bool(d["in_spotify"])
+        d["in_apple"] = bool(d["in_apple"])
+        d["in_ytmusic"] = bool(d.get("in_ytmusic"))
+        d["in_soundcloud"] = bool(d.get("in_soundcloud"))
+        out.append(d)
+    return out
+
+
+def library_stats() -> dict[str, int]:
+    with connect_db() as conn:
+        row = conn.execute(
+            """
+            SELECT
+                COUNT(*) AS total,
+                SUM(CASE WHEN in_spotify = 1 AND in_apple = 1 THEN 1 ELSE 0 END) AS both_count,
+                SUM(CASE WHEN in_spotify = 1 AND in_apple = 0 THEN 1 ELSE 0 END) AS spotify_only,
+                SUM(CASE WHEN in_apple = 1 AND in_spotify = 0 THEN 1 ELSE 0 END) AS apple_only,
+                SUM(CASE WHEN in_ytmusic = 1 THEN 1 ELSE 0 END) AS ytmusic_count,
+                SUM(CASE WHEN in_soundcloud = 1 THEN 1 ELSE 0 END) AS soundcloud_count
+            FROM library_tracks
+            """
+        ).fetchone()
+    return {
+        "total": int(row["total"] or 0),
+        "both": int(row["both_count"] or 0),
+        "spotify_only": int(row["spotify_only"] or 0),
+        "apple_only": int(row["apple_only"] or 0),
+        "ytmusic": int(row["ytmusic_count"] or 0),
+        "soundcloud": int(row["soundcloud_count"] or 0),
+    }
+
+
+def get_library_track(norm_key: str) -> Optional[dict[str, Any]]:
+    with connect_db() as conn:
+        row = conn.execute(
+            "SELECT * FROM library_tracks WHERE norm_key = ?", (norm_key,)
+        ).fetchone()
+    if not row:
+        return None
+    d = dict(row)
+    d["in_spotify"] = bool(d["in_spotify"])
+    d["in_apple"] = bool(d["in_apple"])
+    return d
