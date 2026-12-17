@@ -454,64 +454,72 @@ class SpotifyPlayer:
         if not query:
             return None
         search_url = f"{self.BASE_URL}/search/{urllib.parse.quote(query)}/tracks"
-        try:
-            self._page.goto(search_url, wait_until="domcontentloaded", timeout=25_000)
+        with self._lock:
             try:
-                self._page.locator('[data-testid="tracklist-row"], a[href*="/track/"]').first.wait_for(
-                    state="visible", timeout=10_000
-                )
-            except Exception:
-                return None
-            rows = self._page.evaluate(
-                """() => {
-                    const out = [];
-                    const seen = new Set();
-                    const rowEls = document.querySelectorAll('[data-testid="tracklist-row"]');
-                    for (const row of rowEls) {
-                        const link = row.querySelector('a[href*="/track/"]');
-                        if (!link) continue;
-                        const href = link.getAttribute('href') || '';
-                        const m = href.match(/\\/track\\/([A-Za-z0-9]{22})/);
-                        if (!m || seen.has(m[1])) continue;
-                        seen.add(m[1]);
-                        const name = (link.textContent || '').trim();
-                        const artistLinks = Array.from(row.querySelectorAll('a[href*="/artist/"]'))
-                            .map(a => (a.textContent || '').trim())
-                            .filter(Boolean);
-                        out.push({ id: m[1], name, artists: artistLinks });
-                        if (out.length >= 8) break;
-                    }
-                    if (!out.length) {
-                        const links = document.querySelectorAll('a[href*="/track/"]');
-                        for (const link of links) {
+                self._page.goto(search_url, wait_until="domcontentloaded", timeout=25_000)
+                try:
+                    self._page.locator('main [data-testid="tracklist-row"]').first.wait_for(
+                        state="visible", timeout=12_000
+                    )
+                    time.sleep(0.35)
+                except Exception:
+                    try:
+                        self._page.locator('main a[href*="/track/"]').first.wait_for(
+                            state="visible", timeout=4_000
+                        )
+                    except Exception:
+                        return None
+                rows = self._page.evaluate(
+                    """() => {
+                        const out = [];
+                        const seen = new Set();
+                        const scope = document.querySelector('main') || document;
+                        const rowEls = scope.querySelectorAll('[data-testid="tracklist-row"]');
+                        for (const row of rowEls) {
+                            const link = row.querySelector('a[href*="/track/"]');
+                            if (!link) continue;
                             const href = link.getAttribute('href') || '';
                             const m = href.match(/\\/track\\/([A-Za-z0-9]{22})/);
                             if (!m || seen.has(m[1])) continue;
                             seen.add(m[1]);
-                            out.push({ id: m[1], name: (link.textContent || '').trim(), artists: [] });
-                            if (out.length >= 6) break;
+                            const name = (link.textContent || '').trim();
+                            const artistLinks = Array.from(row.querySelectorAll('a[href*="/artist/"]'))
+                                .map(a => (a.textContent || '').trim())
+                                .filter(Boolean);
+                            out.push({ id: m[1], name, artists: artistLinks });
+                            if (out.length >= 10) break;
                         }
-                    }
-                    return out;
-                }"""
-            )
-            best_id: Optional[str] = None
-            best_score = 0.0
-            for row in rows or []:
-                tid = row.get("id")
-                if not tid:
-                    continue
-                artists = [{"name": a} for a in (row.get("artists") or [])] or [{"name": primary_a}]
-                cand = {"name": row.get("name", ""), "artists": artists}
-                sc = score_track_candidate(title, artist, cand)
-                if sc > best_score:
-                    best_score = sc
-                    best_id = tid
-            if best_id and best_score >= 0.45:
-                log.info("Matched via Spotify Web UI: %s — %s (%s, score=%.2f)", title, artist, best_id, best_score)
-                return best_id, f"spotify:track:{best_id}"
-        except Exception as exc:
-            log.warning("Spotify Web UI search failed for %s — %s: %s", title, artist, exc)
+                        if (!out.length) {
+                            const links = scope.querySelectorAll('a[href*="/track/"]');
+                            for (const link of links) {
+                                const href = link.getAttribute('href') || '';
+                                const m = href.match(/\\/track\\/([A-Za-z0-9]{22})/);
+                                if (!m || seen.has(m[1])) continue;
+                                seen.add(m[1]);
+                                out.push({ id: m[1], name: (link.textContent || '').trim(), artists: [] });
+                                if (out.length >= 8) break;
+                            }
+                        }
+                        return out;
+                    }"""
+                )
+                best_id: Optional[str] = None
+                best_score = 0.0
+                for row in rows or []:
+                    tid = row.get("id")
+                    if not tid:
+                        continue
+                    artists = [{"name": a} for a in (row.get("artists") or [])] or [{"name": primary_a}]
+                    cand = {"name": row.get("name", ""), "artists": artists}
+                    sc = score_track_candidate(title, artist, cand)
+                    if sc > best_score:
+                        best_score = sc
+                        best_id = tid
+                if best_id and best_score >= 0.42:
+                    log.info("Matched via Spotify Web UI: %s — %s (%s, score=%.2f)", title, artist, best_id, best_score)
+                    return best_id, f"spotify:track:{best_id}"
+            except Exception as exc:
+                log.warning("Spotify Web UI search failed for %s — %s: %s", title, artist, exc)
         return None
 
     def _search_via_api(self, title: str, artist: str, isrc: str = "") -> Optional[tuple[str, str]]:
@@ -961,99 +969,261 @@ class SpotifyPlayer:
             pass
         return None
 
+    def _fetch_playlist_via_embed(self, playlist_id: str) -> Optional[dict[str, Any]]:
+        import hashlib as _hl
+        import json as _json
+
+        try:
+            r = self._http.get(
+                f"https://open.spotify.com/embed/playlist/{playlist_id}",
+                headers={"User-Agent": USER_AGENT},
+                timeout=12,
+            )
+            if r.status_code != 200:
+                return None
+            m = re.search(r'<script id="__NEXT_DATA__" type="application/json">(.*?)</script>', r.text, re.DOTALL)
+            if not m:
+                return None
+            entity = (
+                _json.loads(m.group(1))
+                .get("props", {})
+                .get("pageProps", {})
+                .get("state", {})
+                .get("data", {})
+                .get("entity", {})
+            )
+            tlist = entity.get("trackList") or []
+            if not tlist:
+                return None
+            tracks: list[dict[str, str]] = []
+            for item in tlist:
+                uri = item.get("uri") or ""
+                tid = parse_track_id(uri) or ""
+                title = (item.get("title") or "").strip()
+                artist = (item.get("subtitle") or "").strip()
+                if title and artist:
+                    tracks.append(
+                        {
+                            "spotify_id": tid,
+                            "isrc": "",
+                            "track": title,
+                            "artist": artist,
+                            "album": "",
+                            "artwork": "",
+                            "apple_url": "https://music.apple.com/search?"
+                            + urllib.parse.urlencode({"term": f"{artist} {title}"}),
+                        }
+                    )
+            if not tracks:
+                return None
+            cover_sources = (entity.get("coverArt") or {}).get("sources") or []
+            cover_url = cover_sources[0].get("url", "") if cover_sources else ""
+            snap = _hl.md5("|".join(t["spotify_id"] or t["track"] for t in tracks).encode("utf-8")).hexdigest()
+            return {
+                "name": entity.get("name") or "Spotify Playlist",
+                "description": entity.get("subtitle") or "",
+                "cover_url": cover_url,
+                "snapshot_id": snap,
+                "tracks": tracks,
+            }
+        except Exception:
+            return None
+
+    def _fetch_playlist_via_browser(self, playlist_id: str) -> Optional[dict[str, Any]]:
+        import hashlib as _hl
+
+        if not self._page:
+            return None
+        with self._lock:
+            try:
+                self._page.goto(
+                    f"{self.BASE_URL}/playlist/{playlist_id}",
+                    wait_until="domcontentloaded",
+                    timeout=25_000,
+                )
+                self._page.locator('main [data-testid="tracklist-row"]').first.wait_for(
+                    state="visible", timeout=15_000
+                )
+                time.sleep(0.6)
+                seen_map: dict[str, dict[str, str]] = {}
+                meta = self._page.evaluate(
+                    """() => {
+                        const main = document.querySelector('main') || document;
+                        const h1 = main.querySelector('h1');
+                        const img = main.querySelector('img[src*="i.scdn.co"], img[src*="blend-playlist-covers"], img[src*="mosaic.scdn.co"]');
+                        return {
+                            name: h1 ? h1.textContent.trim() : 'Spotify Playlist',
+                            cover_url: img ? (img.getAttribute('src') || '') : '',
+                        };
+                    }"""
+                )
+                for _ in range(12):
+                    batch = self._page.evaluate(
+                        """() => {
+                            const out = [];
+                            const rows = (document.querySelector('main') || document).querySelectorAll('[data-testid="tracklist-row"]');
+                            for (const row of rows) {
+                                const link = row.querySelector('a[href*="/track/"]');
+                                if (!link) continue;
+                                const m = (link.getAttribute('href') || '').match(/\\/track\\/([A-Za-z0-9]{22})/);
+                                if (!m) continue;
+                                const artists = Array.from(row.querySelectorAll('a[href*="/artist/"]'))
+                                    .map(a => (a.textContent || '').trim())
+                                    .filter(Boolean);
+                                const img = row.querySelector('img');
+                                out.push({
+                                    spotify_id: m[1],
+                                    track: (link.textContent || '').trim(),
+                                    artist: artists.join(', '),
+                                    artwork: img ? (img.getAttribute('src') || '') : '',
+                                });
+                            }
+                            return out;
+                        }"""
+                    )
+                    prev_count = len(seen_map)
+                    for row in batch or []:
+                        if row.get("spotify_id") and row.get("track") and row.get("artist"):
+                            seen_map.setdefault(
+                                row["spotify_id"],
+                                {
+                                    "spotify_id": row["spotify_id"],
+                                    "isrc": "",
+                                    "track": row["track"],
+                                    "artist": row["artist"],
+                                    "album": "",
+                                    "artwork": row.get("artwork") or "",
+                                    "apple_url": "https://music.apple.com/search?"
+                                    + urllib.parse.urlencode({"term": f"{row['artist']} {row['track']}"}),
+                                },
+                            )
+                    self._page.mouse.wheel(0, 1200)
+                    time.sleep(0.45)
+                    if len(seen_map) == prev_count and len(seen_map) >= 10:
+                        break
+                tracks = list(seen_map.values())
+                if not tracks:
+                    return None
+                snap = _hl.md5("|".join(t["spotify_id"] for t in tracks).encode("utf-8")).hexdigest()
+                log.info("Fetched playlist %s via Spotify Web UI (%d tracks).", playlist_id, len(tracks))
+                return {
+                    "name": (meta or {}).get("name") or "Spotify Playlist",
+                    "description": "",
+                    "cover_url": (meta or {}).get("cover_url") or "",
+                    "snapshot_id": snap,
+                    "tracks": tracks,
+                }
+            except Exception as exc:
+                log.warning("Browser playlist scrape failed for %s: %s", playlist_id, exc)
+                return None
+
     def fetch_playlist_snapshot(self, playlist_id: str) -> dict[str, str]:
         token = self.get_search_token()
-        if not token:
-            raise RuntimeError("Spotify session token is not ready yet.")
-        r = self._http.get(
-            f"https://api.spotify.com/v1/playlists/{playlist_id}",
-            headers={"Authorization": token},
-            params={"fields": "name,description,snapshot_id,images"},
-            timeout=12,
-        )
-        if r.status_code == 401:
-            raise RuntimeError("Spotify token expired.")
-        if r.status_code == 404:
-            raise RuntimeError("Playlist not found or access denied by Spotify.")
-        r.raise_for_status()
-        data = r.json()
-        images = data.get("images") or []
-        return {
-            "name": data.get("name") or "Spotify Playlist",
-            "description": data.get("description") or "",
-            "snapshot_id": data.get("snapshot_id") or "",
-            "cover_url": images[0]["url"] if images else "",
-        }
+        if token and time.monotonic() >= self._api_search_blocked_until:
+            try:
+                r = self._http.get(
+                    f"https://api.spotify.com/v1/playlists/{playlist_id}",
+                    headers=self._api_headers(token),
+                    params={"fields": "name,description,snapshot_id,images"},
+                    timeout=12,
+                )
+                if r.status_code == 429:
+                    self._api_search_blocked_until = time.monotonic() + 900
+                elif r.status_code == 200:
+                    data = r.json()
+                    images = data.get("images") or []
+                    return {
+                        "name": data.get("name") or "Spotify Playlist",
+                        "description": data.get("description") or "",
+                        "snapshot_id": data.get("snapshot_id") or "",
+                        "cover_url": images[0]["url"] if images else "",
+                    }
+            except Exception:
+                pass
+        fallback = self._fetch_playlist_via_embed(playlist_id) or self._fetch_playlist_via_browser(playlist_id)
+        if fallback:
+            return {
+                "name": fallback["name"],
+                "description": fallback["description"],
+                "snapshot_id": fallback["snapshot_id"],
+                "cover_url": fallback["cover_url"],
+            }
+        raise RuntimeError("Could not read Spotify playlist. Make sure Spotify is active in AirScrobble.")
 
     def fetch_playlist(self, playlist_id: str) -> dict[str, Any]:
         token = self.get_search_token()
-        if not token:
-            raise RuntimeError("Spotify session token is not ready yet.")
-        r = self._http.get(
-            f"https://api.spotify.com/v1/playlists/{playlist_id}",
-            headers={"Authorization": token},
-            params={
-                "fields": (
-                    "name,description,snapshot_id,images,"
-                    "tracks.next,tracks.items(track(id,name,external_ids,artists(name),album(name,images)))"
+        if token and time.monotonic() >= self._api_search_blocked_until:
+            try:
+                r = self._http.get(
+                    f"https://api.spotify.com/v1/playlists/{playlist_id}",
+                    headers=self._api_headers(token),
+                    params={
+                        "fields": (
+                            "name,description,snapshot_id,images,"
+                            "tracks.next,tracks.items(track(id,name,external_ids,artists(name),album(name,images)))"
+                        )
+                    },
+                    timeout=15,
                 )
-            },
-            timeout=15,
-        )
-        if r.status_code == 401:
-            raise RuntimeError("Spotify token expired.")
-        if r.status_code == 404:
-            raise RuntimeError("Playlist not found or access denied by Spotify.")
-        r.raise_for_status()
-        data = r.json()
-        images = data.get("images") or []
-        cover_url = images[0]["url"] if images else ""
-        tracks: list[dict[str, str]] = []
+                if r.status_code == 429:
+                    self._api_search_blocked_until = time.monotonic() + 900
+                elif r.status_code == 200:
+                    data = r.json()
+                    images = data.get("images") or []
+                    cover_url = images[0]["url"] if images else ""
+                    tracks: list[dict[str, str]] = []
 
-        def collect(rows: list[dict[str, Any]]) -> None:
-            for row in rows:
-                tr = row.get("track") or {}
-                name = tr.get("name")
-                artists = tr.get("artists") or []
-                if not name or not artists:
-                    continue
-                artist_name = ", ".join(a.get("name", "") for a in artists if a.get("name"))
-                album_imgs = (tr.get("album") or {}).get("images") or []
-                art = album_imgs[-1]["url"] if album_imgs else ""
-                isrc = ((tr.get("external_ids") or {}).get("isrc") or "").strip().upper()
-                tracks.append(
-                    {
-                        "spotify_id": tr.get("id") or "",
-                        "isrc": isrc,
-                        "track": name,
-                        "artist": artist_name,
-                        "album": (tr.get("album") or {}).get("name", ""),
-                        "artwork": art,
-                        "apple_url": "https://music.apple.com/search?"
-                        + urllib.parse.urlencode({"term": f"{artist_name} {name}"}),
+                    def collect(rows: list[dict[str, Any]]) -> None:
+                        for row in rows:
+                            tr = row.get("track") or {}
+                            name = tr.get("name")
+                            artists = tr.get("artists") or []
+                            if not name or not artists:
+                                continue
+                            artist_name = ", ".join(a.get("name", "") for a in artists if a.get("name"))
+                            album_imgs = (tr.get("album") or {}).get("images") or []
+                            art = album_imgs[-1]["url"] if album_imgs else ""
+                            isrc = ((tr.get("external_ids") or {}).get("isrc") or "").strip().upper()
+                            tracks.append(
+                                {
+                                    "spotify_id": tr.get("id") or "",
+                                    "isrc": isrc,
+                                    "track": name,
+                                    "artist": artist_name,
+                                    "album": (tr.get("album") or {}).get("name", ""),
+                                    "artwork": art,
+                                    "apple_url": "https://music.apple.com/search?"
+                                    + urllib.parse.urlencode({"term": f"{artist_name} {name}"}),
+                                }
+                            )
+
+                    tracks_obj = data.get("tracks") or {}
+                    collect(tracks_obj.get("items", []))
+                    next_url = tracks_obj.get("next")
+                    pages = 1
+                    while next_url and pages < 5:
+                        pr = self._http.get(next_url, headers=self._api_headers(token), timeout=15)
+                        if pr.status_code != 200:
+                            break
+                        pdata = pr.json()
+                        collect(pdata.get("items", []))
+                        next_url = pdata.get("next")
+                        pages += 1
+
+                    return {
+                        "name": data.get("name", "Spotify Playlist"),
+                        "description": data.get("description") or "",
+                        "cover_url": cover_url,
+                        "snapshot_id": data.get("snapshot_id") or "",
+                        "tracks": tracks,
                     }
-                )
+            except Exception as exc:
+                log.warning("Spotify playlist API error for %s: %s", playlist_id, exc)
 
-        tracks_obj = data.get("tracks") or {}
-        collect(tracks_obj.get("items", []))
-        next_url = tracks_obj.get("next")
-        pages = 1
-        while next_url and pages < 5:
-            pr = self._http.get(next_url, headers={"Authorization": token}, timeout=15)
-            if pr.status_code != 200:
-                break
-            pdata = pr.json()
-            collect(pdata.get("items", []))
-            next_url = pdata.get("next")
-            pages += 1
-
-        return {
-            "name": data.get("name", "Spotify Playlist"),
-            "description": data.get("description") or "",
-            "cover_url": cover_url,
-            "snapshot_id": data.get("snapshot_id") or "",
-            "tracks": tracks,
-        }
+        fallback = self._fetch_playlist_via_embed(playlist_id) or self._fetch_playlist_via_browser(playlist_id)
+        if fallback:
+            return fallback
+        raise RuntimeError("Could not load Spotify playlist. Make sure Spotify is active in AirScrobble and try again.")
 
     def fetch_liked_tracks(self, max_pages: int = 10) -> list[dict[str, str]]:
         token = self._access_token
