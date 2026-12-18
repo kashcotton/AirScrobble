@@ -243,13 +243,16 @@ async function loadInsights() {
   const artists = d.top_artists || [];
   const maxArtist = artists.length ? artists[0].plays : 1;
   $('top-artists').innerHTML = artists.length ? artists.map(a => `
-    <div class="px-5 py-3 space-y-1.5">
-      <div class="flex items-center justify-between text-[13px]">
-        <span class="font-medium truncate">${escapeHtml(a.artist)}</span>
-        <span class="text-xs text-ink-2 tabular shrink-0">${a.plays}</span>
-      </div>
-      <div class="h-1.5 bg-fill-2 rounded-full overflow-hidden">
-        <div class="h-full bg-accent rounded-full" style="width: ${Math.max(6, Math.round((a.plays / maxArtist) * 100))}%"></div>
+    <div class="px-5 py-3 flex items-center gap-3">
+      <img src="${escapeHtml(NH.artistArt(a))}" alt="" loading="lazy" class="w-10 h-10 rounded-full object-cover bg-fill shrink-0">
+      <div class="flex-1 min-w-0 space-y-1.5">
+        <div class="flex items-center justify-between text-[13px]">
+          <span class="font-medium truncate">${escapeHtml(a.artist)}</span>
+          <span class="text-xs text-ink-2 tabular shrink-0">${a.plays}</span>
+        </div>
+        <div class="h-1.5 bg-fill-2 rounded-full overflow-hidden">
+          <div class="h-full bg-accent rounded-full" style="width: ${Math.max(6, Math.round((a.plays / maxArtist) * 100))}%"></div>
+        </div>
       </div>
     </div>
   `).join('') : '<div class="px-5 py-8 text-center text-[13px] text-ink-2">No listening data for this window yet.</div>';

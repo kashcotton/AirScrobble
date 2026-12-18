@@ -397,6 +397,28 @@ class EndpointTests(ScrobblerTestBase):
         self.assertEqual(hist["items"][0]["played_at"], now)
 
 
+class ArtistImageLookupTests(unittest.TestCase):
+    def _http(self, payload, status=200):
+        resp = Mock(status_code=status)
+        resp.json.return_value = payload
+        return Mock(get=Mock(return_value=resp))
+
+    def test_picks_exact_name_with_most_fans(self):
+        http = self._http({"data": [
+            {"name": "Frank Ocean Tribute", "nb_fan": 999999, "picture_xl": "https://x/tribute.jpg"},
+            {"name": "Frank Ocean", "nb_fan": 10, "picture_xl": "https://x/small.jpg"},
+            {"name": "frank ocean", "nb_fan": 5000, "picture_xl": "https://x/real.jpg"},
+        ]})
+        self.assertEqual(sources.lookup_artist_image("Frank Ocean", http=http), "https://x/real.jpg")
+
+    def test_skips_placeholder_and_mismatch(self):
+        http = self._http({"data": [{"name": "Beyoncé", "nb_fan": 1, "picture_xl": "https://e-cdns-images.dzcdn.net/images/artist//1000x1000.jpg"}]})
+        self.assertEqual(sources.lookup_artist_image("Beyonce", http=http), "")
+        http = self._http({"data": [{"name": "Someone Else", "picture_xl": "https://x/a.jpg"}]})
+        self.assertEqual(sources.lookup_artist_image("Beyonce", http=http), "")
+        self.assertEqual(sources.lookup_artist_image("Beyonce", http=self._http({}, status=500)), "")
+
+
 class FeatureEndpointTests(ScrobblerTestBase):
     def setUp(self):
         super().setUp()
@@ -434,6 +456,34 @@ class FeatureEndpointTests(ScrobblerTestBase):
         self.assertEqual(data["top_artists"][0]["artist"], "Tame Impala")
         self.assertEqual(data["top_tracks"][0]["track"], "Nights")
         self.assertIn("periods", data)
+
+    def test_artist_image_redirects_to_cached_photo(self):
+        storage.save_artist_image("Frank Ocean", "https://cdn-images.dzcdn.net/images/artist/abc/1000x1000.jpg")
+        res = self.client.get("/api/artist-image?name=Frank%20Ocean")
+        self.assertEqual(res.status_code, 302)
+        self.assertIn("dzcdn.net", res.headers["Location"])
+        data = self.client.get("/api/replay?period=30d").json
+        frank = next(a for a in data["top_artists"] if a["artist"] == "Frank Ocean")
+        self.assertIn("dzcdn.net", frank["image"])
+
+    def test_artist_image_falls_back_safely(self):
+        storage.save_artist_image("Nobody Here", "")
+        res = self.client.get("/api/artist-image?name=Nobody%20Here&fallback=https://is1-ssl.mzstatic.com/a.jpg")
+        self.assertEqual(res.status_code, 302)
+        self.assertIn("mzstatic.com", res.headers["Location"])
+        res = self.client.get("/api/artist-image?name=Nobody%20Here&fallback=https://evil.example/x.jpg")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.mimetype, "image/svg+xml")
+        self.assertIn("NH", res.get_data(as_text=True))
+        res = self.client.get("/api/artist-image?name=%3Cscript%3E")
+        self.assertNotIn("<script>", res.get_data(as_text=True))
+
+    def test_preview_only_returns_apple_audio(self):
+        with patch.object(app.discord_rpc, "lookup_track_meta", return_value={"preview": "https://audio-ssl.itunes.apple.com/a.m4a", "artwork": ""}):
+            self.assertTrue(self.client.get("/api/preview?artist=a&track=b").json["ok"])
+        with patch.object(app.discord_rpc, "lookup_track_meta", return_value={"preview": "https://evil.example/itunes.apple.com.m4a"}):
+            self.assertFalse(self.client.get("/api/preview?artist=a&track=b").json["ok"])
+        self.assertEqual(self.client.get("/api/preview?artist=a").status_code, 400)
 
     def test_edit_search_and_delete_scrobble(self):
         items = self.client.get("/api/scrobbles/search?q=happen").json["items"]

@@ -89,7 +89,7 @@ def rewrite(html: str, token: str) -> str:
     html = html.replace(token, CSRF)
     html = html.replace("http://localhost", HOST)
     html = re.sub(r'<link rel="manifest"[^>]*>\s*', "", html)
-    html = html.replace('href="/static/', 'href="/').replace('src="/static/', 'src="/')
+    html = html.replace('href="/static/', 'href="/').replace('src="/static/', 'src="/').replace("'/static/", "'/")
     html = html.replace('<script src="/app.js"></script>', '<script src="/app.js"></script>\n  <script src="/demo/mock-api.js"></script>', 1)
     html = html.replace('href="/"', 'href="/demo/"')
     for r in ROUTES:
@@ -132,6 +132,11 @@ def main() -> None:
             raise SystemExit(f"{path} returned {res.status_code}")
         (DEMO / f"{name}.html").write_text(rewrite(res.get_data(as_text=True), CSRF))
 
+    with storage.connect_db() as conn:
+        names = sorted({r[0] for r in conn.execute("SELECT DISTINCT artist FROM plays").fetchall() if r[0]})
+    for name in names:
+        server._artist_image(name)
+
     snap = {"generated_at": int(time.time())}
     for key, url in {
         "summary": "/api/summary",
@@ -146,10 +151,26 @@ def main() -> None:
         snap[f"replay_{y}"] = client.get(f"/api/replay?period={y}").get_json()
     for m in snap["replay_all"].get("periods", {}).get("months", [])[:12]:
         snap[f"replay_{m}"] = client.get(f"/api/replay?period={m}").get_json()
+    previews: dict[str, str] = {}
+    images: dict[str, str] = {}
+    for key, val in snap.items():
+        if not key.startswith("replay_") or not isinstance(val, dict):
+            continue
+        for a in val.get("top_artists") or []:
+            if a.get("image"):
+                images[a["artist"].lower()] = a["image"]
+        top = (val.get("top_tracks") or [None])[0]
+        if top:
+            pk = f'{top["artist"]}::{top["track"]}'
+            if pk not in previews:
+                previews[pk] = (sources.lookup_itunes_track(top["artist"], top["track"]) or {}).get("preview") or ""
+            top["preview"] = previews[pk]
+    snap["artist_images"] = images
     text = json.dumps(snap, separators=(",", ":")).replace("http://localhost", HOST)
     (DEMO / "data.json").write_text(text)
 
     shutil.copy(ROOT / "static" / "app.js", WEB / "app.js")
+    shutil.copy(ROOT / "static" / "replay-video.js", WEB / "replay-video.js")
     shutil.copy(ROOT / "static" / "app.css", WEB / "app.css")
     shutil.copy(ROOT / "static" / "logo.svg", WEB / "logo.svg")
     shutil.rmtree(work, ignore_errors=True)

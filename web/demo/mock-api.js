@@ -252,6 +252,8 @@
   ((SNAP.scrobbles && SNAP.scrobbles.items) || []).forEach(x => { if (x.artwork) ART[(x.artist + '::' + x.track).toLowerCase()] = x.artwork; });
   if (window.NH) {
     const baseArt = window.NH.art;
+    const IMG = SNAP.artist_images || {};
+    window.NH.artistArt = (item) => (item && (item.image || IMG[String(item.artist || '').toLowerCase()])) || window.NH.art(item);
     window.NH.art = (item, size) => (item && item.artwork) || ART[((item && item.artist) + '::' + (item && item.track)).toLowerCase()] || (item ? FALLBACK_ART : baseArt(item, size));
   }
   let importState = { running: false };
@@ -366,6 +368,7 @@
       }
       return jsonResp(importState);
     }
+    if (p === '/api/preview') return jsonResp({ ok: false, url: '' });
     if (p === '/api/replay') {
       const per = u.searchParams.get('period') || '30d';
       return jsonResp(SNAP['replay_' + per] || SNAP.replay_30d || {});

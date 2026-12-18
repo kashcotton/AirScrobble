@@ -9,6 +9,7 @@ import io
 import json
 import logging
 import os
+import re
 import secrets
 import shutil
 import sqlite3
@@ -1129,7 +1130,9 @@ def api_insights():
         days = int(request.args.get("days", "30"))
     except ValueError:
         days = 30
-    return jsonify(storage.get_insights(days=days))
+    data = storage.get_insights(days=days)
+    _attach_artist_images(data.get("top_artists") or [])
+    return jsonify(data)
 
 
 @app.route("/api/export")
@@ -1936,6 +1939,107 @@ def api_artwork():
     return resp
 
 
+_ARTIST_RECHECK_SECONDS = 14 * 86400
+_artist_lock = threading.Lock()
+_artist_inflight: set[str] = set()
+_ALLOWED_ART_HOSTS = ("mzstatic.com", "dzcdn.net", "scdn.co", "lastfm.freetls.fastly.net", "coverartarchive.org")
+
+
+def _artist_image(name: str) -> str:
+    key = storage.artist_key(name)
+    if not key:
+        return ""
+    rec = storage.get_artist_images([name]).get(key)
+    if rec and (rec["url"] or time.time() - rec["checked_at"] < _ARTIST_RECHECK_SECONDS):
+        return rec["url"]
+    with _artist_lock:
+        if key in _artist_inflight:
+            return ""
+        _artist_inflight.add(key)
+    try:
+        url = sources.lookup_artist_image(name)
+        storage.save_artist_image(name, url)
+        return url
+    finally:
+        with _artist_lock:
+            _artist_inflight.discard(key)
+
+
+def _attach_artist_images(items: list[dict]) -> None:
+    names = [str(i.get("artist") or "") for i in items if i.get("artist")]
+    cached = storage.get_artist_images(names)
+    missing = []
+    for item in items:
+        rec = cached.get(storage.artist_key(str(item.get("artist") or "")))
+        item["image"] = (rec or {}).get("url", "")
+        if not rec or (not rec["url"] and time.time() - rec["checked_at"] >= _ARTIST_RECHECK_SECONDS):
+            missing.append(str(item.get("artist") or ""))
+    if missing:
+        def _run() -> None:
+            for n in missing[:20]:
+                _artist_image(n)
+
+        threading.Thread(target=_run, daemon=True, name="artist-images").start()
+
+
+def _safe_art_url(url: str) -> str:
+    try:
+        parsed = urllib.parse.urlparse(url or "")
+    except ValueError:
+        return ""
+    host = (parsed.hostname or "").lower()
+    if parsed.scheme == "https" and any(host == h or host.endswith("." + h) for h in _ALLOWED_ART_HOSTS):
+        return url
+    return ""
+
+
+def _monogram_svg(name: str) -> str:
+    words = [w for w in re.split(r"\s+", re.sub(r"[^\w\s]", " ", name or "")) if w]
+    if words and words[0].lower() == "the" and len(words) > 1:
+        words = words[1:]
+    letters = "".join(w[0] for w in words[:2]).upper() or "♪"
+    if words and not words[0][0].isascii():
+        letters = words[0][0]
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">'
+        '<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#A5ABB8"/>'
+        '<stop offset="1" stop-color="#858994"/></linearGradient></defs><rect width="200" height="200" fill="url(#g)"/>'
+        '<text x="100" y="100" dy=".35em" text-anchor="middle" fill="#fff" font-size="82" font-weight="600" '
+        'font-family="-apple-system,BlinkMacSystemFont,Helvetica Neue,sans-serif">' + html.escape(letters) + "</text></svg>"
+    )
+
+
+@app.route("/api/artist-image")
+@login_required
+def api_artist_image():
+    name = request.args.get("name", "").strip()[:200]
+    url = _artist_image(name) if name else ""
+    if not url:
+        url = _safe_art_url(request.args.get("fallback", "").strip())
+    if url:
+        resp = redirect(url, code=302)
+        resp.headers["Cache-Control"] = "private, max-age=86400"
+        return resp
+    resp = Response(_monogram_svg(name), mimetype="image/svg+xml")
+    resp.headers["Cache-Control"] = "private, max-age=3600"
+    return resp
+
+
+@app.route("/api/preview")
+@login_required
+def api_preview():
+    artist = request.args.get("artist", "").strip()[:200]
+    track = request.args.get("track", "").strip()[:200]
+    if not artist or not track:
+        return jsonify({"ok": False, "url": ""}), 400
+    meta = discord_rpc.lookup_track_meta(artist, track)
+    url = str(meta.get("preview") or "")
+    host = (urllib.parse.urlparse(url).hostname or "").lower() if url.startswith("https://") else ""
+    if not (host == "itunes.apple.com" or host.endswith(".itunes.apple.com") or host.endswith(".mzstatic.com")):
+        url = ""
+    return jsonify({"ok": bool(url), "url": url, "artwork": meta.get("artwork", "")})
+
+
 @app.route("/api/summary")
 @login_required
 def api_summary():
@@ -1972,6 +2076,7 @@ def replay_page():
 def api_replay():
     start, end, label = _period_range(request.args.get("period", "30d"))
     data = storage.replay_stats(start, end, limit=10)
+    _attach_artist_images(data.get("top_artists") or [])
     data["label"] = label
     data["period"] = request.args.get("period", "30d")
     data["periods"] = storage.replay_periods()

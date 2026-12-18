@@ -41,7 +41,7 @@ Nowheard solves this cleanly: it runs headless on any `amd64` or `arm64` Docker 
 | :--- | :--- |
 | **Guided Setup** | First launch asks you to create an account (no default password), then a step-by-step setup asks where you listen, connects and tests each service, and turns on Discord. Reopen it any time from **Setup Guide**. |
 | **Listen Now** | See the song playing right now on any source, with artwork, live progress, Discord status, today's and this week's listening, and recent scrobbles. |
-| **Replay** | Your own year in music for the last 7 or 30 days, any month, or any year: minutes listened, top artists, songs and albums, listening clock, daily chart, best streak, and a shareable image. |
+| **Replay** | Your own year in music for the last 7 or 30 days, any month, or any year: minutes listened, top artists, songs and albums, listening clock, daily chart, best streak, artist photos, a shareable image, and a story-style Replay video (1080×1920 MP4 with a song preview soundtrack) you can save or post. |
 | **Scrobble Editor & Import** | Search your whole history, fix a title or artist, change the time, delete mistakes, or resend a play to every service. Import your full Last.fm or ListenBrainz history without creating duplicates. |
 | **Discord Status** | "Listening to" with album art, a real progress bar, and a song link. Works directly when Nowheard runs next to Discord, or through a tiny helper script when it runs on a server or Raspberry Pi. |
 | **Spotify Free Playback** | Drives native Google Chrome (with Widevine DRM on both `amd64` and `arm64`) routed to a silent PulseAudio null-sink. No Spotify Premium subscription required. |

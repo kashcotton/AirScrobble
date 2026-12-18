@@ -58,5 +58,12 @@
 
   const toast = (msg, ok = true) => (window.nhToast ? window.nhToast(msg, ok) : alert(msg));
 
-  window.NH = { esc, sourceName, art, clock, ago, number, json, toast };
+  const artistArt = (item) => {
+    if (item && item.image) return item.image;
+    const q = new URLSearchParams({ name: (item && item.artist) || '' });
+    if (item && item.artwork) q.set('fallback', item.artwork);
+    return '/api/artist-image?' + q.toString();
+  };
+
+  window.NH = { esc, sourceName, art, artistArt, clock, ago, number, json, toast };
 })();

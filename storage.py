@@ -6,6 +6,7 @@ import secrets
 import sqlite3
 import tempfile
 import threading
+import time
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -211,6 +212,16 @@ def db_init() -> None:
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     with connect_db() as conn:
         conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS artist_images (
+                key        TEXT PRIMARY KEY,
+                name       TEXT NOT NULL,
+                url        TEXT NOT NULL DEFAULT '',
+                checked_at INTEGER NOT NULL
+            )
+            """
+        )
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS config (
@@ -2066,6 +2077,33 @@ def replay_stats(start_ts: int, end_ts: int, limit: int = 10) -> dict[str, Any]:
         "best_streak": best,
         "sources": src_counts,
     }
+
+
+def artist_key(name: str) -> str:
+    return " ".join((name or "").lower().split())
+
+
+def get_artist_images(names: list[str]) -> dict[str, dict[str, Any]]:
+    keys = sorted({artist_key(n) for n in names if n})
+    if not keys:
+        return {}
+    with connect_db() as conn:
+        rows = conn.execute(
+            f"SELECT key, url, checked_at FROM artist_images WHERE key IN ({','.join('?' * len(keys))})", keys
+        ).fetchall()
+    return {r["key"]: {"url": r["url"], "checked_at": int(r["checked_at"])} for r in rows}
+
+
+def save_artist_image(name: str, url: str) -> None:
+    key = artist_key(name)
+    if not key:
+        return
+    with connect_db() as conn:
+        conn.execute(
+            "INSERT INTO artist_images (key, name, url, checked_at) VALUES (?, ?, ?, ?) "
+            "ON CONFLICT(key) DO UPDATE SET name = excluded.name, url = excluded.url, checked_at = excluded.checked_at",
+            (key, name.strip(), url or "", int(time.time())),
+        )
 
 
 def backfill_artwork(norm_key: str, artwork: str) -> None:

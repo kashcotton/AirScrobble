@@ -326,7 +326,7 @@
       <div class="pt-3 border-t border-sep/[0.08] space-y-1.5">
         <label class="block text-xs font-medium text-ink-2">Push Scrobble &amp; Link Converter Webhook Token</label>
         <div class="flex items-center gap-2">
-          <input id="webhook-token" type="text" readonly value="70e268c34e4d8566cf3013fe000ee4dba94ab1ac" class="field font-mono text-xs">
+          <input id="webhook-token" type="text" readonly value="78f0763b30ea3fb62613916811f432980af9baf0" class="field font-mono text-xs">
           <button type="button" id="copy-webhook-btn" class="btn-secondary shrink-0">Copy</button>
         </div>
         <p class="text-xs text-ink-3">Use <code class="font-mono text-ink-2">Authorization: Bearer &lt;token&gt;</code> with <code class="font-mono text-ink-2">POST /api/scrobble</code> or <code class="font-mono text-ink-2">POST /api/convert</code>.</p>
@@ -561,7 +561,7 @@ $('copy-webhook-btn').addEventListener('click', async () => {
   setTimeout(() => $('copy-webhook-btn').textContent = 'Copy', 1500);
 });
 
-const badgeToken = '512952b5b6b41a2d6a202a2dc0b934cfe85fe098';
+const badgeToken = 'a1c438416c3cd9e98874bc98e67469bd8841771f';
 if ($('badge-md') && badgeToken) {
   $('badge-md').value = '![Now Playing](' + location.origin + '/badge.svg?token=' + badgeToken + ')';
 }

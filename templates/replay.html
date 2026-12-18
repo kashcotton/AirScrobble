@@ -5,10 +5,11 @@
 <div class="space-y-9">
   <header class="flex flex-wrap items-end justify-between gap-3">
     <h1 class="large-title">Replay</h1>
-    <div class="flex items-center gap-2">
+    <div class="flex flex-wrap items-center gap-2">
       <label class="sr-only" for="period">Period</label>
       <select id="period" class="field !w-auto !py-1.5 !text-[14px] font-medium"></select>
-      <button type="button" id="share-btn" class="btn-tinted">Share</button>
+      <button type="button" id="share-btn" class="btn-secondary whitespace-nowrap">Share<span class="hidden sm:inline">&nbsp;Image</span></button>
+      <button type="button" id="video-btn" class="btn-accent gap-1.5 whitespace-nowrap"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 001.5.86l10.4-6.5a1 1 0 000-1.72L9.5 4.64A1 1 0 008 5.5z"/></svg>Play<span class="hidden sm:inline">&nbsp;Replay</span></button>
     </div>
   </header>
 
@@ -68,6 +69,36 @@
   </div>
 </div>
 
+<div id="video-sheet" class="hidden fixed inset-0 z-[70] bg-black/95 backdrop-blur-xl flex-col items-center justify-center px-4 pt-16 pb-4 sm:pt-4 text-white" role="dialog" aria-modal="true" aria-label="Replay video">
+  <button type="button" id="vp-close" class="absolute right-4 top-4 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center" aria-label="Close">
+    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  </button>
+  <div class="relative rounded-[28px] overflow-hidden bg-black shadow-2xl ring-1 ring-white/10" style="height:min(calc(100dvh - 230px), calc((100vw - 32px) * 16 / 9)); aspect-ratio: 9 / 16;">
+    <div id="vp-stage" class="absolute inset-0 cursor-pointer"></div>
+    <div id="vp-loading" class="absolute inset-0 flex flex-col items-center justify-center gap-3 text-white/80">
+      <span class="w-8 h-8 rounded-full border-[3px] border-white/25 border-t-white animate-spin" aria-hidden="true"></span>
+      <span class="text-[15px]">Putting your Replay together…</span>
+    </div>
+  </div>
+  <div id="vp-rec" class="hidden w-full max-w-sm mt-4">
+    <div class="h-1.5 rounded-full bg-white/20 overflow-hidden"><div id="vp-rec-bar" class="h-full bg-accent rounded-full" style="width:0%"></div></div>
+    <p id="vp-rec-label" class="mt-2 text-center text-[13px] text-white/70" aria-live="polite"></p>
+  </div>
+  <div id="vp-controls" class="invisible mt-4 flex items-center gap-2 sm:gap-3 whitespace-nowrap">
+    <button type="button" id="vp-restart" class="w-11 h-11 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center disabled:opacity-40" aria-label="Play from start">
+      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 108-8 8.5 8.5 0 00-6 2.5L4 8"/><path d="M4 3v5h5"/></svg>
+    </button>
+    <button type="button" id="vp-play" class="w-14 h-14 rounded-full bg-white text-black flex items-center justify-center disabled:opacity-40" aria-label="Pause">
+      <svg id="vp-play-icon" class="w-6 h-6" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"></svg>
+    </button>
+    <button type="button" id="vp-sound" class="h-11 px-4 rounded-full bg-white/15 hover:bg-white/25 text-[14px] font-medium disabled:opacity-40" aria-pressed="true"><span id="vp-sound-label">Sound On</span></button>
+    <span id="vp-time" class="hidden sm:inline text-[13px] text-white/60 tabular w-24 text-center"></span>
+    <button type="button" id="vp-save" class="btn-accent !min-h-[44px] !px-5 disabled:opacity-50">Save Video</button>
+  </div>
+  <p class="mt-3 px-2 text-center text-[12px] text-white/45">Tap the left or right side to skip. Soundtrack is a 30-second Apple Music preview.</p>
+</div>
+
+<script src="{{ url_for('static', filename='replay-video.js') }}"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const { esc, art, number, json, toast } = NH;
@@ -98,11 +129,12 @@ function render(d) {
   $('empty').classList.toggle('hidden', !empty);
   $('content').classList.toggle('hidden', empty);
   $('share-btn').disabled = empty;
+  $('video-btn').disabled = empty;
   if (empty) return;
 
   $('artists').innerHTML = d.top_artists.slice(0, 10).map((a, i) => `
     <a href="/scrobbles?q=${encodeURIComponent(a.artist)}" class="group text-center">
-      <img src="${esc(art({ artwork: a.artwork, artist: a.artist, track: a.track }))}" alt="" loading="lazy" class="artwork !rounded-full w-full aspect-square group-hover:opacity-90 transition-opacity">
+      <img src="${esc(NH.artistArt(a))}" alt="" loading="lazy" class="artwork !rounded-full w-full aspect-square object-cover group-hover:opacity-90 transition-opacity">
       <p class="mt-2 font-semibold text-[14px] truncate">${i + 1}. ${esc(a.artist)}</p>
       <p class="text-[12px] text-ink-2 tabular">${number(a.minutes)} min</p>
     </a>`).join('');
@@ -176,9 +208,10 @@ async function buildShareImage() {
   g.font = font(600, 36);
   data.top_tracks.slice(0, 5).forEach((t, i) => g.fillText(`${i + 1}  ${t.track}`.slice(0, 38), 80, 1025 + i * 56));
 
+  const topArtist = data.top_artists[0];
   const top = data.top_tracks[0];
-  if (top) {
-    const img = await loadImage(art(top));
+  if (topArtist || top) {
+    const img = await loadImage(topArtist ? NH.artistArt(topArtist) : art(top));
     let safe = false;
     if (img) {
       try {
@@ -196,8 +229,9 @@ async function buildShareImage() {
       try {
         g.save();
         const x = 690, y = 520, s = 310;
-        g.beginPath(); g.roundRect(x, y, s, s, 28); g.clip();
-        g.drawImage(img, x, y, s, s);
+        g.beginPath(); g.arc(x + s / 2, y + s / 2, s / 2, 0, Math.PI * 2); g.clip();
+        const k = Math.max(s / img.naturalWidth, s / img.naturalHeight);
+        g.drawImage(img, x + (s - img.naturalWidth * k) / 2, y + (s - img.naturalHeight * k) * 0.3, img.naturalWidth * k, img.naturalHeight * k);
         g.restore();
       } catch (e) {}
     }
@@ -222,6 +256,152 @@ $('share-btn').addEventListener('click', async () => {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   toast('Saved your Replay card');
+});
+
+let player = null;
+const sheet = () => $('video-sheet');
+
+function fmtTime(t) {
+  const s = Math.max(0, Math.round(t));
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+
+function syncControls() {
+  if (!player) return;
+  $('vp-play').setAttribute('aria-label', player.playing ? 'Pause' : 'Play');
+  $('vp-play-icon').innerHTML = player.playing
+    ? '<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/>'
+    : '<path d="M8 5.5v13a1 1 0 001.5.86l10.4-6.5a1 1 0 000-1.72L9.5 4.64A1 1 0 008 5.5z"/>';
+  $('vp-sound').classList.toggle('hidden', !player.hasAudio);
+  $('vp-sound').setAttribute('aria-pressed', String(player.sound));
+  $('vp-sound-label').textContent = player.sound ? 'Sound On' : 'Sound Off';
+}
+
+async function openVideo() {
+  if (!data || !data.plays) return;
+  const el = sheet();
+  el.classList.remove('hidden');
+  el.classList.add('flex');
+  document.body.style.overflow = 'hidden';
+  $('vp-stage').innerHTML = '';
+  $('vp-loading').classList.remove('hidden');
+  $('vp-controls').classList.add('invisible');
+  if (player) { player.destroy(); player = null; }
+  let previewUrl = '';
+  const top = data.top_tracks[0];
+  if (top) {
+    if (top.preview) previewUrl = top.preview;
+    else {
+      try {
+        const pv = await json('/api/preview?' + new URLSearchParams({ artist: top.artist, track: top.track }));
+        previewUrl = pv.url || '';
+      } catch (e) {}
+    }
+  }
+  player = await NHReplayVideo.prepare(data, {
+    appName: '{{ app_name }}',
+    logoUrl: '{{ url_for('static', filename='logo.svg') }}',
+    artistArt: (a) => NH.artistArt(a),
+    art: (t) => art(t),
+    previewUrl,
+  });
+  const c = player.canvas;
+  c.className = 'block h-full w-full';
+  c.setAttribute('role', 'img');
+  c.setAttribute('aria-label', `${data.label} Replay video`);
+  $('vp-stage').appendChild(c);
+  $('vp-loading').classList.add('hidden');
+  $('vp-controls').classList.remove('invisible');
+  player.on('frame', (t) => { $('vp-time').textContent = `${fmtTime(t)} / ${fmtTime(player.duration)}`; });
+  player.on('end', syncControls);
+  $('vp-time').textContent = `0:00 / ${fmtTime(player.duration)}`;
+  await player.play();
+  syncControls();
+  $('vp-play').focus();
+}
+
+function closeVideo() {
+  if (recording) return;
+  if (player) { player.destroy(); player = null; }
+  sheet().classList.add('hidden');
+  sheet().classList.remove('flex');
+  document.body.style.overflow = '';
+  $('video-btn').focus();
+}
+
+let recording = false;
+
+$('video-btn').addEventListener('click', openVideo);
+$('vp-close').addEventListener('click', closeVideo);
+document.addEventListener('keydown', (e) => {
+  if (sheet().classList.contains('hidden')) return;
+  if (e.key === 'Escape') closeVideo();
+  if (e.key === ' ' && document.activeElement === document.body) { e.preventDefault(); $('vp-play').click(); }
+});
+$('vp-play').addEventListener('click', async () => {
+  if (!player || recording) return;
+  if (player.playing) player.pause(); else await player.play();
+  syncControls();
+});
+$('vp-restart').addEventListener('click', async () => {
+  if (!player || recording) return;
+  player.seek(0);
+  await player.play();
+  syncControls();
+});
+$('vp-sound').addEventListener('click', () => {
+  if (!player || recording) return;
+  player.sound = !player.sound;
+  syncControls();
+});
+$('vp-stage').addEventListener('click', async (e) => {
+  if (!player || recording) return;
+  const r = e.currentTarget.getBoundingClientRect();
+  const i = player.sceneIndex(player.time);
+  const back = e.clientX - r.left < r.width / 3;
+  const target = back ? Math.max(0, i - (player.time - player.scenes[i].start < 1 ? 1 : 0)) : Math.min(player.scenes.length - 1, i + 1);
+  player.seek(player.scenes[target].start + (target === 0 ? 0 : 0.46));
+  if (!player.playing) await player.play();
+  syncControls();
+});
+
+$('vp-save').addEventListener('click', async () => {
+  if (!player || recording) return;
+  recording = true;
+  const btn = $('vp-save');
+  btn.disabled = true;
+  ['vp-play', 'vp-restart', 'vp-sound', 'vp-close'].forEach((id) => { $(id).disabled = true; });
+  $('vp-rec').classList.remove('hidden');
+  try {
+    const out = await player.record((p) => {
+      $('vp-rec-bar').style.width = Math.round(p * 100) + '%';
+      $('vp-rec-label').textContent = `Recording… ${Math.max(0, Math.ceil(player.duration * (1 - p)))}s left. Keep this tab open.`;
+    });
+    const name = `nowheard-replay-${(data.period || 'replay').replace(/[^a-z0-9-]/gi, '')}.${out.ext}`;
+    const file = new File([out.blob], name, { type: out.type });
+    let shared = false;
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: `${data.label} Replay` }); shared = true; } catch (e) { shared = e.name === 'AbortError'; }
+    }
+    if (!shared) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(out.blob);
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      toast('Saved your Replay video');
+    }
+  } catch (e) {
+    toast(e.message || 'Couldn’t record the video.', false);
+  } finally {
+    recording = false;
+    btn.disabled = false;
+    ['vp-play', 'vp-restart', 'vp-sound', 'vp-close'].forEach((id) => { $(id).disabled = false; });
+    $('vp-rec').classList.add('hidden');
+    syncControls();
+  }
 });
 
 load(new URLSearchParams(location.search).get('period') || '30d');

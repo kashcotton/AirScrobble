@@ -2083,9 +2083,38 @@ def lookup_itunes_track(artist: str, track: str) -> dict[str, Any]:
             "duration": int((pick.get("trackTimeMillis") or 0) // 1000),
             "album": str(pick.get("collectionName") or ""),
             "url": str(pick.get("trackViewUrl") or ""),
+            "preview": str(pick.get("previewUrl") or ""),
         }
     except Exception:
         return {}
+
+
+def _artist_fold(name: str) -> str:
+    import matching
+
+    key = matching.fold(name)
+    return key[4:] if key.startswith("the ") else key
+
+
+def lookup_artist_image(name: str, http: Any = None) -> str:
+    want = _artist_fold(name)
+    if not want:
+        return ""
+    client = http or requests
+    try:
+        r = client.get("https://api.deezer.com/search/artist", params={"q": name, "limit": 10}, timeout=6)
+        if r.status_code != 200:
+            return ""
+        items = r.json().get("data") or []
+    except Exception:
+        return ""
+    exact = [a for a in items if _artist_fold(a.get("name", "")) == want]
+    exact.sort(key=lambda a: int(a.get("nb_fan") or 0), reverse=True)
+    for a in exact:
+        url = str(a.get("picture_xl") or a.get("picture_big") or "")
+        if url and "/artist//" not in url:
+            return url
+    return ""
 
 
 def lookup_itunes_artwork(artist: str, track: str) -> str:
@@ -2101,7 +2130,7 @@ def send_expiry_alert(webhook_url: str, service: str, message: str) -> None:
     if (now - last) < 12 * 3600:
         return
     _ALERT_COOLDOWN[service] = now
-    text = f"AirScrobble: {service} token needs attention — {message}"
+    text = f"Nowheard: {service} token needs attention — {message}"
     try:
         if "discord.com/api/webhooks" in url:
             requests.post(url, json={"content": text}, timeout=8)
