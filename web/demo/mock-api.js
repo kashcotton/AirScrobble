@@ -1,6 +1,6 @@
 (() => {
   const realFetch = window.fetch.bind(window);
-  const DEMO_KEY = 'nowheard_demo_state_v1';
+  const DEMO_KEY = 'nowheard_demo_state_v2';
   const AUTH_KEY = 'nowheard_demo_authed';
   const FALLBACK_ART = '/apple-touch-icon.png';
 
@@ -48,7 +48,7 @@
         { id: '37i9dQZF1EJdemo01', name: 'Kash + Alex Blend', description: 'Auto-synced daily Spotify Blend mirrored to Apple Music', cover_url: FALLBACK_ART, spotify_url: 'https://open.spotify.com/playlist/37i9dQZF1EJdemo01', apple_playlist_id: 'p.demo1', auto_sync: true, matched_count: 50, total_count: 50, last_synced: nowIso, error: '' },
         { id: '37i9dQZF1DXdemo02', name: 'Late Night Drive', description: 'Mirrored from Spotify via batched ISRC matching', cover_url: FALLBACK_ART, spotify_url: 'https://open.spotify.com/playlist/37i9dQZF1DXdemo02', apple_playlist_id: 'p.demo2', auto_sync: true, matched_count: 35, total_count: 36, last_synced: nowIso, error: '' },
       ],
-      clients: { spotify: true, lastfm: false, listenbrainz: true, maloja: true },
+      clients: { spotify: true, lastfm: true, listenbrainz: true, maloja: true },
       presets: { tf_strip_video_tags: true, tf_strip_remaster: true, tf_strip_feat: false },
       transformers: [
         { id: 1, name: 'Strip Live Suffix', field: 'track', pattern: '\\s*\\(Live[^)]*\\)', replacement: '', enabled: true, priority: 100 },
@@ -341,7 +341,12 @@
       if (method === 'DELETE') plays = plays.filter(x => x.id !== id);
       if (method === 'PATCH') {
         const pl = plays.find(x => x.id === id);
-        if (pl) Object.assign(pl, { track: body.track || pl.track, artist: body.artist || pl.artist, album: body.album != null ? body.album : pl.album, played_at: Number(body.played_at) || pl.played_at });
+        if (!pl) return jsonResp({ ok: false, error: 'Scrobble not found.' }, 404);
+        const track = String(body.track != null ? body.track : pl.track).trim();
+        const artist = String(body.artist != null ? body.artist : pl.artist).trim();
+        const playedAt = body.played_at != null ? Number(body.played_at) : pl.played_at;
+        if (!track || !artist || !(playedAt > 0)) return jsonResp({ ok: false, error: 'Track, artist, and time are required.' }, 400);
+        Object.assign(pl, { track, artist, album: body.album != null ? String(body.album).trim() : pl.album, played_at: playedAt });
         plays.sort((a, b) => b.played_at - a.played_at);
       }
       savePlays();
@@ -350,14 +355,31 @@
     if (p === '/api/import/cancel') { importState = { ...importState, running: false, cancelled: true, finished: Date.now() / 1000 }; return jsonResp({ ok: true }); }
     if (p === '/api/import') {
       if (method === 'POST') {
-        const kind = body.source === 'lastfm' ? 'lastfm' : 'listenbrainz';
+        const kind = body.source === 'lastfm' ? 'lastfm' : body.source === 'listenbrainz' ? 'listenbrainz' : '';
+        if (!kind) return jsonResp({ ok: false, error: 'Choose Last.fm or ListenBrainz.' }, 400);
+        const user = String(body.username || '').trim();
+        if (kind === 'lastfm' && (!user || !String(body.api_key || '').trim())) return jsonResp({ ok: false, error: 'A Last.fm username and API key are needed to import history.' }, 400);
+        if (kind === 'listenbrainz' && !user) return jsonResp({ ok: false, error: 'A ListenBrainz username is needed to import history.' }, 400);
+        if (importState.running) return jsonResp({ ok: false, error: 'An import is already running.' }, 409);
         const started = Date.now();
-        importState = { running: true, kind, page: 0, pages: 8, added: 0, scanned: 0, started: started / 1000 };
+        const seen = new Set();
+        const pool = plays.filter(x => { const k = x.artist + '::' + x.track; if (seen.has(k)) return false; seen.add(k); return true; });
+        let nextId = plays.reduce((m, x) => Math.max(m, Number(x.id) || 0), 0) + 1;
+        let cursor = plays.reduce((m, x) => Math.min(m, Number(x.played_at)), Date.now() / 1000);
+        importState = { running: true, kind, page: 0, pages: 6, added: 0, scanned: 0, started: started / 1000 };
         const tick = setInterval(() => {
           if (!importState.running) return clearInterval(tick);
           importState.page += 1;
-          importState.scanned += 200;
-          importState.added += 140;
+          const batch = [];
+          for (let i = 0; i < 40 && pool.length; i++) {
+            const src = pool[(importState.added + i) % pool.length];
+            cursor -= 600 + Math.floor(Math.random() * 7200);
+            batch.push({ ...src, id: nextId++, played_at: Math.floor(cursor), source: kind, clients: {}, created_at: new Date().toISOString() });
+          }
+          plays.push(...batch);
+          savePlays();
+          importState.scanned += 50;
+          importState.added += batch.length;
           if (importState.page >= importState.pages) {
             importState.running = false;
             importState.finished = Date.now() / 1000;
@@ -377,6 +399,7 @@
       const st = JSON.parse(JSON.stringify(SNAP.setup || { sources: {}, clients: {}, discord: {}, values: {}, endpoint: {} }));
       st.endpoint = { url: 'https://your-nowheard.example', token: 'demo-token' };
       st.lastfm_callback = 'https://your-nowheard.example/api/lastfm/callback';
+      st.clients = { ...st.clients, ...state.clients };
       Object.entries(setupSaved).forEach(([k, v]) => {
         if (k === 'discord_rpc_enabled') st.discord.enabled = !!v;
         if (k === 'discord_client_id') st.discord.client_id = v;
@@ -389,6 +412,10 @@
     }
     if (p === '/api/setup/save') {
       Object.assign(setupSaved, body);
+      Object.entries(body).forEach(([k, v]) => {
+        if (k.startsWith('client_') && k.endsWith('_enabled')) state.clients[k.slice(7, -8)] = !!v;
+      });
+      saveState(state);
       return jsonResp({ ok: true });
     }
     if (p === '/api/discord/test') return jsonResp({ ok: true, user: 'demo', mode: 'local' });
@@ -529,7 +556,7 @@
         ],
         clients: [
           { id: 'spotify', name: 'Spotify (Free & Blends)', configured: true, enabled: state.clients.spotify, stat: { status: 'active', detail: 'Streaming full track', delivered_count: 248, failed_count: 0 } },
-          { id: 'lastfm', name: 'Last.fm Scrobbler', configured: true, enabled: state.clients.lastfm, stat: { status: 'idle', detail: 'Disabled', delivered_count: 0, failed_count: 0 } },
+          { id: 'lastfm', name: 'Last.fm Scrobbler', configured: true, enabled: state.clients.lastfm, stat: state.clients.lastfm ? { status: 'active', detail: 'Scrobbled: Chasing Cars', delivered_count: 248, failed_count: 0 } : { status: 'idle', detail: 'Disabled', delivered_count: 248, failed_count: 0 } },
           { id: 'listenbrainz', name: 'ListenBrainz / Koito', configured: true, enabled: state.clients.listenbrainz, stat: { status: 'active', detail: 'Scrobbled: Chasing Cars', delivered_count: 248, failed_count: 0 } },
           { id: 'maloja', name: 'Maloja', configured: true, enabled: state.clients.maloja, stat: { status: 'active', detail: 'Connected', delivered_count: 245, failed_count: state.dlq.length } },
         ],

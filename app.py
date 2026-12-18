@@ -2221,6 +2221,7 @@ def api_setup_state():
             },
             "values": {
                 "lastfm_username": cfg.get("lastfm_username", ""),
+                "lastfm_api_key_set": bool(cfg.get("lastfm_api_key")),
                 "listenbrainz_username": cfg.get("listenbrainz_username", ""),
                 "listenbrainz_url": cfg.get("listenbrainz_url", ""),
                 "plex_url": cfg.get("plex_url", ""),

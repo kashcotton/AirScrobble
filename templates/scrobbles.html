@@ -53,11 +53,12 @@
       </div>
     </div>
     <div class="list !shadow-none bg-fill">
-      <label class="row"><span class="w-16 shrink-0 text-ink-2">Song</span><input id="edit-track" class="flex-1 min-w-0 bg-transparent outline-none" {% if not is_admin %}readonly{% endif %}></label>
-      <label class="row"><span class="w-16 shrink-0 text-ink-2">Artist</span><input id="edit-artist" class="flex-1 min-w-0 bg-transparent outline-none" {% if not is_admin %}readonly{% endif %}></label>
+      <label class="row"><span class="w-16 shrink-0 text-ink-2">Song</span><input id="edit-track" required aria-required="true" aria-describedby="edit-error" class="flex-1 min-w-0 bg-transparent outline-none" {% if not is_admin %}readonly{% endif %}></label>
+      <label class="row"><span class="w-16 shrink-0 text-ink-2">Artist</span><input id="edit-artist" required aria-required="true" aria-describedby="edit-error" class="flex-1 min-w-0 bg-transparent outline-none" {% if not is_admin %}readonly{% endif %}></label>
       <label class="row"><span class="w-16 shrink-0 text-ink-2">Album</span><input id="edit-album" class="flex-1 min-w-0 bg-transparent outline-none" placeholder="Optional" {% if not is_admin %}readonly{% endif %}></label>
       <label class="row"><span class="w-16 shrink-0 text-ink-2">Played</span><input id="edit-time" type="datetime-local" step="1" class="flex-1 min-w-0 bg-transparent outline-none" {% if not is_admin %}readonly{% endif %}></label>
     </div>
+    <p id="edit-error" class="hidden mt-2 px-4 text-[13px] font-medium text-red" role="alert"></p>
     <p class="group-header mt-5">Delivered To</p>
     <div id="edit-clients" class="list !shadow-none bg-fill"></div>
     <p class="group-footer">Edits change your history here. Last.fm and ListenBrainz don't allow editing past scrobbles, so use Resend to send a corrected copy.</p>
@@ -84,9 +85,10 @@
       <button type="button" class="flex-1" data-src="lastfm" aria-pressed="false">Last.fm</button>
     </div>
     <div class="list !shadow-none bg-fill">
-      <label class="row"><span class="w-24 shrink-0 text-ink-2">Username</span><input id="imp-user" class="flex-1 min-w-0 bg-transparent outline-none" autocapitalize="none" spellcheck="false"></label>
+      <label class="row"><span class="w-24 shrink-0 text-ink-2">Username</span><input id="imp-user" required aria-required="true" aria-describedby="imp-error" class="flex-1 min-w-0 bg-transparent outline-none" autocapitalize="none" spellcheck="false"></label>
       <label class="row" id="imp-key-row" hidden><span class="w-24 shrink-0 text-ink-2">API Key</span><input id="imp-key" class="flex-1 min-w-0 bg-transparent outline-none font-mono text-[13px]" autocapitalize="none" spellcheck="false" placeholder="From last.fm/api/account/create"></label>
     </div>
+    <p id="imp-error" class="hidden mt-2 px-4 text-[13px] font-medium text-red" role="alert"></p>
     <p id="imp-hint" class="group-footer">ListenBrainz history is public, so only your username is needed.</p>
     <button type="button" id="imp-start" class="btn-accent w-full !min-h-[48px] mt-5">Start Import</button>
   </div>
@@ -188,6 +190,15 @@ function closeSheets() { document.querySelectorAll('[role=dialog]').forEach((d) 
 document.querySelectorAll('[role=dialog] [data-close]').forEach((b) => b.addEventListener('click', closeSheets));
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheets(); });
 
+function showError(id, msg, fields) {
+  const el = $(id);
+  el.textContent = msg;
+  el.classList.toggle('hidden', !msg);
+  document.querySelectorAll(`[aria-describedby="${id}"]`).forEach((f) => f.removeAttribute('aria-invalid'));
+  (fields || []).forEach((f) => { $(f).setAttribute('aria-invalid', 'true'); });
+  if (fields && fields.length) $(fields[0]).focus();
+}
+
 function openEdit(it) {
   current = it;
   $('edit-art').src = art(it);
@@ -205,14 +216,24 @@ function openEdit(it) {
   }).join('') : '<div class="row text-ink-2 text-[14px]">Only saved here. Connect Last.fm or ListenBrainz to send scrobbles.</div>';
   const resend = $('edit-resend');
   if (resend) resend.disabled = !enabledClients.length;
+  showError('edit-error', '', []);
   openSheet('edit-sheet');
 }
 
 if (isAdmin) {
+  ['edit-track', 'edit-artist', 'edit-time'].forEach((id) => $(id).addEventListener('input', () => showError('edit-error', '', [])));
   $('edit-save').addEventListener('click', async () => {
+    const track = $('edit-track').value.trim();
+    const artist = $('edit-artist').value.trim();
     const ts = Math.floor(new Date($('edit-time').value).getTime() / 1000);
-    const d = await json(`/api/scrobbles/${current.id}`, { method: 'PATCH', body: { track: $('edit-track').value, artist: $('edit-artist').value, album: $('edit-album').value, played_at: ts } });
-    if (d.ok) { toast('Saved'); closeSheets(); load(); } else toast(d.error || 'Couldn’t save.', false);
+    const missing = [!track && 'edit-track', !artist && 'edit-artist', !(ts > 0) && 'edit-time'].filter(Boolean);
+    if (missing.length) {
+      const names = { 'edit-track': 'a song title', 'edit-artist': 'an artist', 'edit-time': 'a time' };
+      showError('edit-error', `Add ${missing.map((m) => names[m]).join(' and ')} before saving.`, missing);
+      return;
+    }
+    const d = await json(`/api/scrobbles/${current.id}`, { method: 'PATCH', body: { track, artist, album: $('edit-album').value.trim(), played_at: ts } });
+    if (d.ok) { toast('Saved'); closeSheets(); load(); } else showError('edit-error', d.error || 'Couldn’t save. Nothing was changed.', []);
   });
   $('edit-delete').addEventListener('click', async () => {
     if (!confirm(`Delete “${current.track}” from your history?`)) return;
@@ -235,20 +256,29 @@ if (isAdmin) {
     document.querySelectorAll('[data-src]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
     $('imp-key-row').hidden = impSource !== 'lastfm';
     $('imp-user').value = prefill[impSource] || '';
+    showError('imp-error', '', []);
     $('imp-hint').textContent = impSource === 'lastfm'
-      ? 'Last.fm needs a free API key to read your full history. Create one at last.fm/api/account/create.'
+      ? 'Reading history from Last.fm needs an API key from an account with Last.fm Pro. No Pro? Import from ListenBrainz instead.'
       : 'ListenBrainz history is public, so only your username is needed.';
   }));
   $('import-open').addEventListener('click', async () => {
     const st = await json('/api/setup/state');
     prefill.lastfm = (st.values || {}).lastfm_username || '';
     prefill.listenbrainz = (st.values || {}).listenbrainz_username || '';
+    prefill.keySet = !!(st.values || {}).lastfm_api_key_set;
+    $('imp-key').placeholder = prefill.keySet ? 'Saved' : 'Last.fm Pro API key';
+    showError('imp-error', '', []);
     $('imp-user').value = prefill[impSource] || '';
     openSheet('import-sheet');
   });
+  ['imp-user', 'imp-key'].forEach((id) => $(id).addEventListener('input', () => showError('imp-error', '', [])));
   $('imp-start').addEventListener('click', async () => {
-    const d = await json('/api/import', { method: 'POST', body: { source: impSource, username: $('imp-user').value.trim(), api_key: $('imp-key').value.trim() } });
-    if (!d.ok) { toast(d.error || 'Couldn’t start the import.', false); return; }
+    const user = $('imp-user').value.trim();
+    const key = $('imp-key').value.trim();
+    if (!user) { showError('imp-error', 'Enter your username first.', ['imp-user']); return; }
+    if (impSource === 'lastfm' && !key && !prefill.keySet) { showError('imp-error', 'Enter your Last.fm API key first.', ['imp-key']); return; }
+    const d = await json('/api/import', { method: 'POST', body: { source: impSource, username: user, api_key: key } });
+    if (!d.ok) { showError('imp-error', d.error || 'Couldn’t start the import.', []); return; }
     closeSheets();
     pollImport();
   });

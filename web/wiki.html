@@ -64,6 +64,7 @@
         <a href="#deployment" class="toc-link">Deployment &amp; Proxies</a>
         <a href="#sources" class="toc-link">Inbound Sources</a>
         <a href="#clients" class="toc-link">Outbound Clients &amp; Matching</a>
+        <a href="#spotify-cookie" class="toc-link">Connect Spotify</a>
         <a href="#pipeline" class="toc-link">Transformers &amp; DLQ</a>
         <a href="#discord" class="toc-link">Discord Rich Presence</a>
         <a href="#badge-api" class="toc-link">Live Badge &amp; REST API</a>
@@ -260,6 +261,36 @@ docker compose up -d --build</pre>
             <li><strong class="text-ink">Ranking:</strong> Every candidate is scored on title, artists, length, album, and version, so live, remix, sped-up, karaoke, and cover versions are only chosen when that's what you played.</li>
           </ol>
         </div>
+      </section>
+
+      <section id="spotify-cookie" class="wiki-section surface p-6 sm:p-8 space-y-5">
+        <h2 class="large-title">Connect Spotify (sp_dc cookie)</h2>
+        <p class="text-sm text-ink-2 leading-relaxed">Spotify mirroring signs in to the Spotify web player with your <code class="text-ink">sp_dc</code> cookie. A free account works. It takes about a minute, and you need a computer, not a phone.</p>
+        <div class="space-y-2">
+          <h3 class="text-sm font-semibold text-ink">Chrome, Edge, Brave or Arc</h3>
+          <ol class="list-decimal list-inside space-y-1 text-sm text-ink-2 leading-relaxed">
+            <li>Open <a class="text-accent" href="https://open.spotify.com" target="_blank" rel="noopener">open.spotify.com</a> and sign in.</li>
+            <li>Press <kbd class="text-ink">F12</kbd> (on a Mac, <kbd class="text-ink">⌥⌘I</kbd>) to open Developer Tools.</li>
+            <li>Click the <strong class="text-ink">Application</strong> tab. If you can't see it, click <strong class="text-ink">»</strong> to show more tabs.</li>
+            <li>In the left sidebar, open <strong class="text-ink">Cookies</strong> and click <code class="text-ink">https://open.spotify.com</code>.</li>
+            <li>Find the row named <code class="text-ink">sp_dc</code>, double-click its <strong class="text-ink">Value</strong>, and copy it.</li>
+          </ol>
+        </div>
+        <div class="space-y-2">
+          <h3 class="text-sm font-semibold text-ink">Firefox</h3>
+          <ol class="list-decimal list-inside space-y-1 text-sm text-ink-2 leading-relaxed">
+            <li>Sign in at open.spotify.com, then press <kbd class="text-ink">F12</kbd> (<kbd class="text-ink">⌥⌘I</kbd> on a Mac).</li>
+            <li>Open the <strong class="text-ink">Storage</strong> tab, then <strong class="text-ink">Cookies → https://open.spotify.com</strong>, and copy the value of <code class="text-ink">sp_dc</code>.</li>
+          </ol>
+        </div>
+        <div class="space-y-2">
+          <h3 class="text-sm font-semibold text-ink">Safari</h3>
+          <ol class="list-decimal list-inside space-y-1 text-sm text-ink-2 leading-relaxed">
+            <li>Turn on <strong class="text-ink">Settings → Advanced → Show features for web developers</strong>.</li>
+            <li>Sign in at open.spotify.com, press <kbd class="text-ink">⌥⌘I</kbd>, open <strong class="text-ink">Storage → Cookies</strong>, and copy the value of <code class="text-ink">sp_dc</code>.</li>
+          </ol>
+        </div>
+        <p class="text-sm text-ink-2 leading-relaxed">Paste it into <strong class="text-ink">Setup Guide → Where should scrobbles go → Spotify Mirror</strong>, or into <strong class="text-ink">Settings</strong>. It works like a password: anyone who has it can use your Spotify account. Nowheard encrypts it with AES-256-GCM and keeps it only in its database on your server. It's only ever sent to Spotify. Signing out of Spotify everywhere ends the session, and Nowheard will then ask you for a new cookie.</p>
       </section>
 
       <section id="pipeline" class="wiki-section surface p-6 sm:p-8 space-y-5">

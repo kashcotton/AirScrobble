@@ -473,3 +473,10 @@
     scroll-behavior: auto !important;
   }
 }
+
+.row:has(> input[aria-invalid="true"]) {
+  box-shadow: inset 3px 0 0 rgb(var(--red));
+}
+.row:has(> input[aria-invalid="true"]) > span:first-child {
+  color: rgb(var(--red));
+}

@@ -9,6 +9,9 @@
   A self-hosted scrobbler for Apple Music, Plex, Jellyfin, Navidrome, and your browser. It sends your plays to Last.fm, ListenBrainz, and Maloja, shows them on Discord, and keeps your Spotify Blends, Instagram, and Tunesimo up to date without Spotify Premium.
 </p>
 
+> [!NOTE]
+> **Last.fm Pro:** sending scrobbles *to* Last.fm is free with any account. Reading your plays *from* Last.fm (using it as a source, or importing history) needs an API key from an account with Last.fm Pro, which is a Last.fm rule. Without Pro, use ListenBrainz. It's free both ways.
+
 <p align="center">
   <a href="https://nowheard.pages.dev/demo">Live Demo</a> ·
   <a href="https://nowheard.pages.dev">Auth Portal</a> ·

@@ -50,3 +50,21 @@ curl -X POST https://your-nowheard-url/api/scrobble \
 | **Last.fm (API 2.0)** | Official `track.scrobble` with 1-click OAuth and three layers of anti-duplicate and anti-loop protection. |
 | **ListenBrainz / Koito** | Submits plays via `submit-listens` to ListenBrainz or your custom `LISTENBRAINZ_URL`. |
 | **Maloja** | Native `/apis/mlj_1/newscrobble` integration using your Maloja server URL and API key. |
+
+## Connect Spotify (sp_dc cookie)
+
+Spotify mirroring signs in to the Spotify web player with your `sp_dc` cookie. A free account works. You need a computer, not a phone.
+
+**Chrome, Edge, Brave or Arc**
+
+1. Open [open.spotify.com](https://open.spotify.com) and sign in.
+2. Press `F12` (`⌥⌘I` on a Mac) to open Developer Tools.
+3. Click the **Application** tab (click **»** if you can't see it).
+4. In the sidebar, open **Cookies** and click `https://open.spotify.com`.
+5. Find `sp_dc`, double-click its **Value**, and copy it.
+
+**Firefox:** press `F12`, open **Storage → Cookies → https://open.spotify.com**, and copy `sp_dc`.
+
+**Safari:** turn on **Settings → Advanced → Show features for web developers**, press `⌥⌘I`, open **Storage → Cookies**, and copy `sp_dc`.
+
+Paste it into **Setup Guide → Where should scrobbles go → Spotify Mirror**, or into **Settings**. Treat it like a password. Nowheard encrypts it with AES-256-GCM and keeps it only in its database on your server. It's only ever sent to Spotify. Signing out of Spotify everywhere ends the session, and Nowheard will then ask you for a new cookie.
