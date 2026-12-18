@@ -1,7 +1,7 @@
 (() => {
   const realFetch = window.fetch.bind(window);
-  const DEMO_KEY = 'airscrobble_demo_state_v1';
-  const AUTH_KEY = 'airscrobble_demo_authed';
+  const DEMO_KEY = 'nowheard_demo_state_v1';
+  const AUTH_KEY = 'nowheard_demo_authed';
   const FALLBACK_ART = '/apple-touch-icon.png';
 
   const isLoginPage = location.pathname.endsWith('/login') || location.pathname.endsWith('/login.html');
@@ -64,19 +64,19 @@
         button1_label: 'Listen on Apple Music',
         button1_platform: 'apple_music',
         button2_enabled: true,
-        button2_label: 'AirScrobble on GitHub',
-        button2_url: 'https://github.com/kashcotton/AirScrobble',
-        presence_url: 'https://airscrobble.pages.dev/demo/api/discord/presence?token=demo',
+        button2_label: 'Nowheard on GitHub',
+        button2_url: 'https://github.com/kashcotton/Nowheard',
+        presence_url: 'https://nowheard.pages.dev/demo/api/discord/presence?token=demo',
       },
       users: [
         { id: 1, username: 'demo', role: 'admin', created_at: nowIso, last_login: nowIso },
         { id: 2, username: 'alex', role: 'user', created_at: nowIso, last_login: nowIso },
       ],
       logs: [
-        { time: '22:01:02', level: 'INFO', logger: 'airscrobble', message: 'Starting AirScrobble worker (AES-256-GCM active, low-RAM profile)' },
-        { time: '22:01:03', level: 'INFO', logger: 'airscrobble.spotify', message: 'Loaded Chromium extensions: /app/extensions/ubol' },
-        { time: '22:01:05', level: 'INFO', logger: 'airscrobble.spotify', message: 'Matched via Songlink: Chasing Cars — Snow Patrol (5hnyJvgoWiQUYZttV4wXy6)' },
-        { time: '22:01:06', level: 'INFO', logger: 'airscrobble.pipeline', message: 'Scrobbled to listenbrainz & maloja: Chasing Cars — Snow Patrol' },
+        { time: '22:01:02', level: 'INFO', logger: 'nowheard', message: 'Starting Nowheard worker (AES-256-GCM active, low-RAM profile)' },
+        { time: '22:01:03', level: 'INFO', logger: 'nowheard.spotify', message: 'Loaded Chromium extensions: /app/extensions/ubol' },
+        { time: '22:01:05', level: 'INFO', logger: 'nowheard.spotify', message: 'Matched on Spotify via Deezer ISRC: Chasing Cars — Snow Patrol → 5hnyJvgoWiQUYZttV4wXy6 (score 1.00)' },
+        { time: '22:01:06', level: 'INFO', logger: 'nowheard.pipeline', message: 'Scrobbled to listenbrainz & maloja: Chasing Cars — Snow Patrol' },
       ],
     };
   }
@@ -99,7 +99,7 @@
 
   function addLog(level, message) {
     const t = new Date().toTimeString().slice(0, 8);
-    state.logs.push({ time: t, level, logger: 'airscrobble', message });
+    state.logs.push({ time: t, level, logger: 'nowheard', message });
     if (state.logs.length > 100) state.logs.shift();
     saveState(state);
   }
@@ -227,6 +227,48 @@
     emitStatusEvent();
   }, 1000);
 
+  const SNAP = (() => {
+    try {
+      const x = new XMLHttpRequest();
+      x.open('GET', '/demo/data.json', false);
+      x.send();
+      return JSON.parse(x.responseText);
+    } catch (_) {
+      return {};
+    }
+  })();
+  const SHIFT = SNAP.generated_at ? Math.floor(Date.now() / 1000) - SNAP.generated_at : 0;
+  const shiftPlay = (pl) => ({ ...pl, played_at: Number(pl.played_at) + SHIFT });
+  const PLAYS_KEY = 'nowheard_demo_plays_v1';
+  let plays = (() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(PLAYS_KEY) || 'null');
+      if (saved) return saved;
+    } catch (_) {}
+    return ((SNAP.scrobbles && SNAP.scrobbles.items) || []).map(shiftPlay);
+  })();
+  const savePlays = () => { try { sessionStorage.setItem(PLAYS_KEY, JSON.stringify(plays)); } catch (_) {} };
+  const ART = {};
+  ((SNAP.scrobbles && SNAP.scrobbles.items) || []).forEach(x => { if (x.artwork) ART[(x.artist + '::' + x.track).toLowerCase()] = x.artwork; });
+  if (window.NH) {
+    const baseArt = window.NH.art;
+    window.NH.art = (item, size) => (item && item.artwork) || ART[((item && item.artist) + '::' + (item && item.track)).toLowerCase()] || (item ? FALLBACK_ART : baseArt(item, size));
+  }
+  let importState = { running: false };
+  const setupSaved = {};
+
+  function demoNow() {
+    const cur = currentTrack();
+    return {
+      listening: state.paused ? null : {
+        track: cur.track, artist: cur.artist, album: cur.album, artwork: cur.artwork === FALLBACK_ART ? '' : cur.artwork,
+        source: cur.source, duration: cur.dur, position: state.elapsed, playing: true,
+        started_at: Math.floor(Date.now() / 1000) - state.elapsed,
+      },
+      discord: { enabled: true, has_client_id: true, connected: true, error: '', user: 'demo' },
+    };
+  }
+
   function jsonResp(obj, status = 200) {
     return new Response(JSON.stringify(obj), {
       status,
@@ -274,6 +316,80 @@
     }
     const p = u.pathname;
 
+    if (p === '/api/now') return jsonResp(demoNow());
+    if (p === '/api/summary') {
+      const base = SNAP.summary || {};
+      return jsonResp({ ...base, total: (base.total || 0) - ((SNAP.scrobbles && SNAP.scrobbles.items) || []).length + plays.length, recent: plays.slice(0, 12) });
+    }
+    if (p === '/api/scrobbles') {
+      const limit = Number(u.searchParams.get('limit') || 100);
+      const offset = Number(u.searchParams.get('offset') || 0);
+      return jsonResp({ items: plays.slice(offset, offset + limit), total: plays.length, active: [] });
+    }
+    if (p === '/api/scrobbles/search') {
+      const q = (u.searchParams.get('q') || '').toLowerCase().trim();
+      const limit = Number(u.searchParams.get('limit') || 50);
+      const offset = Number(u.searchParams.get('offset') || 0);
+      const hit = q ? plays.filter(x => (x.track + ' ' + x.artist + ' ' + (x.album || '')).toLowerCase().includes(q)) : plays;
+      return jsonResp({ items: hit.slice(offset, offset + limit), total: hit.length, clients: (SNAP.summary && SNAP.summary.clients) || ['lastfm', 'listenbrainz'] });
+    }
+    if (/^\/api\/scrobbles\/\d+\/resend$/.test(p)) return jsonResp({ ok: true, results: { lastfm: 'scrobbled', listenbrainz: 'scrobbled' } });
+    if (/^\/api\/scrobbles\/\d+$/.test(p)) {
+      const id = Number(p.split('/').pop());
+      if (method === 'DELETE') plays = plays.filter(x => x.id !== id);
+      if (method === 'PATCH') {
+        const pl = plays.find(x => x.id === id);
+        if (pl) Object.assign(pl, { track: body.track || pl.track, artist: body.artist || pl.artist, album: body.album != null ? body.album : pl.album, played_at: Number(body.played_at) || pl.played_at });
+        plays.sort((a, b) => b.played_at - a.played_at);
+      }
+      savePlays();
+      return jsonResp({ ok: true });
+    }
+    if (p === '/api/import/cancel') { importState = { ...importState, running: false, cancelled: true, finished: Date.now() / 1000 }; return jsonResp({ ok: true }); }
+    if (p === '/api/import') {
+      if (method === 'POST') {
+        const kind = body.source === 'lastfm' ? 'lastfm' : 'listenbrainz';
+        const started = Date.now();
+        importState = { running: true, kind, page: 0, pages: 8, added: 0, scanned: 0, started: started / 1000 };
+        const tick = setInterval(() => {
+          if (!importState.running) return clearInterval(tick);
+          importState.page += 1;
+          importState.scanned += 200;
+          importState.added += 140;
+          if (importState.page >= importState.pages) {
+            importState.running = false;
+            importState.finished = Date.now() / 1000;
+            clearInterval(tick);
+          }
+        }, 700);
+        return jsonResp({ ok: true, status: importState });
+      }
+      return jsonResp(importState);
+    }
+    if (p === '/api/replay') {
+      const per = u.searchParams.get('period') || '30d';
+      return jsonResp(SNAP['replay_' + per] || SNAP.replay_30d || {});
+    }
+    if (p === '/api/setup/state') {
+      const st = JSON.parse(JSON.stringify(SNAP.setup || { sources: {}, clients: {}, discord: {}, values: {}, endpoint: {} }));
+      st.endpoint = { url: 'https://your-nowheard.example', token: 'demo-token' };
+      st.lastfm_callback = 'https://your-nowheard.example/api/lastfm/callback';
+      Object.entries(setupSaved).forEach(([k, v]) => {
+        if (k === 'discord_rpc_enabled') st.discord.enabled = !!v;
+        if (k === 'discord_client_id') st.discord.client_id = v;
+        if (k.startsWith('client_') && k.endsWith('_enabled')) st.clients[k.slice(7, -8)] = !!v;
+        if (k.endsWith('_enabled') && st.sources[k.slice(0, -8)] !== undefined) st.sources[k.slice(0, -8)] = !!v;
+        if (k === 'apple_user_token') st.sources.apple_music = true;
+      });
+      st.discord.has_default = true;
+      return jsonResp(st);
+    }
+    if (p === '/api/setup/save') {
+      Object.assign(setupSaved, body);
+      return jsonResp({ ok: true });
+    }
+    if (p === '/api/discord/test') return jsonResp({ ok: true, user: 'demo', mode: 'local' });
+    if (p === '/api/lastfm/auth-url') return jsonResp({ ok: false, error: 'Last.fm sign-in is disabled in the demo.' });
     if (p === '/api/status') return jsonResp(buildStatus());
     if (p === '/api/queue') return jsonResp({ items: state.queue });
     if (p === '/api/queue/clear' && method === 'POST') {
@@ -421,10 +537,10 @@
           maloja_url: 'http://100.64.0.1:42010', maloja_enabled: true, has_maloja_key: true,
         },
         webhooks: {
-          plex: 'https://your-airscrobble/api/webhook/plex?token=demo-token',
-          jellyfin: 'https://your-airscrobble/api/webhook/jellyfin?token=demo-token',
-          webscrobbler: 'https://your-airscrobble/api/webhook/webscrobbler?token=demo-token',
-          generic: 'https://your-airscrobble/api/scrobble?token=demo-token',
+          plex: 'https://your-nowheard.example/api/webhook/plex?token=demo-token',
+          jellyfin: 'https://your-nowheard.example/api/webhook/jellyfin?token=demo-token',
+          webscrobbler: 'https://your-nowheard.example/api/webhook/webscrobbler?token=demo-token',
+          generic: 'https://your-nowheard.example/api/scrobble?token=demo-token',
         },
         presets: state.presets,
         transformers: state.transformers,
@@ -529,22 +645,34 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     const bar = document.createElement('div');
-    bar.className = 'w-full bg-[#111113] border-b border-white/[0.08] px-4 py-1.5 text-xs text-[#D1D1D6] flex flex-wrap items-center justify-between gap-2';
+    bar.className = 'material border-b border-sep px-4 py-2 text-[13px] text-ink-2 flex flex-wrap items-center justify-between gap-2 sticky top-0 z-50';
     bar.innerHTML =
-      '<div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-[#30D158]"></span><span><strong class="text-[#F5F5F7]">AirScrobble Live Demo</strong> — Exact app running in your browser</span></div>' +
-      '<div class="flex items-center gap-4"><a href="/" class="text-[#A1A1A6] hover:text-[#F5F5F7]">Back to website</a><a href="/#deploy" class="text-[#F33809] font-semibold hover:underline">Deploy Your Own &rarr;</a></div>';
+      '<div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-green"></span><span><strong class="text-ink">Nowheard Demo</strong> · the real app, running in your browser</span></div>' +
+      '<div class="flex items-center gap-4"><a href="/" class="hover:text-ink">Back to website</a><a href="/#deploy" class="text-accent font-semibold">Get Nowheard</a></div>';
     document.body.insertBefore(bar, document.body.firstChild);
+
+    const fixLinks = (root) => {
+      root.querySelectorAll('a[href^="/"]').forEach(a => {
+        const h = a.getAttribute('href');
+        if (h.startsWith('/demo') || h.startsWith('/api/') || /\.(css|js|svg|png|json)$/.test(h)) return;
+        if (h === '/' && a.closest('[data-demo-bar]')) return;
+        a.setAttribute('href', '/demo' + (h === '/' ? '/' : h));
+      });
+    };
+    bar.setAttribute('data-demo-bar', '');
+    fixLinks(document.querySelector('main') || document.body);
+    new MutationObserver(() => fixLinks(document.querySelector('main') || document.body)).observe(document.body, { childList: true, subtree: true });
 
     if (isLoginPage) {
       const form = document.querySelector('form');
       const uIn = document.getElementById('username');
       const pIn = document.getElementById('password');
       if (uIn && !uIn.value) uIn.value = 'demo';
-      if (pIn && !pIn.value) pIn.value = 'airscrobble';
+      if (pIn && !pIn.value) pIn.value = 'nowheard';
       if (form) {
         const hint = document.createElement('div');
-        hint.className = 'mt-5 pt-4 border-t border-white/[0.08] text-xs text-[#A1A1A6] flex items-center justify-between gap-2';
-        hint.innerHTML = '<span>Demo: <code class="text-[#F5F5F7]">demo</code> / <code class="text-[#F5F5F7]">airscrobble</code></span><button type="button" id="demoFastLogin" class="text-[#F33809] font-semibold hover:underline">Instant Login</button>';
+        hint.className = 'mt-5 text-[13px] text-ink-2 flex items-center justify-between gap-2';
+        hint.innerHTML = '<span>Demo: <code class="text-ink">demo</code> / <code class="text-ink">nowheard</code></span><button type="button" id="demoFastLogin" class="text-accent font-semibold">Instant Sign In</button>';
         form.parentElement.appendChild(hint);
         document.getElementById('demoFastLogin').addEventListener('click', () => {
           sessionStorage.setItem(AUTH_KEY, '1');
@@ -552,11 +680,11 @@
         });
         form.addEventListener('submit', (e) => {
           e.preventDefault();
-          if (uIn.value.trim() === 'demo' && pIn.value === 'airscrobble') {
+          if (uIn.value.trim() === 'demo' && pIn.value === 'nowheard') {
             sessionStorage.setItem(AUTH_KEY, '1');
             location.href = '/demo/';
           } else {
-            alert('Use demo credentials: username "demo" and password "airscrobble".');
+            alert('Use demo credentials: username "demo" and password "nowheard".');
           }
         });
       }

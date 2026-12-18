@@ -8,3 +8,4 @@ browser_data
 spotify_config
 local_files
 __pycache__
+node_modules

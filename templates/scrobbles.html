@@ -1,0 +1,285 @@
+{% extends "base.html" %}
+{% block title %}Scrobbles — {{ app_name }}{% endblock %}
+
+{% block content %}
+{% set is_admin = current_user and current_user.role == 'admin' %}
+<div class="space-y-6">
+  <header class="flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <h1 class="large-title">Scrobbles</h1>
+      <p id="subtitle" class="subhead mt-1 tabular">&nbsp;</p>
+    </div>
+    {% if is_admin %}
+    <button type="button" id="import-open" class="btn-tinted">Import History</button>
+    {% endif %}
+  </header>
+
+  <div id="import-banner" class="card p-4 hidden" role="status">
+    <div class="flex items-center justify-between gap-3">
+      <div class="min-w-0">
+        <p id="import-title" class="font-semibold">Importing…</p>
+        <p id="import-detail" class="text-[13px] text-ink-2 tabular"></p>
+      </div>
+      <button type="button" id="import-cancel" class="btn-secondary shrink-0">Stop</button>
+    </div>
+    <div class="progress mt-3"><span id="import-bar" class="!bg-accent" style="width: 0%"></span></div>
+  </div>
+
+  <label class="relative block">
+    <span class="sr-only">Search scrobbles</span>
+    <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/></svg>
+    <input id="search" type="search" class="field !pl-9" placeholder="Search songs, artists, and albums" autocomplete="off">
+  </label>
+
+  <div id="groups" class="space-y-6" aria-live="polite"></div>
+  <div class="flex justify-center">
+    <button type="button" id="more" class="btn-secondary hidden">Show More</button>
+  </div>
+</div>
+
+<div id="edit-sheet" class="fixed inset-0 z-50 hidden" role="dialog" aria-modal="true" aria-labelledby="edit-title">
+  <div class="absolute inset-0 bg-black/40" data-close></div>
+  <div class="absolute inset-x-0 bottom-0 sm:inset-auto sm:left-1/2 sm:top-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 w-full sm:w-[460px] sheet rounded-b-none sm:rounded-[16px] p-5 pb-8 sm:pb-5 max-h-[90vh] overflow-y-auto">
+    <div class="flex items-center justify-between mb-4">
+      <button type="button" class="btn-plain" data-close>Cancel</button>
+      <h2 id="edit-title" class="text-[17px] font-semibold">Scrobble</h2>
+      <button type="button" id="edit-save" class="btn-plain font-semibold" {% if not is_admin %}disabled{% endif %}>Save</button>
+    </div>
+    <div class="flex items-center gap-4 mb-5">
+      <img id="edit-art" src="" alt="" class="artwork w-16 h-16">
+      <div class="min-w-0">
+        <p id="edit-source" class="text-[13px] text-ink-2"></p>
+        <p id="edit-when" class="text-[13px] text-ink-3"></p>
+      </div>
+    </div>
+    <div class="list !shadow-none bg-fill">
+      <label class="row"><span class="w-16 shrink-0 text-ink-2">Song</span><input id="edit-track" class="flex-1 min-w-0 bg-transparent outline-none" {% if not is_admin %}readonly{% endif %}></label>
+      <label class="row"><span class="w-16 shrink-0 text-ink-2">Artist</span><input id="edit-artist" class="flex-1 min-w-0 bg-transparent outline-none" {% if not is_admin %}readonly{% endif %}></label>
+      <label class="row"><span class="w-16 shrink-0 text-ink-2">Album</span><input id="edit-album" class="flex-1 min-w-0 bg-transparent outline-none" placeholder="Optional" {% if not is_admin %}readonly{% endif %}></label>
+      <label class="row"><span class="w-16 shrink-0 text-ink-2">Played</span><input id="edit-time" type="datetime-local" step="1" class="flex-1 min-w-0 bg-transparent outline-none" {% if not is_admin %}readonly{% endif %}></label>
+    </div>
+    <p class="group-header mt-5">Delivered To</p>
+    <div id="edit-clients" class="list !shadow-none bg-fill"></div>
+    <p class="group-footer">Edits change your history here. Last.fm and ListenBrainz don't allow editing past scrobbles, so use Resend to send a corrected copy.</p>
+    {% if is_admin %}
+    <div class="grid grid-cols-2 gap-3 mt-5">
+      <button type="button" id="edit-resend" class="btn-tinted !min-h-[44px]">Resend</button>
+      <button type="button" id="edit-delete" class="btn-secondary !min-h-[44px] !text-red">Delete</button>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<div id="import-sheet" class="fixed inset-0 z-50 hidden" role="dialog" aria-modal="true" aria-labelledby="import-heading">
+  <div class="absolute inset-0 bg-black/40" data-close></div>
+  <div class="absolute inset-x-0 bottom-0 sm:inset-auto sm:left-1/2 sm:top-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 w-full sm:w-[460px] sheet rounded-b-none sm:rounded-[16px] p-5 pb-8 sm:pb-5">
+    <div class="flex items-center justify-between mb-2">
+      <button type="button" class="btn-plain" data-close>Cancel</button>
+      <h2 id="import-heading" class="text-[17px] font-semibold">Import History</h2>
+      <span class="w-14"></span>
+    </div>
+    <p class="text-[14px] text-ink-2 mb-5">Bring in every scrobble you already have so Replay and Insights go back years. Nothing is sent anywhere, and duplicates are skipped.</p>
+    <div class="segmented w-full mb-4" role="group" aria-label="Import from">
+      <button type="button" class="flex-1" data-src="listenbrainz" aria-pressed="true">ListenBrainz</button>
+      <button type="button" class="flex-1" data-src="lastfm" aria-pressed="false">Last.fm</button>
+    </div>
+    <div class="list !shadow-none bg-fill">
+      <label class="row"><span class="w-24 shrink-0 text-ink-2">Username</span><input id="imp-user" class="flex-1 min-w-0 bg-transparent outline-none" autocapitalize="none" spellcheck="false"></label>
+      <label class="row" id="imp-key-row" hidden><span class="w-24 shrink-0 text-ink-2">API Key</span><input id="imp-key" class="flex-1 min-w-0 bg-transparent outline-none font-mono text-[13px]" autocapitalize="none" spellcheck="false" placeholder="From last.fm/api/account/create"></label>
+    </div>
+    <p id="imp-hint" class="group-footer">ListenBrainz history is public, so only your username is needed.</p>
+    <button type="button" id="imp-start" class="btn-accent w-full !min-h-[48px] mt-5">Start Import</button>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const { esc, art, sourceName, ago, number, json, toast } = NH;
+const isAdmin = {{ 'true' if is_admin else 'false' }};
+const CLIENT_NAMES = { lastfm: 'Last.fm', listenbrainz: 'ListenBrainz', maloja: 'Maloja' };
+const STATUS_TEXT = { scrobbled: ['Scrobbled', 'text-green'], duplicate: ['Already there', 'text-ink-3'], queued: ['Retrying', 'text-orange'], failed: ['Rejected', 'text-red'] };
+let items = [];
+let total = 0;
+let enabledClients = [];
+let query = new URLSearchParams(location.search).get('q') || '';
+let current = null;
+$('search').value = query;
+
+function dayLabel(ts) {
+  const d = new Date(ts * 1000);
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const diff = Math.round((today - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000);
+  if (diff === 0) return 'Today';
+  if (diff === 1) return 'Yesterday';
+  return d.toLocaleDateString(undefined, { weekday: diff < 7 ? 'long' : undefined, month: 'long', day: 'numeric', year: d.getFullYear() === today.getFullYear() ? undefined : 'numeric' });
+}
+
+function dots(it) {
+  return Object.entries(it.clients || {}).map(([c, st]) => {
+    const color = (STATUS_TEXT[st] || ['', 'text-ink-3'])[1];
+    return `<span class="${color}" title="${esc(CLIENT_NAMES[c] || c)}: ${esc((STATUS_TEXT[st] || [st])[0])}">●</span>`;
+  }).join('');
+}
+
+function render() {
+  const el = $('groups');
+  $('subtitle').textContent = query ? `${number(total)} result${total === 1 ? '' : 's'}` : `${number(total)} scrobbles`;
+  if (!items.length) {
+    el.innerHTML = `<div class="card p-10 text-center"><p class="font-semibold">${query ? 'No Results' : 'No Scrobbles Yet'}</p><p class="text-[14px] text-ink-2 mt-1">${query ? 'Try a different search.' : 'Play something, or import your history from Last.fm or ListenBrainz.'}</p></div>`;
+    $('more').classList.add('hidden');
+    return;
+  }
+  const groups = [];
+  items.forEach((it) => {
+    const label = dayLabel(it.played_at);
+    if (!groups.length || groups[groups.length - 1].label !== label) groups.push({ label, rows: [] });
+    groups[groups.length - 1].rows.push(it);
+  });
+  el.innerHTML = groups.map((g) => `
+    <section>
+      <h2 class="group-header">${esc(g.label)}</h2>
+      <div class="list">${g.rows.map((it) => `
+        <button type="button" class="row w-full text-left" data-id="${it.id}">
+          <img src="${esc(art(it))}" alt="" loading="lazy" class="artwork w-11 h-11 rounded-[6px]">
+          <span class="flex-1 min-w-0">
+            <span class="block font-medium truncate">${esc(it.track)}</span>
+            <span class="block text-[13px] text-ink-2 truncate">${esc(it.artist)}${it.album ? ' — ' + esc(it.album) : ''}</span>
+          </span>
+          <span class="text-right shrink-0">
+            <span class="block text-[13px] text-ink-3 tabular">${new Date(it.played_at * 1000).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span>
+            <span class="block text-[10px] tracking-[2px]">${dots(it)}</span>
+          </span>
+          <span class="chevron"></span>
+        </button>`).join('')}
+      </div>
+    </section>`).join('');
+  el.querySelectorAll('[data-id]').forEach((b) => b.addEventListener('click', () => openEdit(items.find((i) => String(i.id) === b.dataset.id))));
+  $('more').classList.toggle('hidden', items.length >= total);
+}
+
+async function load(append = false) {
+  const params = new URLSearchParams({ q: query, limit: 60, offset: append ? items.length : 0 });
+  const d = await json('/api/scrobbles/search?' + params);
+  items = append ? items.concat(d.items || []) : (d.items || []);
+  total = d.total || 0;
+  enabledClients = d.clients || [];
+  render();
+}
+
+let searchTimer = null;
+$('search').addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    query = $('search').value.trim();
+    history.replaceState(null, '', query ? '?q=' + encodeURIComponent(query) : location.pathname);
+    load();
+  }, 220);
+});
+$('more').addEventListener('click', () => load(true));
+
+function toLocalInput(ts) {
+  const d = new Date(ts * 1000);
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
+function openSheet(id) { $(id).classList.remove('hidden'); }
+function closeSheets() { document.querySelectorAll('[role=dialog]').forEach((d) => d.classList.add('hidden')); }
+document.querySelectorAll('[role=dialog] [data-close]').forEach((b) => b.addEventListener('click', closeSheets));
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheets(); });
+
+function openEdit(it) {
+  current = it;
+  $('edit-art').src = art(it);
+  $('edit-track').value = it.track;
+  $('edit-artist').value = it.artist;
+  $('edit-album').value = it.album || '';
+  $('edit-time').value = toLocalInput(it.played_at);
+  $('edit-source').textContent = 'From ' + sourceName(it.source);
+  $('edit-when').textContent = new Date(it.played_at * 1000).toLocaleString(undefined, { dateStyle: 'full', timeStyle: 'short' });
+  const names = Array.from(new Set(Object.keys(it.clients || {}).concat(enabledClients)));
+  $('edit-clients').innerHTML = names.length ? names.map((c) => {
+    const st = (it.clients || {})[c];
+    const [txt, color] = st ? (STATUS_TEXT[st] || [st, 'text-ink-3']) : ['Not sent', 'text-ink-3'];
+    return `<div class="row"><span class="flex-1">${esc(CLIENT_NAMES[c] || c)}</span><span class="text-[14px] font-medium ${color}">${esc(txt)}</span></div>`;
+  }).join('') : '<div class="row text-ink-2 text-[14px]">Only saved here. Connect Last.fm or ListenBrainz to send scrobbles.</div>';
+  const resend = $('edit-resend');
+  if (resend) resend.disabled = !enabledClients.length;
+  openSheet('edit-sheet');
+}
+
+if (isAdmin) {
+  $('edit-save').addEventListener('click', async () => {
+    const ts = Math.floor(new Date($('edit-time').value).getTime() / 1000);
+    const d = await json(`/api/scrobbles/${current.id}`, { method: 'PATCH', body: { track: $('edit-track').value, artist: $('edit-artist').value, album: $('edit-album').value, played_at: ts } });
+    if (d.ok) { toast('Saved'); closeSheets(); load(); } else toast(d.error || 'Couldn’t save.', false);
+  });
+  $('edit-delete').addEventListener('click', async () => {
+    if (!confirm(`Delete “${current.track}” from your history?`)) return;
+    const d = await json(`/api/scrobbles/${current.id}`, { method: 'DELETE' });
+    if (d.ok) { toast('Deleted'); closeSheets(); load(); } else toast('Couldn’t delete.', false);
+  });
+  $('edit-resend').addEventListener('click', async () => {
+    const d = await json(`/api/scrobbles/${current.id}/resend`, { method: 'POST', body: {} });
+    if (d.ok) {
+      const summary = Object.entries(d.clients || {}).map(([c, s]) => `${CLIENT_NAMES[c] || c}: ${(STATUS_TEXT[s] || [s])[0]}`).join(', ');
+      toast(summary || 'Sent');
+      closeSheets(); load();
+    } else toast(d.error || 'Couldn’t resend.', false);
+  });
+
+  let impSource = 'listenbrainz';
+  const prefill = {};
+  document.querySelectorAll('[data-src]').forEach((b) => b.addEventListener('click', () => {
+    impSource = b.dataset.src;
+    document.querySelectorAll('[data-src]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    $('imp-key-row').hidden = impSource !== 'lastfm';
+    $('imp-user').value = prefill[impSource] || '';
+    $('imp-hint').textContent = impSource === 'lastfm'
+      ? 'Last.fm needs a free API key to read your full history. Create one at last.fm/api/account/create.'
+      : 'ListenBrainz history is public, so only your username is needed.';
+  }));
+  $('import-open').addEventListener('click', async () => {
+    const st = await json('/api/setup/state');
+    prefill.lastfm = (st.values || {}).lastfm_username || '';
+    prefill.listenbrainz = (st.values || {}).listenbrainz_username || '';
+    $('imp-user').value = prefill[impSource] || '';
+    openSheet('import-sheet');
+  });
+  $('imp-start').addEventListener('click', async () => {
+    const d = await json('/api/import', { method: 'POST', body: { source: impSource, username: $('imp-user').value.trim(), api_key: $('imp-key').value.trim() } });
+    if (!d.ok) { toast(d.error || 'Couldn’t start the import.', false); return; }
+    closeSheets();
+    pollImport();
+  });
+  $('import-cancel').addEventListener('click', () => fetch('/api/import/cancel', { method: 'POST' }));
+}
+
+let importTimer = null;
+async function pollImport() {
+  clearTimeout(importTimer);
+  const s = await json('/api/import');
+  const banner = $('import-banner');
+  if (!s.kind) { banner.classList.add('hidden'); return; }
+  const name = s.kind === 'lastfm' ? 'Last.fm' : 'ListenBrainz';
+  banner.classList.remove('hidden');
+  const pct = s.pages ? Math.min(100, Math.round((s.page / s.pages) * 100)) : 0;
+  $('import-bar').style.width = (s.running ? pct : 100) + '%';
+  if (s.running) {
+    $('import-title').textContent = `Importing from ${name}…`;
+    $('import-detail').textContent = `${number(s.added)} new of ${number(s.scanned)} checked${s.pages ? ` · page ${s.page} of ${s.pages}` : ''}`;
+    $('import-cancel').classList.remove('hidden');
+    importTimer = setTimeout(pollImport, 1500);
+  } else {
+    $('import-title').textContent = s.error ? `Import from ${name} stopped` : s.cancelled ? 'Import stopped' : `Imported from ${name}`;
+    $('import-detail').textContent = s.error ? s.error : `${number(s.added)} new scrobbles added, ${number((s.scanned || 0) - (s.added || 0))} already here.`;
+    $('import-cancel').classList.add('hidden');
+    if (s.finished && Date.now() / 1000 - s.finished < 5) load();
+    if (s.finished && Date.now() / 1000 - s.finished > 600) banner.classList.add('hidden');
+  }
+}
+
+load();
+pollImport();
+</script>
+{% endblock %}

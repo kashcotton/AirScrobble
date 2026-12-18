@@ -32,10 +32,28 @@ class SourceTrack:
     source: str = "apple_music"
     dedupe_key: str = ""
     isrc: str = ""
+    played_at: int = 0
+    duration: int = 0
+    session: str = ""
+    position: Optional[float] = None
+    playing: bool = True
+    event: str = ""
 
 
 class TokenExpiredError(RuntimeError):
     pass
+
+
+SubmitResult = tuple[bool, str, bool]
+
+LASTFM_RETRYABLE_CODES = {8, 9, 11, 16, 29}
+LASTFM_AUTH_CODES = {4, 9, 14, 26}
+
+
+def dedupe_window(duration: int = 0) -> int:
+    if duration and duration > 0:
+        return max(30, min(90, int(duration) // 2))
+    return 90
 
 
 def _format_apple_artwork(artwork_obj: Optional[dict[str, Any]], size: int = 300) -> str:
@@ -208,6 +226,7 @@ class AppleMusicClient:
                     source="apple_music",
                     dedupe_key=f"am:{item_id}",
                     isrc=(attrs.get("isrc") or "").strip().upper(),
+                    duration=int((attrs.get("durationInMillis") or 0) // 1000),
                 )
             )
         return tracks
@@ -728,15 +747,15 @@ class LastFmClient:
         r.raise_for_status()
         return body
 
-    def poll_tracks(
+    def poll_state(
         self,
         api_key: str,
         username: str,
         catchup: bool = True,
         auth_server: str = "",
-    ) -> list[SourceTrack]:
+    ) -> tuple[Optional[SourceTrack], list[SourceTrack]]:
         if not username:
-            return []
+            return None, []
 
         body = self._fetch_recent_json(
             api_key=api_key,
@@ -750,43 +769,34 @@ class LastFmClient:
         raw = body.get("recenttracks", {}).get("track", [])
         items = raw if isinstance(raw, list) else ([raw] if raw else [])
         if not items:
-            self._last_now_playing_key = None
-            return []
+            return None, []
 
-        results: list[SourceTrack] = []
+        now_item: Optional[SourceTrack] = None
         first = items[0]
-        is_now = first.get("@attr", {}).get("nowplaying") == "true"
-
-        if is_now:
+        if first.get("@attr", {}).get("nowplaying") == "true":
             track_name = (first.get("name") or "").strip()
             artist_name = (first.get("artist", {}).get("#text") or "").strip()
-            np_key = f"lfm:np:{artist_name.lower()}:{track_name.lower()}"
             norm_key = normalize_scrobble_key(artist_name, track_name)
             if (
                 track_name
                 and artist_name
-                and np_key != self._last_now_playing_key
                 and not storage.was_recently_scrobbled(norm_key, window_seconds=900)
             ):
-                self._last_now_playing_key = np_key
-                results.append(
-                    SourceTrack(
-                        track=track_name,
-                        artist=artist_name,
-                        album=(first.get("album", {}).get("#text") or "").strip(),
-                        artwork=self._extract_artwork(first),
-                        source="lastfm",
-                        dedupe_key=f"lfm:np:{int(time.time() // 60)}:{artist_name.lower()}:{track_name.lower()}",
-                    )
+                now_item = SourceTrack(
+                    track=track_name,
+                    artist=artist_name,
+                    album=(first.get("album", {}).get("#text") or "").strip(),
+                    artwork=self._extract_artwork(first),
+                    source="lastfm",
+                    dedupe_key=f"lfm:np:{int(time.time() // 60)}:{artist_name.lower()}:{track_name.lower()}",
+                    session="np",
                 )
-        else:
-            self._last_now_playing_key = None
 
+        caught_up: list[SourceTrack] = []
         if catchup:
             scrobbles = [it for it in items if it.get("@attr", {}).get("nowplaying") != "true"]
             seeded = storage.seen_count("lastfm") == 0
             keys_to_mark: list[str] = []
-            caught_up: list[SourceTrack] = []
             for it in scrobbles:
                 uts = (it.get("date") or {}).get("uts", "")
                 track_name = (it.get("name") or "").strip()
@@ -809,13 +819,31 @@ class LastFmClient:
                             artwork=self._extract_artwork(it),
                             source="lastfm",
                             dedupe_key=dkey,
+                            played_at=int(uts) if str(uts).isdigit() else 0,
                         )
                     )
             if keys_to_mark:
                 storage.mark_seen("lastfm", keys_to_mark)
             caught_up.reverse()
-            results = caught_up + results
 
+        return now_item, caught_up
+
+    def poll_tracks(
+        self,
+        api_key: str,
+        username: str,
+        catchup: bool = True,
+        auth_server: str = "",
+    ) -> list[SourceTrack]:
+        now_item, history = self.poll_state(api_key, username, catchup=catchup, auth_server=auth_server)
+        results = list(history)
+        if now_item is None:
+            self._last_now_playing_key = None
+        else:
+            np_key = f"lfm:np:{now_item.artist.lower()}:{now_item.track.lower()}"
+            if np_key != self._last_now_playing_key:
+                self._last_now_playing_key = np_key
+                results.append(now_item)
         return results
 
     def get_auth_url(self, api_key: str, callback_url: str) -> str:
@@ -849,11 +877,15 @@ class LastFmClient:
         artist: str,
         track: str,
         window_seconds: int = 900,
+        played_at: Optional[int] = None,
     ) -> bool:
         if not api_key or not username:
             return False
-        target_norm = normalize_scrobble_key(artist, track)
         now_uts = int(time.time())
+        ref_ts = int(played_at or now_uts)
+        if now_uts - ref_ts > 3 * 3600:
+            return False
+        target_norm = normalize_scrobble_key(artist, track)
         try:
             r = self._http.get(
                 LASTFM_API_BASE,
@@ -876,16 +908,136 @@ class LastFmClient:
                 if normalize_scrobble_key(item_artist, item_track) != target_norm:
                     continue
                 if item.get("@attr", {}).get("nowplaying") == "true":
-                    return True
+                    if now_uts - ref_ts <= window_seconds:
+                        return True
+                    continue
                 uts_raw = (item.get("date") or {}).get("uts", "")
                 try:
-                    if uts_raw and abs(now_uts - int(uts_raw)) <= window_seconds:
+                    if uts_raw and abs(ref_ts - int(uts_raw)) <= window_seconds:
                         return True
                 except ValueError:
                     continue
         except Exception as exc:
             log.warning("Last.fm duplicate check failed: %s", exc)
         return False
+
+    def _signed_post(self, api_secret: str, params: dict[str, str]) -> dict[str, Any]:
+        params["api_sig"] = sign_lastfm_params(params, api_secret)
+        params["format"] = "json"
+        r = self._http.post(LASTFM_API_BASE, data=params, timeout=12)
+        try:
+            body = r.json()
+        except ValueError:
+            body = {}
+        if not body:
+            r.raise_for_status()
+        return body
+
+    def update_now_playing(
+        self,
+        api_key: str,
+        api_secret: str,
+        session_key: str,
+        artist: str,
+        track: str,
+        album: str = "",
+        duration: int = 0,
+    ) -> bool:
+        if not api_key or not api_secret or not session_key:
+            return False
+        params: dict[str, str] = {
+            "method": "track.updateNowPlaying",
+            "api_key": api_key.strip(),
+            "sk": session_key.strip(),
+            "artist": artist.strip(),
+            "track": track.strip(),
+        }
+        if album.strip():
+            params["album"] = album.strip()
+        if duration and duration > 0:
+            params["duration"] = str(int(duration))
+        try:
+            body = self._signed_post(api_secret, params)
+            return "error" not in body
+        except Exception as exc:
+            log.debug("Last.fm now playing failed: %s", exc)
+            return False
+
+    def submit_scrobble(
+        self,
+        api_key: str,
+        api_secret: str,
+        session_key: str,
+        username: str,
+        artist: str,
+        track: str,
+        album: str = "",
+        dedupe_key: str = "",
+        timestamp: Optional[int] = None,
+        duration: int = 0,
+    ) -> SubmitResult:
+        if not api_key or not api_secret or not session_key:
+            return False, "Last.fm scrobbler is not authorized", False
+
+        ts = int(timestamp) if timestamp else int(time.time())
+        norm_key = normalize_scrobble_key(artist, track)
+        if dedupe_key and storage.has_scrobbled_dedupe_key(dedupe_key, "lastfm"):
+            return False, "Already scrobbled", False
+        if storage.client_has_scrobble("lastfm", norm_key, ts, dedupe_window(duration)):
+            return False, "Already scrobbled", False
+        if self.already_on_lastfm(api_key, username, artist, track, window_seconds=dedupe_window(duration) * 2, played_at=ts):
+            storage.record_scrobble(
+                dedupe_key=dedupe_key,
+                norm_key=norm_key,
+                track=track,
+                artist=artist,
+                status="duplicate",
+                detail="Already scrobbled on Last.fm",
+                scrobbled_at=ts,
+                client="lastfm",
+            )
+            return False, "Already on Last.fm", False
+
+        params: dict[str, str] = {
+            "method": "track.scrobble",
+            "api_key": api_key.strip(),
+            "sk": session_key.strip(),
+            "artist": artist.strip(),
+            "track": track.strip(),
+            "timestamp": str(ts),
+        }
+        if album.strip():
+            params["album"] = album.strip()
+        if duration and duration > 0:
+            params["duration"] = str(int(duration))
+
+        try:
+            body = self._signed_post(api_secret, params)
+        except Exception as exc:
+            storage.record_scrobble(dedupe_key, norm_key, track, artist, "failed", str(exc), ts, client="lastfm")
+            return False, str(exc), True
+
+        if "error" in body:
+            err_code = body.get("error")
+            msg = body.get("message", "Last.fm scrobble error")
+            if err_code in LASTFM_AUTH_CODES:
+                storage.set_token_health("lastfm", False, msg)
+            storage.record_scrobble(dedupe_key, norm_key, track, artist, "failed", msg, ts, client="lastfm")
+            return False, msg, err_code in LASTFM_RETRYABLE_CODES
+
+        attr = (body.get("scrobbles") or {}).get("@attr") or {}
+        if str(attr.get("ignored", "0")) not in ("0", ""):
+            scrob = (body.get("scrobbles") or {}).get("scrobble") or {}
+            if isinstance(scrob, list):
+                scrob = scrob[0] if scrob else {}
+            ignored = scrob.get("ignoredMessage") or {}
+            msg = f"Ignored by Last.fm: {ignored.get('#text') or ignored.get('code') or 'filtered'}"
+            storage.record_scrobble(dedupe_key, norm_key, track, artist, "failed", msg, ts, client="lastfm")
+            return False, msg, False
+
+        storage.set_token_health("lastfm", True, "Connected")
+        storage.record_scrobble(dedupe_key, norm_key, track, artist, "scrobbled", "", ts, client="lastfm")
+        return True, "Scrobbled", False
 
     def scrobble_track(
         self,
@@ -898,56 +1050,13 @@ class LastFmClient:
         album: str = "",
         dedupe_key: str = "",
         timestamp: Optional[int] = None,
+        duration: int = 0,
     ) -> tuple[bool, str]:
-        if not api_key or not api_secret or not session_key:
-            return False, "Last.fm scrobbler is not authorized"
-
-        norm_key = normalize_scrobble_key(artist, track)
-        if dedupe_key and storage.has_scrobbled_dedupe_key(dedupe_key):
-            return False, "Already scrobbled"
-        if storage.was_recently_scrobbled(norm_key, window_seconds=300):
-            return False, "Recently scrobbled"
-        if self.already_on_lastfm(api_key, username, artist, track, window_seconds=900):
-            storage.record_scrobble(
-                dedupe_key=dedupe_key,
-                norm_key=norm_key,
-                track=track,
-                artist=artist,
-                status="duplicate",
-                detail="Already scrobbled on Last.fm",
-            )
-            return False, "Already on Last.fm"
-
-        ts = timestamp if timestamp is not None else int(time.time())
-        params: dict[str, str] = {
-            "method": "track.scrobble",
-            "api_key": api_key.strip(),
-            "sk": session_key.strip(),
-            "artist": artist.strip(),
-            "track": track.strip(),
-            "timestamp": str(ts),
-        }
-        if album.strip():
-            params["album"] = album.strip()
-        params["api_sig"] = sign_lastfm_params(params, api_secret)
-        params["format"] = "json"
-
-        try:
-            r = self._http.post(LASTFM_API_BASE, data=params, timeout=12)
-            r.raise_for_status()
-            body = r.json()
-            if "error" in body:
-                err_code = body.get("error")
-                msg = body.get("message", "Last.fm scrobble error")
-                if err_code in (4, 9, 14, 26):
-                    storage.set_token_health("lastfm", False, msg)
-                storage.record_scrobble(dedupe_key, norm_key, track, artist, "failed", msg, ts)
-                return False, msg
-            storage.record_scrobble(dedupe_key, norm_key, track, artist, "scrobbled", "", ts)
-            return True, "Scrobbled"
-        except Exception as exc:
-            storage.record_scrobble(dedupe_key, norm_key, track, artist, "failed", str(exc), ts)
-            return False, str(exc)
+        ok, msg, _ = self.submit_scrobble(
+            api_key, api_secret, session_key, username, artist, track,
+            album=album, dedupe_key=dedupe_key, timestamp=timestamp, duration=duration,
+        )
+        return ok, msg
 
     def test_connection(self, api_key: str, username: str, auth_server: str = "") -> dict[str, Any]:
         if not username:
@@ -1062,20 +1171,21 @@ class ListenBrainzClient:
         tok = (token or "").strip()
         return {"Authorization": f"Token {tok}"} if tok else {}
 
-    def poll_tracks(
+    def poll_state(
         self,
         username: str,
         catchup: bool = True,
         base_url: str = "",
         token: str = "",
-    ) -> list[SourceTrack]:
+    ) -> tuple[Optional[SourceTrack], list[SourceTrack]]:
         user = (username or "").strip()
         if not user:
-            return []
+            return None, []
 
         base = self.resolve_base(base_url)
         headers = self._headers(token)
-        results: list[SourceTrack] = []
+        now_item: Optional[SourceTrack] = None
+        caught_up: list[SourceTrack] = []
         try:
             r = self._http.get(
                 f"{base}/user/{urllib.parse.quote(user)}/playing-now",
@@ -1088,28 +1198,27 @@ class ListenBrainzClient:
                     meta = listens[0].get("track_metadata") or {}
                     track_name = (meta.get("track_name") or "").strip()
                     artist_name = (meta.get("artist_name") or "").strip()
-                    np_key = f"lb:np:{artist_name.lower()}:{track_name.lower()}"
                     norm_key = normalize_scrobble_key(artist_name, track_name)
                     if (
                         track_name
                         and artist_name
-                        and np_key != self._last_now_playing_key
                         and not storage.was_recently_scrobbled(norm_key, window_seconds=900)
                     ):
-                        self._last_now_playing_key = np_key
                         add_info = meta.get("additional_info") or {}
-                        results.append(
-                            SourceTrack(
-                                track=track_name,
-                                artist=artist_name,
-                                album=(meta.get("release_name") or "").strip(),
-                                source="listenbrainz",
-                                dedupe_key=f"lb:np:{int(time.time() // 60)}:{artist_name.lower()}:{track_name.lower()}",
-                                isrc=(add_info.get("isrc") or "").strip().upper(),
-                            )
+                        try:
+                            np_duration = int(add_info.get("duration_ms") or 0) // 1000 or int(add_info.get("duration") or 0)
+                        except (TypeError, ValueError):
+                            np_duration = 0
+                        now_item = SourceTrack(
+                            track=track_name,
+                            artist=artist_name,
+                            album=(meta.get("release_name") or "").strip(),
+                            source="listenbrainz",
+                            dedupe_key=f"lb:np:{int(time.time() // 60)}:{artist_name.lower()}:{track_name.lower()}",
+                            isrc=(add_info.get("isrc") or "").strip().upper(),
+                            duration=np_duration,
+                            session="np",
                         )
-                else:
-                    self._last_now_playing_key = None
         except Exception as exc:
             log.warning("ListenBrainz playing-now poll failed: %s", exc)
 
@@ -1125,7 +1234,6 @@ class ListenBrainzClient:
                     listens = (r.json().get("payload") or {}).get("listens") or []
                     seeded = storage.seen_count("listenbrainz") == 0
                     keys_to_mark: list[str] = []
-                    caught_up: list[SourceTrack] = []
                     for item in listens:
                         ts = str(item.get("listened_at") or "")
                         meta = item.get("track_metadata") or {}
@@ -1150,16 +1258,144 @@ class ListenBrainzClient:
                                     source="listenbrainz",
                                     dedupe_key=dkey,
                                     isrc=(add_info.get("isrc") or "").strip().upper(),
+                                    played_at=int(ts) if ts.isdigit() else 0,
+                                    duration=int((add_info.get("duration_ms") or 0) // 1000) if str(add_info.get("duration_ms") or "").isdigit() else 0,
                                 )
                             )
                     if keys_to_mark:
                         storage.mark_seen("listenbrainz", keys_to_mark)
                     caught_up.reverse()
-                    results = caught_up + results
             except Exception as exc:
                 log.warning("ListenBrainz listens poll failed: %s", exc)
 
+        return now_item, caught_up
+
+    def poll_tracks(
+        self,
+        username: str,
+        catchup: bool = True,
+        base_url: str = "",
+        token: str = "",
+    ) -> list[SourceTrack]:
+        now_item, history = self.poll_state(username, catchup=catchup, base_url=base_url, token=token)
+        results = list(history)
+        if now_item is None:
+            self._last_now_playing_key = None
+        else:
+            np_key = f"lb:np:{now_item.artist.lower()}:{now_item.track.lower()}"
+            if np_key != self._last_now_playing_key:
+                self._last_now_playing_key = np_key
+                results.append(now_item)
         return results
+
+    def _listen_meta(
+        self,
+        artist: str,
+        track: str,
+        album: str = "",
+        duration: int = 0,
+        isrc: str = "",
+        source: str = "",
+    ) -> dict[str, Any]:
+        meta: dict[str, Any] = {
+            "artist_name": artist.strip(),
+            "track_name": track.strip(),
+        }
+        if album.strip():
+            meta["release_name"] = album.strip()
+        info: dict[str, Any] = {"submission_client": "AirScrobble"}
+        if duration and duration > 0:
+            info["duration_ms"] = int(duration) * 1000
+        if isrc:
+            info["isrc"] = isrc
+        if source:
+            info["music_service_name"] = source.split(":")[0]
+        meta["additional_info"] = info
+        return meta
+
+    def playing_now(
+        self,
+        token: str,
+        artist: str,
+        track: str,
+        album: str = "",
+        duration: int = 0,
+        base_url: str = "",
+    ) -> bool:
+        tok = (token or "").strip()
+        if not tok:
+            return False
+        payload = {
+            "listen_type": "playing_now",
+            "payload": [{"track_metadata": self._listen_meta(artist, track, album, duration)}],
+        }
+        try:
+            r = self._http.post(
+                f"{self.resolve_base(base_url)}/submit-listens",
+                headers={"Authorization": f"Token {tok}"},
+                json=payload,
+                timeout=10,
+            )
+            return r.status_code in (200, 201, 204)
+        except Exception as exc:
+            log.debug("ListenBrainz playing_now failed: %s", exc)
+            return False
+
+    def submit(
+        self,
+        token: str,
+        artist: str,
+        track: str,
+        album: str = "",
+        timestamp: Optional[int] = None,
+        base_url: str = "",
+        duration: int = 0,
+        isrc: str = "",
+        source: str = "",
+    ) -> SubmitResult:
+        tok = (token or "").strip()
+        if not tok:
+            return False, "ListenBrainz token is required", False
+        base = self.resolve_base(base_url)
+        ts = int(timestamp) if timestamp else int(time.time())
+        norm_key = normalize_scrobble_key(artist, track)
+        if storage.client_has_scrobble("listenbrainz", norm_key, ts, dedupe_window(duration)):
+            return False, "Already scrobbled", False
+        payload = {
+            "listen_type": "single",
+            "payload": [{"listened_at": ts, "track_metadata": self._listen_meta(artist, track, album, duration, isrc, source)}],
+        }
+        try:
+            r = self._http.post(
+                f"{base}/submit-listens",
+                headers={"Authorization": f"Token {tok}"},
+                json=payload,
+                timeout=10,
+            )
+        except Exception as exc:
+            return False, str(exc), True
+        if r.status_code in (200, 201, 204):
+            storage.record_scrobble(
+                dedupe_key=f"lb_out:{ts}:{artist.lower()}:{track.lower()}",
+                norm_key=norm_key,
+                track=track,
+                artist=artist,
+                status="scrobbled",
+                scrobbled_at=ts,
+                client="listenbrainz",
+            )
+            storage.set_token_health("listenbrainz", True, "Connected")
+            return True, "Submitted", False
+        detail = ""
+        try:
+            detail = str((r.json() or {}).get("error") or "")
+        except Exception:
+            detail = (r.text or "")[:120]
+        msg = f"HTTP {r.status_code}" + (f": {detail}" if detail else "")
+        if r.status_code == 401:
+            storage.set_token_health("listenbrainz", False, msg)
+        retry = r.status_code in (401, 408, 429) or r.status_code >= 500
+        return False, msg, retry
 
     def submit_listen(
         self,
@@ -1169,42 +1405,10 @@ class ListenBrainzClient:
         album: str = "",
         timestamp: Optional[int] = None,
         base_url: str = "",
+        duration: int = 0,
     ) -> tuple[bool, str]:
-        tok = (token or "").strip()
-        if not tok:
-            return False, "ListenBrainz token is required"
-        base = self.resolve_base(base_url)
-        ts = timestamp if timestamp is not None else int(time.time())
-        meta: dict[str, Any] = {
-            "artist_name": artist.strip(),
-            "track_name": track.strip(),
-        }
-        if album.strip():
-            meta["release_name"] = album.strip()
-        payload = {
-            "listen_type": "single",
-            "payload": [{"listened_at": ts, "track_metadata": meta}],
-        }
-        try:
-            r = self._http.post(
-                f"{base}/submit-listens",
-                headers={"Authorization": f"Token {tok}"},
-                json=payload,
-                timeout=10,
-            )
-            if r.status_code in (200, 201, 204):
-                storage.record_scrobble(
-                    dedupe_key=f"lb_out:{ts}:{artist.lower()}:{track.lower()}",
-                    norm_key=normalize_scrobble_key(artist, track),
-                    track=track,
-                    artist=artist,
-                    status="lb_scrobbled",
-                    scrobbled_at=ts,
-                )
-                return True, "Submitted"
-            return False, f"HTTP {r.status_code}"
-        except Exception as exc:
-            return False, str(exc)
+        ok, msg, _ = self.submit(token, artist, track, album, timestamp, base_url, duration)
+        return ok, msg
 
     def test_connection(
         self,
@@ -1446,7 +1650,6 @@ class YouTubeMusicClient:
 class PlexSourceClient:
     def __init__(self, http: Optional[requests.Session] = None) -> None:
         self._http = http or requests.Session()
-        self._last_key: Optional[str] = None
 
     def test_connection(self, url: str, token: str) -> tuple[bool, str]:
         base = (url or "").strip().rstrip("/")
@@ -1480,8 +1683,7 @@ class PlexSourceClient:
             if (m.get("type") or "").lower() != "track":
                 continue
             player = m.get("Player") or {}
-            if (player.get("state") or "").lower() != "playing":
-                continue
+            state = (player.get("state") or "").lower()
             user_title = ((m.get("User") or {}).get("title") or "").strip().lower()
             if allowed and user_title not in allowed:
                 continue
@@ -1490,26 +1692,33 @@ class PlexSourceClient:
             album = (m.get("parentTitle") or "").strip()
             if not track or not artist:
                 continue
-            rating_key = str(m.get("ratingKey") or "")
-            dedupe = f"plex:{rating_key or normalize_scrobble_key(artist, track)}"
-            if dedupe == self._last_key:
-                continue
-            self._last_key = dedupe
+            rating_key = str(m.get("ratingKey") or normalize_scrobble_key(artist, track))
+            session_id = str((m.get("Session") or {}).get("id") or player.get("machineIdentifier") or m.get("sessionKey") or "plex")
             out.append(
                 SourceTrack(
                     track=track,
                     artist=artist,
                     album=album,
-                    artwork="",
                     source="plex",
-                    dedupe_key=f"{dedupe}:{int(time.time()) // 180}",
+                    dedupe_key=f"plex:{rating_key}",
+                    duration=int((m.get("duration") or 0) // 1000),
+                    position=float(m.get("viewOffset") or 0) / 1000.0,
+                    session=session_id,
+                    playing=state == "playing",
                 )
             )
         return out
 
     def parse_webhook(self, payload: dict[str, Any], user_filter: str = "") -> Optional[SourceTrack]:
         event = (payload.get("event") or "").lower()
-        if event not in ("media.scrobble", "media.play"):
+        kinds = {
+            "media.play": "play",
+            "media.resume": "play",
+            "media.scrobble": "scrobble",
+            "media.pause": "pause",
+            "media.stop": "stop",
+        }
+        if event not in kinds:
             return None
         meta = payload.get("Metadata") or {}
         if (meta.get("type") or "").lower() != "track":
@@ -1524,20 +1733,29 @@ class PlexSourceClient:
         if not track or not artist:
             return None
         key = str(meta.get("ratingKey") or normalize_scrobble_key(artist, track))
+        duration = int((meta.get("duration") or 0) // 1000)
+        offset = float(meta.get("viewOffset") or 0) / 1000.0
+        played_at = 0
+        if kinds[event] == "scrobble":
+            played_at = int(time.time() - (offset if offset > 0 else duration * 0.9))
         return SourceTrack(
             track=track,
             artist=artist,
             album=album,
-            artwork="",
             source="plex",
-            dedupe_key=f"plex-wh:{key}:{int(time.time()) // 180}",
+            dedupe_key=f"plex-wh:{key}",
+            duration=duration,
+            position=offset if offset > 0 else None,
+            session=str((payload.get("Player") or {}).get("uuid") or "plex-wh"),
+            playing=kinds[event] == "play",
+            event=kinds[event],
+            played_at=played_at,
         )
 
 
 class JellyfinSourceClient:
     def __init__(self, http: Optional[requests.Session] = None) -> None:
         self._http = http or requests.Session()
-        self._last_key: Optional[str] = None
 
     def test_connection(self, url: str, api_key: str) -> tuple[bool, str]:
         base = (url or "").strip().rstrip("/")
@@ -1560,6 +1778,7 @@ class JellyfinSourceClient:
             return []
         r = self._http.get(
             f"{base}/Sessions",
+            params={"ActiveWithinSeconds": 960},
             headers={"X-Emby-Token": api_key.strip()},
             timeout=10,
         )
@@ -1572,8 +1791,6 @@ class JellyfinSourceClient:
             if (item.get("Type") or "").lower() != "audio":
                 continue
             pstate = s.get("PlayState") or {}
-            if pstate.get("IsPaused"):
-                continue
             uname = (s.get("UserName") or "").strip().lower()
             if allowed and uname not in allowed:
                 continue
@@ -1583,26 +1800,26 @@ class JellyfinSourceClient:
             album = (item.get("Album") or "").strip()
             if not track or not artist:
                 continue
-            item_id = str(item.get("Id") or "")
-            dedupe = f"jellyfin:{item_id or normalize_scrobble_key(artist, track)}"
-            if dedupe == self._last_key:
-                continue
-            self._last_key = dedupe
+            item_id = str(item.get("Id") or normalize_scrobble_key(artist, track))
             out.append(
                 SourceTrack(
                     track=track,
                     artist=artist,
                     album=album,
-                    artwork="",
                     source="jellyfin",
-                    dedupe_key=f"{dedupe}:{int(time.time()) // 180}",
+                    dedupe_key=f"jellyfin:{item_id}",
+                    duration=int((item.get("RunTimeTicks") or 0) // 10_000_000),
+                    position=float(pstate.get("PositionTicks") or 0) / 10_000_000.0,
+                    session=str(s.get("Id") or s.get("DeviceId") or "jellyfin"),
+                    playing=not pstate.get("IsPaused"),
                 )
             )
         return out
 
     def parse_webhook(self, payload: dict[str, Any], user_filter: str = "") -> Optional[SourceTrack]:
         notif = (payload.get("NotificationType") or "").lower()
-        if notif and notif not in ("playbackstart", "playbackstop", "playbackprogress"):
+        kinds = {"playbackstart": "play", "playbackprogress": "progress", "playbackstop": "stop", "": "scrobble"}
+        if notif not in kinds:
             return None
         item_type = (payload.get("ItemType") or "").lower()
         if item_type and item_type != "audio":
@@ -1617,20 +1834,37 @@ class JellyfinSourceClient:
         if not track or not artist:
             return None
         item_id = str(payload.get("ItemId") or normalize_scrobble_key(artist, track))
+
+        def _ticks(name: str) -> float:
+            try:
+                return float(payload.get(name) or 0) / 10_000_000.0
+            except (TypeError, ValueError):
+                return 0.0
+
+        duration = int(_ticks("RunTimeTicks"))
+        position = _ticks("PlaybackPositionTicks")
+        kind = kinds[notif]
+        completed = str(payload.get("PlayedToCompletion") or "").lower() == "true"
+        if kind == "stop" and completed and duration:
+            position = max(position, float(duration))
+        paused = str(payload.get("IsPaused") or "").lower() == "true"
         return SourceTrack(
             track=track,
             artist=artist,
             album=album,
-            artwork="",
             source="jellyfin",
-            dedupe_key=f"jellyfin-wh:{item_id}:{int(time.time()) // 180}",
+            dedupe_key=f"jellyfin-wh:{item_id}",
+            duration=duration,
+            position=position if position > 0 or kind != "scrobble" else None,
+            session=str(payload.get("DeviceId") or payload.get("UserId") or "jellyfin-wh"),
+            playing=kind in ("play", "progress") and not paused,
+            event=kind,
         )
 
 
 class SubsonicSourceClient:
     def __init__(self, http: Optional[requests.Session] = None) -> None:
         self._http = http or requests.Session()
-        self._last_key: Optional[str] = None
 
     def _auth_params(self, username: str, password: str) -> dict[str, str]:
         import secrets as _sec
@@ -1690,18 +1924,22 @@ class SubsonicSourceClient:
             if not track or not artist:
                 continue
             tid = str(e.get("id") or normalize_scrobble_key(artist, track))
-            dedupe = f"subsonic:{tid}"
-            if dedupe == self._last_key:
+            try:
+                minutes_ago = int(e.get("minutesAgo") or 0)
+            except (TypeError, ValueError):
+                minutes_ago = 0
+            duration = int(e.get("duration") or 0)
+            if duration and minutes_ago * 60 > duration + 60:
                 continue
-            self._last_key = dedupe
             out.append(
                 SourceTrack(
                     track=track,
                     artist=artist,
                     album=album,
-                    artwork="",
                     source="subsonic",
-                    dedupe_key=f"{dedupe}:{int(time.time()) // 180}",
+                    dedupe_key=f"subsonic:{tid}",
+                    duration=duration,
+                    session=str(e.get("playerId") or e.get("playerName") or "subsonic"),
                 )
             )
         return out
@@ -1724,6 +1962,51 @@ class MalojaClient:
             return True, "Connected to Maloja."
         return False, f"Maloja returned HTTP {r.status_code}."
 
+    def submit(
+        self,
+        url: str,
+        api_key: str,
+        artist: str,
+        track: str,
+        album: str = "",
+        timestamp: Optional[int] = None,
+        duration: int = 0,
+    ) -> SubmitResult:
+        base = (url or "").strip().rstrip("/")
+        if not base or not api_key:
+            return False, "Maloja not configured", False
+        ts = int(timestamp) if timestamp else int(time.time())
+        norm_key = normalize_scrobble_key(artist, track)
+        if storage.client_has_scrobble("maloja", norm_key, ts, dedupe_window(duration)):
+            return False, "Already scrobbled", False
+        payload: dict[str, Any] = {
+            "key": api_key.strip(),
+            "artist": artist,
+            "title": track,
+            "time": ts,
+        }
+        if album:
+            payload["album"] = album
+        if duration and duration > 0:
+            payload["length"] = int(duration)
+        try:
+            r = self._http.post(f"{base}/apis/mlj_1/newscrobble", json=payload, timeout=12)
+        except Exception as exc:
+            return False, str(exc), True
+        if r.status_code in (200, 201):
+            storage.record_scrobble(
+                dedupe_key=f"mlj:{ts}:{artist.lower()}:{track.lower()}",
+                norm_key=norm_key,
+                track=track,
+                artist=artist,
+                status="scrobbled",
+                scrobbled_at=ts,
+                client="maloja",
+            )
+            return True, "Scrobbled to Maloja", False
+        retry = r.status_code in (401, 403, 408, 429) or r.status_code >= 500
+        return False, f"Maloja HTTP {r.status_code}: {r.text[:120]}", retry
+
     def submit_scrobble(
         self,
         url: str,
@@ -1733,44 +2016,34 @@ class MalojaClient:
         album: str = "",
         timestamp: Optional[int] = None,
     ) -> tuple[bool, str]:
-        base = (url or "").strip().rstrip("/")
-        if not base or not api_key:
-            return False, "Maloja not configured"
-        payload: dict[str, Any] = {
-            "key": api_key.strip(),
-            "artist": artist,
-            "title": track,
-            "time": int(timestamp or time.time()),
-        }
-        if album:
-            payload["album"] = album
-        try:
-            r = self._http.post(
-                f"{base}/apis/mlj_1/newscrobble",
-                json=payload,
-                timeout=12,
-            )
-            if r.status_code in (200, 201):
-                return True, "Scrobbled to Maloja"
-            return False, f"Maloja HTTP {r.status_code}: {r.text[:120]}"
-        except Exception as exc:
-            return False, str(exc)
+        ok, msg, _ = self.submit(url, api_key, artist, track, album, timestamp)
+        return ok, msg
 
 
 def parse_webscrobbler_webhook(payload: dict[str, Any]) -> Optional[SourceTrack]:
     event = (payload.get("eventName") or "").lower()
-    if event not in ("scrobble", "nowplaying", ""):
+    kinds = {"scrobble": "scrobble", "nowplaying": "play", "": "scrobble"}
+    if event not in kinds:
         return None
     data = payload.get("data") or payload
     song = data.get("song") or data
     parsed = song.get("parsed") or song
+    processed = song.get("processed") or {}
     meta = song.get("metadata") or {}
-    track = (parsed.get("track") or "").strip()
-    artist = (parsed.get("artist") or "").strip()
-    album = (parsed.get("album") or "").strip()
-    artwork = (meta.get("trackArtUrl") or "").strip()
+    track = (processed.get("track") or parsed.get("track") or "").strip()
+    artist = (processed.get("artist") or parsed.get("artist") or "").strip()
+    album = (processed.get("album") or parsed.get("album") or "").strip()
+    artwork = (meta.get("trackArtUrl") or parsed.get("trackArt") or "").strip()
     if not track or not artist:
         return None
+    try:
+        duration = int(float(processed.get("duration") or parsed.get("duration") or 0))
+    except (TypeError, ValueError):
+        duration = 0
+    try:
+        started = int(float(meta.get("startTimestamp") or 0))
+    except (TypeError, ValueError):
+        started = 0
     connector = ((song.get("connector") or {}).get("label") or "webscrobbler").strip().lower()
     src_name = f"webscrobbler:{connector}" if connector != "webscrobbler" else "webscrobbler"
     key = normalize_scrobble_key(artist, track)
@@ -1780,25 +2053,43 @@ def parse_webscrobbler_webhook(payload: dict[str, Any]) -> Optional[SourceTrack]
         album=album,
         artwork=artwork,
         source=src_name,
-        dedupe_key=f"ws:{key}:{int(time.time()) // 180}",
+        dedupe_key=f"ws:{key}:{started or int(time.time()) // 180}",
+        duration=duration,
+        played_at=started if kinds[event] == "scrobble" else 0,
+        event=kinds[event],
     )
 
 
-def lookup_itunes_artwork(artist: str, track: str) -> str:
+def lookup_itunes_track(artist: str, track: str) -> dict[str, Any]:
     try:
         r = requests.get(
             "https://itunes.apple.com/search",
-            params={"media": "music", "entity": "song", "limit": 1, "term": f"{artist} {track}"},
+            params={"media": "music", "entity": "song", "limit": 3, "term": f"{artist} {track}"},
             timeout=6,
         )
         if r.status_code != 200:
-            return ""
+            return {}
         results = r.json().get("results") or []
-        if results and results[0].get("artworkUrl100"):
-            return str(results[0]["artworkUrl100"]).replace("100x100bb", "600x600bb")
+        want = normalize_scrobble_key(artist, track)
+        pick = next(
+            (x for x in results if normalize_scrobble_key(x.get("artistName", ""), x.get("trackName", "")) == want),
+            results[0] if results else None,
+        )
+        if not pick:
+            return {}
+        art = str(pick.get("artworkUrl100") or "").replace("100x100bb", "600x600bb")
+        return {
+            "artwork": art,
+            "duration": int((pick.get("trackTimeMillis") or 0) // 1000),
+            "album": str(pick.get("collectionName") or ""),
+            "url": str(pick.get("trackViewUrl") or ""),
+        }
     except Exception:
-        pass
-    return ""
+        return {}
+
+
+def lookup_itunes_artwork(artist: str, track: str) -> str:
+    return lookup_itunes_track(artist, track).get("artwork", "")
 
 
 def send_expiry_alert(webhook_url: str, service: str, message: str) -> None:

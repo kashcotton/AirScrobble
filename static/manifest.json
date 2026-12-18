@@ -1,6 +1,6 @@
 {
-  "name": "AirScrobble",
-  "short_name": "AirScrobble",
+  "name": "Nowheard",
+  "short_name": "Nowheard",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#000000",
@@ -9,7 +9,14 @@
     {
       "src": "/static/logo.svg",
       "sizes": "any",
-      "type": "image/svg+xml"
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/static/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

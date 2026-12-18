@@ -2,6 +2,11 @@ FROM mcr.microsoft.com/playwright/python:v1.63.0-noble
 
 WORKDIR /app
 
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    MALLOC_ARENA_MAX=2 \
+    MALLOC_TRIM_THRESHOLD_=131072
+
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     ca-certificates \
@@ -27,10 +32,10 @@ RUN if [ ! -x /usr/bin/google-chrome ] && [ ! -x /usr/bin/google-chrome-stable ]
 
 RUN mkdir -p /app/extensions/ubol /app/browser_data /app/data \
     && python3 -c "import io, json, pathlib, urllib.request, zipfile; \
-        req = urllib.request.Request('https://api.github.com/repos/uBlockOrigin/uBOL-home/releases/latest', headers={'User-Agent': 'airscrobble-build'}); \
+        req = urllib.request.Request('https://api.github.com/repos/uBlockOrigin/uBOL-home/releases/latest', headers={'User-Agent': 'nowheard-build'}); \
         data = json.loads(urllib.request.urlopen(req, timeout=20).read()); \
         asset = next(a['browser_download_url'] for a in data.get('assets', []) if a['name'].endswith('chromium.zip')); \
-        raw = urllib.request.urlopen(urllib.request.Request(asset, headers={'User-Agent': 'airscrobble-build'}), timeout=30).read(); \
+        raw = urllib.request.urlopen(urllib.request.Request(asset, headers={'User-Agent': 'nowheard-build'}), timeout=30).read(); \
         zf = zipfile.ZipFile(io.BytesIO(raw)); \
         dest = pathlib.Path('/app/extensions/ubol'); \
         zf.extractall(dest); \

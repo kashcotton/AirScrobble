@@ -1,55 +1,55 @@
 {% extends "base.html" %}
-{% block title %}Account &amp; Security — AirScrobble{% endblock %}
+{% block title %}Account &amp; Security — {{ app_name }}{% endblock %}
 
 {% block content %}
 <div class="max-w-3xl space-y-6">
   <div>
-    <h1 class="text-2xl font-bold tracking-[-0.03em]">Account &amp; Security</h1>
-    <p class="text-[13px] text-[#A1A1A6] mt-1">Manage your credentials, encryption status, and user access.</p>
+    <h1 class="large-title">Account &amp; Security</h1>
+    <p class="subhead mt-1">Manage your credentials, encryption status, and user access.</p>
   </div>
 
   <section class="panel p-5 grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
     <div>
-      <p class="text-[#8E8E93]">Secrets at rest</p>
-      <p class="text-[#30D158] font-semibold mt-0.5">AES-256-GCM</p>
+      <p class="text-ink-3">Secrets at rest</p>
+      <p class="text-green font-semibold mt-0.5">AES-256-GCM</p>
     </div>
     <div>
-      <p class="text-[#8E8E93]">Password KDF</p>
-      <p class="text-[#30D158] font-semibold mt-0.5">scrypt (salted)</p>
+      <p class="text-ink-3">Password KDF</p>
+      <p class="text-green font-semibold mt-0.5">scrypt (salted)</p>
     </div>
     <div>
-      <p class="text-[#8E8E93]">Brute-force guard</p>
-      <p class="text-[#30D158] font-semibold mt-0.5">5 tries / 15m</p>
+      <p class="text-ink-3">Brute-force guard</p>
+      <p class="text-green font-semibold mt-0.5">5 tries / 15m</p>
     </div>
     <div>
-      <p class="text-[#8E8E93]">Session &amp; CSRF</p>
-      <p class="text-[#30D158] font-semibold mt-0.5">HttpOnly + Strict</p>
+      <p class="text-ink-3">Session &amp; CSRF</p>
+      <p class="text-green font-semibold mt-0.5">HttpOnly + Strict</p>
     </div>
   </section>
 
   <section class="panel p-6 space-y-4">
     <div class="flex items-center justify-between gap-2">
       <h2 class="text-[15px] font-semibold">My Credentials</h2>
-      <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-white/10 text-[#F5F5F7] uppercase">{{ current_user.role if current_user else 'user' }}</span>
+      <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-fill-2 text-ink uppercase">{{ current_user.role if current_user else 'user' }}</span>
     </div>
     <form id="profile-form" class="space-y-4">
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label class="block text-xs font-medium text-[#A1A1A6] mb-1.5">Username</label>
+          <label class="block text-xs font-medium text-ink-2 mb-1.5">Username</label>
           <input type="text" name="username" value="{{ current_user.username if current_user else '' }}" required minlength="2" maxlength="48" class="field">
         </div>
         <div>
-          <label class="block text-xs font-medium text-[#A1A1A6] mb-1.5">Current Password (Required)</label>
+          <label class="block text-xs font-medium text-ink-2 mb-1.5">Current Password (Required)</label>
           <input type="password" name="current_password" required autocomplete="current-password" class="field">
         </div>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label class="block text-xs font-medium text-[#A1A1A6] mb-1.5">New Password (Optional, min 8 chars)</label>
+          <label class="block text-xs font-medium text-ink-2 mb-1.5">New Password (Optional, min 8 chars)</label>
           <input type="password" name="new_password" minlength="8" autocomplete="new-password" placeholder="Leave blank to keep current password" class="field">
         </div>
         <div>
-          <label class="block text-xs font-medium text-[#A1A1A6] mb-1.5">Confirm New Password</label>
+          <label class="block text-xs font-medium text-ink-2 mb-1.5">Confirm New Password</label>
           <input type="password" name="confirm_password" minlength="8" autocomplete="new-password" placeholder="Repeat new password" class="field">
         </div>
       </div>
@@ -64,20 +64,20 @@
   <section class="panel p-6 space-y-5">
     <div>
       <h2 class="text-[15px] font-semibold">User Management</h2>
-      <p class="text-xs text-[#A1A1A6] mt-0.5">Add additional users or admins. Standard users can browse Library, Blends, Insights, and Dashboard without changing server keys.</p>
+      <p class="text-xs text-ink-2 mt-0.5">Add additional users or admins. Standard users can browse Library, Blends, Insights, and Dashboard without changing server keys.</p>
     </div>
 
     <form id="create-user-form" class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
       <div>
-        <label class="block text-xs font-medium text-[#A1A1A6] mb-1.5">Username</label>
+        <label class="block text-xs font-medium text-ink-2 mb-1.5">Username</label>
         <input type="text" name="username" required minlength="2" maxlength="48" placeholder="alex" class="field text-xs">
       </div>
       <div>
-        <label class="block text-xs font-medium text-[#A1A1A6] mb-1.5">Password (8+ chars)</label>
+        <label class="block text-xs font-medium text-ink-2 mb-1.5">Password (8+ chars)</label>
         <input type="password" name="password" required minlength="8" placeholder="••••••••" class="field text-xs">
       </div>
       <div>
-        <label class="block text-xs font-medium text-[#A1A1A6] mb-1.5">Role</label>
+        <label class="block text-xs font-medium text-ink-2 mb-1.5">Role</label>
         <select name="role" class="field text-xs">
           <option value="user">User</option>
           <option value="admin">Admin</option>
@@ -87,8 +87,8 @@
     </form>
     <p id="users-msg" class="text-xs font-medium hidden"></p>
 
-    <div id="users-list" class="divide-y divide-white/[0.06] border-t border-white/[0.08]">
-      <div class="py-6 text-center text-xs text-[#A1A1A6]">Loading users...</div>
+    <div id="users-list" class="divide-y divide-sep/[0.06] border-t border-sep/[0.08]">
+      <div class="py-6 text-center text-xs text-ink-2">Loading users...</div>
     </div>
   </section>
   {% endif %}
@@ -107,7 +107,7 @@ $('profile-form').addEventListener('submit', async e => {
   const fd = Object.fromEntries(new FormData($('profile-form')));
   if (fd.new_password && fd.new_password !== fd.confirm_password) {
     msg.textContent = 'New passwords do not match.';
-    msg.className = 'text-xs font-medium text-red-400';
+    msg.className = 'text-xs font-medium text-red';
     return;
   }
   const r = await fetch('/api/account/profile', {
@@ -121,7 +121,7 @@ $('profile-form').addEventListener('submit', async e => {
   });
   const j = await r.json();
   msg.textContent = j.ok ? 'Credentials updated.' : (j.error || 'Update failed.');
-  msg.className = 'text-xs font-medium ' + (j.ok ? 'text-[#30D158]' : 'text-red-400');
+  msg.className = 'text-xs font-medium ' + (j.ok ? 'text-green' : 'text-red');
   if (j.ok) {
     $('profile-form').current_password.value = '';
     $('profile-form').new_password.value = '';
@@ -140,13 +140,13 @@ async function loadUsers() {
   usersListEl.innerHTML = items.map(u => `
     <div class="py-3.5 flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-2.5 min-w-0">
-        <span class="text-sm font-semibold text-[#F5F5F7]">${escapeHtml(u.username)}</span>
-        <span class="px-2 py-0.5 rounded-full text-[11px] font-medium ${u.role === 'admin' ? 'bg-[#F33809]/15 text-[#FF6B47]' : 'bg-white/10 text-[#A1A1A6]'}">${escapeHtml(u.role)}</span>
+        <span class="text-sm font-semibold text-ink">${escapeHtml(u.username)}</span>
+        <span class="px-2 py-0.5 rounded-full text-[11px] font-medium ${u.role === 'admin' ? 'bg-accent/15 text-accent' : 'bg-fill-2 text-ink-2'}">${escapeHtml(u.role)}</span>
       </div>
       <div class="flex items-center gap-2">
         <button type="button" onclick="toggleRole(${u.id}, '${u.role === 'admin' ? 'user' : 'admin'}')" class="btn-secondary !py-1 !px-3 !text-xs">${u.role === 'admin' ? 'Make User' : 'Make Admin'}</button>
         <button type="button" onclick="resetPw(${u.id}, '${escapeHtml(u.username).replace(/'/g, "\\'")}')" class="btn-secondary !py-1 !px-3 !text-xs">Reset Password</button>
-        <button type="button" onclick="removeUser(${u.id}, '${escapeHtml(u.username).replace(/'/g, "\\'")}')" class="btn-secondary !py-1 !px-3 !text-xs text-red-400">Delete</button>
+        <button type="button" onclick="removeUser(${u.id}, '${escapeHtml(u.username).replace(/'/g, "\\'")}')" class="btn-secondary !py-1 !px-3 !text-xs text-red">Delete</button>
       </div>
     </div>
   `).join('');
@@ -165,7 +165,7 @@ if (createForm) {
     });
     const j = await r.json();
     msg.textContent = j.ok ? ('Created user ' + j.user.username) : (j.error || 'Could not create user.');
-    msg.className = 'text-xs font-medium ' + (j.ok ? 'text-[#30D158]' : 'text-red-400');
+    msg.className = 'text-xs font-medium ' + (j.ok ? 'text-green' : 'text-red');
     if (j.ok) {
       createForm.reset();
       loadUsers();

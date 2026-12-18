@@ -38,7 +38,7 @@ export async function onRequestGet({ request, env }) {
 
   try {
     const upstream = await fetch(target.toString(), {
-      headers: { "User-Agent": "AirScrobble/2.0" },
+      headers: { "User-Agent": "Nowheard/2.0" },
     });
     const text = await upstream.text();
     return new Response(text, {

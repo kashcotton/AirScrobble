@@ -1,12 +1,12 @@
 {% extends "base.html" %}
-{% block title %}Library — AirScrobble{% endblock %}
+{% block title %}Library — {{ app_name }}{% endblock %}
 
 {% block content %}
 <div class="space-y-6">
   <div class="flex flex-wrap items-end justify-between gap-4">
     <div>
-      <h1 class="text-3xl font-bold tracking-[-0.035em]">Library</h1>
-      <p id="lib-subtitle" class="text-[13px] text-[#A1A1A6] mt-1 tabular">Loading your cross-platform catalog...</p>
+      <h1 class="large-title">Library</h1>
+      <p id="lib-subtitle" class="subhead mt-1 tabular">Loading your cross-platform catalog...</p>
     </div>
     <div class="flex flex-wrap items-center gap-2">
       <button type="button" id="import-main-btn" class="btn-accent">Import Library</button>
@@ -30,9 +30,9 @@
   </div>
 
   <div id="sync-gap-bar" class="hidden panel px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
-    <div class="flex flex-wrap items-center gap-4 text-xs text-[#A1A1A6] tabular">
-      <span><strong id="gap-sp" class="text-[#F5F5F7] font-semibold">0</strong> only on Spotify</span>
-      <span><strong id="gap-am" class="text-[#F5F5F7] font-semibold">0</strong> only on Apple Music</span>
+    <div class="flex flex-wrap items-center gap-4 text-xs text-ink-2 tabular">
+      <span><strong id="gap-sp" class="text-ink font-semibold">0</strong> only on Spotify</span>
+      <span><strong id="gap-am" class="text-ink font-semibold">0</strong> only on Apple Music</span>
     </div>
     <div class="flex flex-wrap items-center gap-2">
       <button type="button" id="sync-to-apple-btn" class="btn-secondary !py-1.5 !px-3.5 !text-xs">Sync Missing → Apple</button>
@@ -41,11 +41,11 @@
   </div>
 
   <div class="panel p-3 flex flex-wrap items-center justify-between gap-3">
-    <div class="inline-flex items-center p-1 rounded-full bg-[#0D0D0F] border border-white/[0.08]" id="view-tabs" role="tablist">
-      <button type="button" data-view="grid" class="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#F5F5F7] text-black transition-colors">Songs</button>
-      <button type="button" data-view="albums" class="px-3.5 py-1.5 rounded-full text-xs font-medium text-[#A1A1A6] hover:text-[#F5F5F7] transition-colors">Albums</button>
-      <button type="button" data-view="artists" class="px-3.5 py-1.5 rounded-full text-xs font-medium text-[#A1A1A6] hover:text-[#F5F5F7] transition-colors">Artists</button>
-      <button type="button" data-view="list" class="px-3.5 py-1.5 rounded-full text-xs font-medium text-[#A1A1A6] hover:text-[#F5F5F7] transition-colors">List</button>
+    <div class="inline-flex items-center p-1 rounded-full bg-card2 border border-sep/[0.08]" id="view-tabs" role="tablist">
+      <button type="button" data-view="grid" class="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-ink text-inverse transition-colors">Songs</button>
+      <button type="button" data-view="albums" class="px-3.5 py-1.5 rounded-full text-xs font-medium text-ink-2 hover:text-ink transition-colors">Albums</button>
+      <button type="button" data-view="artists" class="px-3.5 py-1.5 rounded-full text-xs font-medium text-ink-2 hover:text-ink transition-colors">Artists</button>
+      <button type="button" data-view="list" class="px-3.5 py-1.5 rounded-full text-xs font-medium text-ink-2 hover:text-ink transition-colors">List</button>
     </div>
 
     <div class="flex flex-wrap items-center gap-2 flex-1 justify-end">
@@ -83,58 +83,58 @@ function escapeHtml(s) {
 function showMsg(text, isErr) {
   const el = $('lib-msg');
   el.textContent = text;
-  el.className = 'text-[13px] font-medium ' + (isErr ? 'text-red-400' : 'text-[#30D158]');
+  el.className = 'text-[13px] font-medium ' + (isErr ? 'text-red' : 'text-green');
 }
 
 function placeholderArt(label) {
   const ch = (label || 'A').trim().charAt(0).toUpperCase();
-  return `<div class="w-full h-full bg-[#1C1C1F] flex items-center justify-center text-3xl font-bold text-white/20 select-none">${escapeHtml(ch)}</div>`;
+  return `<div class="w-full h-full bg-card2 flex items-center justify-center text-3xl font-bold text-ink-3 select-none">${escapeHtml(ch)}</div>`;
 }
 
 function platformDots(t) {
   const dots = [];
-  if (t.in_apple) dots.push('<span title="Apple Music" class="w-2 h-2 rounded-full bg-[#F33809]"></span>');
-  if (t.in_spotify) dots.push('<span title="Spotify" class="w-2 h-2 rounded-full bg-[#30D158]"></span>');
-  if (t.in_ytmusic) dots.push('<span title="YouTube Music" class="w-2 h-2 rounded-full bg-red-400"></span>');
-  if (t.in_soundcloud) dots.push('<span title="SoundCloud" class="w-2 h-2 rounded-full bg-orange-400"></span>');
+  if (t.in_apple) dots.push('<span title="Apple Music" class="w-2 h-2 rounded-full bg-accent"></span>');
+  if (t.in_spotify) dots.push('<span title="Spotify" class="w-2 h-2 rounded-full bg-green"></span>');
+  if (t.in_ytmusic) dots.push('<span title="YouTube Music" class="w-2 h-2 rounded-full bg-red"></span>');
+  if (t.in_soundcloud) dots.push('<span title="SoundCloud" class="w-2 h-2 rounded-full bg-orange"></span>');
   return dots.join('');
 }
 
 function platformPills(t) {
   const pills = [];
-  if (t.in_apple) pills.push('<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F33809]/15 text-[#FF6B47]">Apple</span>');
-  if (t.in_spotify) pills.push('<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#30D158]/15 text-[#30D158]">Spotify</span>');
-  if (t.in_ytmusic) pills.push('<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-red-500/15 text-red-300">YT Music</span>');
-  if (t.in_soundcloud) pills.push('<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-orange-500/15 text-orange-300">SoundCloud</span>');
+  if (t.in_apple) pills.push('<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-accent/15 text-accent">Apple</span>');
+  if (t.in_spotify) pills.push('<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-green/15 text-green">Spotify</span>');
+  if (t.in_ytmusic) pills.push('<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-red/15 text-red">YT Music</span>');
+  if (t.in_soundcloud) pills.push('<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-orange/15 text-orange">SoundCloud</span>');
   return pills.join('');
 }
 
 function renderCatalog() {
   const root = $('catalog-root');
   if (!cachedItems.length) {
-    root.innerHTML = '<div class="panel p-14 text-center space-y-2"><p class="text-[15px] font-semibold">Your unified library is empty</p><p class="text-xs text-[#A1A1A6]">Click Import Library above to pull your Apple Music and Spotify libraries, or add YouTube Music and SoundCloud.</p></div>';
+    root.innerHTML = '<div class="panel p-14 text-center space-y-2"><p class="text-[15px] font-semibold">Your unified library is empty</p><p class="text-xs text-ink-2">Click Import Library above to pull your Apple Music and Spotify libraries, or add YouTube Music and SoundCloud.</p></div>';
     return;
   }
 
   if (activeView === 'grid') {
     root.innerHTML = `<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5">${cachedItems.map(t => `
       <article class="group space-y-2.5 min-w-0">
-        <div class="relative aspect-square rounded-2xl overflow-hidden bg-[#161618] border border-white/[0.08]">
+        <div class="relative aspect-square rounded-2xl overflow-hidden bg-card border border-sep/[0.08]">
           ${t.artwork ? `<img src="${escapeHtml(t.artwork)}" alt="" loading="lazy" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.04]">` : placeholderArt(t.artist)}
-          <div class="absolute top-2.5 right-2.5 px-2 py-1 rounded-full bg-black/70 backdrop-blur-md flex items-center gap-1.5 border border-white/10">
+          <div class="absolute top-2.5 right-2.5 px-2 py-1 rounded-full bg-black/70 backdrop-blur-md flex items-center gap-1.5 border border-sep">
             ${platformDots(t)}
           </div>
           <div class="absolute inset-x-0 bottom-0 p-2.5 bg-gradient-to-t from-black/85 via-black/45 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-between gap-1.5">
-            <button type="button" onclick="queueTrack('${escapeHtml(t.norm_key)}')" class="px-2.5 py-1 rounded-full bg-[#F5F5F7] text-black text-[11px] font-semibold hover:bg-white">Queue</button>
+            <button type="button" onclick="queueTrack('${escapeHtml(t.norm_key)}')" class="px-2.5 py-1 rounded-full bg-ink text-inverse text-[11px] font-semibold hover:bg-card">Queue</button>
             <div class="flex items-center gap-1">
-              ${!t.in_apple ? `<button type="button" onclick="syncSingle('${escapeHtml(t.norm_key)}','to_apple')" class="px-2 py-1 rounded-full bg-black/75 text-[#F5F5F7] border border-white/20 text-[11px] font-medium hover:bg-black">+ Apple</button>` : ''}
-              ${!t.in_spotify ? `<button type="button" onclick="syncSingle('${escapeHtml(t.norm_key)}','to_spotify')" class="px-2 py-1 rounded-full bg-black/75 text-[#F5F5F7] border border-white/20 text-[11px] font-medium hover:bg-black">+ Spotify</button>` : ''}
+              ${!t.in_apple ? `<button type="button" onclick="syncSingle('${escapeHtml(t.norm_key)}','to_apple')" class="px-2 py-1 rounded-full bg-black/75 text-ink border border-sep text-[11px] font-medium hover:bg-black">+ Apple</button>` : ''}
+              ${!t.in_spotify ? `<button type="button" onclick="syncSingle('${escapeHtml(t.norm_key)}','to_spotify')" class="px-2 py-1 rounded-full bg-black/75 text-ink border border-sep text-[11px] font-medium hover:bg-black">+ Spotify</button>` : ''}
             </div>
           </div>
         </div>
         <div class="px-0.5 min-w-0">
-          <p class="text-[13px] font-semibold text-[#F5F5F7] truncate leading-snug">${escapeHtml(t.track)}</p>
-          <p class="text-xs text-[#A1A1A6] truncate mt-0.5">${escapeHtml(t.artist)}</p>
+          <p class="text-[13px] font-semibold text-ink truncate leading-snug">${escapeHtml(t.track)}</p>
+          <p class="text-xs text-ink-2 truncate mt-0.5">${escapeHtml(t.artist)}</p>
         </div>
       </article>
     `).join('')}</div>`;
@@ -154,12 +154,12 @@ function renderCatalog() {
     const albums = Array.from(map.values()).sort((a, b) => b.count - a.count);
     root.innerHTML = `<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5">${albums.map(a => `
       <button type="button" onclick="filterByText('${escapeHtml(a.album)}')" class="group text-left space-y-2.5 min-w-0">
-        <div class="aspect-square rounded-2xl overflow-hidden bg-[#161618] border border-white/[0.08]">
+        <div class="aspect-square rounded-2xl overflow-hidden bg-card border border-sep/[0.08]">
           ${a.artwork ? `<img src="${escapeHtml(a.artwork)}" alt="" loading="lazy" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.04]">` : placeholderArt(a.album)}
         </div>
         <div class="px-0.5 min-w-0">
-          <p class="text-[13px] font-semibold text-[#F5F5F7] truncate">${escapeHtml(a.album)}</p>
-          <p class="text-xs text-[#A1A1A6] truncate mt-0.5">${escapeHtml(a.artist)} · ${a.count}</p>
+          <p class="text-[13px] font-semibold text-ink truncate">${escapeHtml(a.album)}</p>
+          <p class="text-xs text-ink-2 truncate mt-0.5">${escapeHtml(a.artist)} · ${a.count}</p>
         </div>
       </button>
     `).join('')}</div>`;
@@ -178,34 +178,34 @@ function renderCatalog() {
     const artists = Array.from(map.values()).sort((a, b) => b.count - a.count);
     root.innerHTML = `<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6">${artists.map(a => `
       <button type="button" onclick="filterByText('${escapeHtml(a.artist)}')" class="group text-center space-y-3 min-w-0">
-        <div class="aspect-square rounded-full overflow-hidden bg-[#161618] border border-white/[0.08] mx-auto">
+        <div class="aspect-square rounded-full overflow-hidden bg-card border border-sep/[0.08] mx-auto">
           ${a.artwork ? `<img src="${escapeHtml(a.artwork)}" alt="" loading="lazy" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.04]">` : placeholderArt(a.artist)}
         </div>
         <div class="min-w-0">
-          <p class="text-[13px] font-semibold text-[#F5F5F7] truncate">${escapeHtml(a.artist)}</p>
-          <p class="text-xs text-[#A1A1A6] tabular">${a.count} ${a.count === 1 ? 'track' : 'tracks'}</p>
+          <p class="text-[13px] font-semibold text-ink truncate">${escapeHtml(a.artist)}</p>
+          <p class="text-xs text-ink-2 tabular">${a.count} ${a.count === 1 ? 'track' : 'tracks'}</p>
         </div>
       </button>
     `).join('')}</div>`;
     return;
   }
 
-  root.innerHTML = `<div class="panel overflow-hidden"><div class="divide-y divide-white/[0.06]">${cachedItems.map(t => `
-    <div class="px-5 py-3 flex items-center justify-between gap-4 hover:bg-white/[0.03] transition-colors">
+  root.innerHTML = `<div class="panel overflow-hidden"><div class="divide-y divide-sep/[0.06]">${cachedItems.map(t => `
+    <div class="px-5 py-3 flex items-center justify-between gap-4 hover:bg-fill transition-colors">
       <div class="flex items-center gap-3.5 min-w-0 flex-1">
-        <div class="w-11 h-11 rounded-lg overflow-hidden bg-[#1C1C1F] border border-white/[0.08] shrink-0">
+        <div class="w-11 h-11 rounded-lg overflow-hidden bg-card2 border border-sep/[0.08] shrink-0">
           ${t.artwork ? `<img src="${escapeHtml(t.artwork)}" alt="" loading="lazy" class="w-full h-full object-cover">` : placeholderArt(t.artist)}
         </div>
         <div class="min-w-0">
-          <p class="text-[13px] font-semibold text-[#F5F5F7] truncate">${escapeHtml(t.track)}</p>
-          <p class="text-xs text-[#A1A1A6] truncate">${escapeHtml(t.artist)}${t.album ? ' · ' + escapeHtml(t.album) : ''}</p>
+          <p class="text-[13px] font-semibold text-ink truncate">${escapeHtml(t.track)}</p>
+          <p class="text-xs text-ink-2 truncate">${escapeHtml(t.artist)}${t.album ? ' · ' + escapeHtml(t.album) : ''}</p>
         </div>
       </div>
       <div class="flex items-center gap-3 shrink-0">
         <div class="hidden sm:flex items-center gap-1.5">${platformPills(t)}</div>
-        <button type="button" onclick="queueTrack('${escapeHtml(t.norm_key)}')" class="text-xs font-medium text-[#A1A1A6] hover:text-[#F5F5F7]">Queue</button>
-        ${!t.in_apple ? `<button type="button" onclick="syncSingle('${escapeHtml(t.norm_key)}','to_apple')" class="text-xs font-medium text-[#FF6B47] hover:underline">+ Apple</button>` : ''}
-        ${!t.in_spotify ? `<button type="button" onclick="syncSingle('${escapeHtml(t.norm_key)}','to_spotify')" class="text-xs font-medium text-[#30D158] hover:underline">+ Spotify</button>` : ''}
+        <button type="button" onclick="queueTrack('${escapeHtml(t.norm_key)}')" class="text-xs font-medium text-ink-2 hover:text-ink">Queue</button>
+        ${!t.in_apple ? `<button type="button" onclick="syncSingle('${escapeHtml(t.norm_key)}','to_apple')" class="text-xs font-medium text-accent hover:underline">+ Apple</button>` : ''}
+        ${!t.in_spotify ? `<button type="button" onclick="syncSingle('${escapeHtml(t.norm_key)}','to_spotify')" class="text-xs font-medium text-green hover:underline">+ Spotify</button>` : ''}
       </div>
     </div>
   `).join('')}</div></div>`;
@@ -216,7 +216,7 @@ function filterByText(text) {
   activeView = 'grid';
   document.querySelectorAll('#view-tabs button').forEach(b => {
     const on = b.dataset.view === 'grid';
-    b.className = 'px-3.5 py-1.5 rounded-full text-xs transition-colors ' + (on ? 'font-semibold bg-[#F5F5F7] text-black' : 'font-medium text-[#A1A1A6] hover:text-[#F5F5F7]');
+    b.className = 'px-3.5 py-1.5 rounded-full text-xs transition-colors ' + (on ? 'font-semibold bg-ink text-inverse' : 'font-medium text-ink-2 hover:text-ink');
   });
   loadLibrary();
 }
@@ -248,7 +248,7 @@ document.querySelectorAll('#view-tabs button').forEach(btn => {
     activeView = btn.dataset.view;
     document.querySelectorAll('#view-tabs button').forEach(b => {
       const on = b === btn;
-      b.className = 'px-3.5 py-1.5 rounded-full text-xs transition-colors ' + (on ? 'font-semibold bg-[#F5F5F7] text-black' : 'font-medium text-[#A1A1A6] hover:text-[#F5F5F7]');
+      b.className = 'px-3.5 py-1.5 rounded-full text-xs transition-colors ' + (on ? 'font-semibold bg-ink text-inverse' : 'font-medium text-ink-2 hover:text-ink');
     });
     renderCatalog();
   });

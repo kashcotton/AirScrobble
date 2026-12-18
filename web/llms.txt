@@ -1,10 +1,10 @@
-# AirScrobble
+# Nowheard
 
 > Keep Spotify's social features without using Spotify. Self-hosted open-source music bridge and multi-scrobble hub for people who listen on Apple Music, Plex, Jellyfin, Navidrome / Subsonic, WebScrobbler, ListenBrainz / Koito, or Last.fm — but still want Spotify Blends, Discord, Instagram, and Tunesimo because everyone and everything uses Spotify. No Spotify Premium and no 24/7 Mac required.
 
 ## Overview
 
-AirScrobble runs in a low-RAM Docker container (`linux/amd64` and `linux/arm64`, ~45 MB idle RAM on Raspberry Pi 5 via Idle Chrome Sleep) and combines a full multi-source to multi-client scrobble pipeline with a headless Spotify Free playback engine, a Unified Cross-Platform Library, and automatic Spotify → Apple Music playlist syncing.
+Nowheard runs in a low-RAM Docker container (`linux/amd64` and `linux/arm64`, ~45 MB idle RAM on Raspberry Pi 5 via Idle Chrome Sleep) and combines a full multi-source to multi-client scrobble pipeline with a headless Spotify Free playback engine, a Unified Cross-Platform Library, and automatic Spotify → Apple Music playlist syncing.
 
 ## Key Capabilities
 
@@ -14,16 +14,16 @@ AirScrobble runs in a low-RAM Docker container (`linux/amd64` and `linux/arm64`,
 - **ISRC-First Matching & Overrides:** Persistent SQLite match cache → exact Spotify ISRC lookup → scored fallback, plus 1-click custom Spotify URL overrides for unreleased or alternate-titled tracks.
 - **Unified Music Library (`/library`) & Playlist Sync (`/blends`):** Centralize saved tracks across Apple Music, Spotify, YouTube Music, and SoundCloud, and auto-mirror Spotify playlists & Blends into Apple Music every 30 minutes.
 - **Security & Multi-User (`/account`):** AES-256-GCM at-rest encryption for all stored tokens and keys (`AIRSCROBBLE_ENCRYPTION_KEY` or `0600` master key), salted `scrypt` password hashing, admin/user role-based access control, brute-force IP rate limiting, CSRF protection, and strict HTTP security headers.
-- **One-Click Apple Music Authorization:** Uses official Apple MusicKit JS via `https://airscrobble.pages.dev/connect` so self-hosters do not need an Apple Developer account.
+- **One-Click Apple Music Authorization:** Uses official Apple MusicKit JS via `https://nowheard.pages.dev/connect` so self-hosters do not need an Apple Developer account.
 
 ## Links
 
-- [Homepage](https://airscrobble.pages.dev/): Product overview, deployment guides, and documentation
-- [Live Demo](https://airscrobble.pages.dev/demo): Interactive browser sandbox to simulate plays, test regex transformers, browse Unified Library, and preview Discord Rich Presence & Live SVG Badge
-- [Wiki & Documentation](https://airscrobble.pages.dev/wiki): Complete self-hosted guide covering Docker, Coolify, Sources, Clients, Pipeline, Discord Rich Presence, Live Badge, Security, and Troubleshooting
-- [Connect Apple Music](https://airscrobble.pages.dev/connect): One-click official MusicKit JS authorization portal for self-hosted AirScrobble instances
-- [GitHub Repository](https://github.com/kashcotton/AirScrobble): Full source code, Dockerfile, docker-compose.yml, coolify-compose.yml, portainer-stack.yml, and native macOS Swift app
+- [Homepage](https://nowheard.pages.dev/): Product overview, deployment guides, and documentation
+- [Live Demo](https://nowheard.pages.dev/demo): Interactive browser sandbox to simulate plays, test regex transformers, browse Unified Library, and preview Discord Rich Presence & Live SVG Badge
+- [Wiki & Documentation](https://nowheard.pages.dev/wiki): Complete self-hosted guide covering Docker, Coolify, Sources, Clients, Pipeline, Discord Rich Presence, Live Badge, Security, and Troubleshooting
+- [Connect Apple Music](https://nowheard.pages.dev/connect): One-click official MusicKit JS authorization portal for self-hosted Nowheard instances
+- [GitHub Repository](https://github.com/kashcotton/Nowheard): Full source code, Dockerfile, docker-compose.yml, coolify-compose.yml, portainer-stack.yml, and native macOS Swift app
 
 ## Legal & Privacy
 
-AirScrobble is an independent open-source project provided "AS IS" with no affiliation with Apple, Spotify, Last.fm, ListenBrainz, Plex, Jellyfin, Navidrome, Maloja, Koito, WebScrobbler, Discord, Instagram, or any other third-party platform. All listening history, queues, user accounts, and encrypted credentials remain on the user's own self-hosted hardware; `airscrobble.pages.dev` only serves signed MusicKit Developer JWTs and returns the Music User Token via a client-side URL fragment.
+Nowheard is an independent open-source project provided "AS IS" with no affiliation with Apple, Spotify, Last.fm, ListenBrainz, Plex, Jellyfin, Navidrome, Maloja, Koito, WebScrobbler, Discord, Instagram, or any other third-party platform. All listening history, queues, user accounts, and encrypted credentials remain on the user's own self-hosted hardware; `nowheard.pages.dev` only serves signed MusicKit Developer JWTs and returns the Music User Token via a client-side URL fragment.

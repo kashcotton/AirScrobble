@@ -1,50 +1,44 @@
 <!DOCTYPE html>
-<html lang="en" class="dark scroll-smooth">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AirScrobble — Keep Spotify's Social Features Without Using Spotify</title>
-  <meta name="description" content="Built for people who don't want Spotify, but still want Spotify Blends, Discord Listening status, Instagram, and Tunesimo because everyone else uses Spotify. Self-hosted Docker hub for Apple Music, Plex, Jellyfin, Navidrome, and more — no Spotify Premium required.">
-  <meta name="keywords" content="AirScrobble, multi-scrobbler alternative, sync Apple Music to Spotify, Plex scrobbler, Jellyfin scrobbler, Navidrome Subsonic scrobbler, WebScrobbler webhook, Maloja scrobbler, Koito ListenBrainz, YouTube Music to Spotify Blend, update Spotify Blend without Premium, Discord Listening to Spotify Apple Music, Instagram Spotify status, Tunesimo, self-hosted Docker music sync, AES-256-GCM">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Nowheard — Every play, everywhere you listen</title>
+  <meta name="description" content="Nowheard is a free, self-hosted scrobbler. It captures every play from Apple Music, Plex, Jellyfin, Navidrome, and your browser, sends it to Last.fm, ListenBrainz, and Maloja, shows it on Discord, and keeps your Spotify Blends, Instagram, and Tunesimo up to date without Spotify Premium.">
+  <meta name="keywords" content="Nowheard, scrobbler, Instagram Spotify status, Tunesimo, Apple Music to Spotify Blend, multi-scrobbler alternative, Apple Music scrobbler, Apple Music Last.fm, Apple Music Discord status, Plex scrobbler, Jellyfin scrobbler, Navidrome scrobbler, ListenBrainz, Maloja, Spotify Blend without Premium, Raspberry Pi scrobbler, self-hosted Docker">
   <meta name="robots" content="index, follow">
   <meta name="google-site-verification" content="mPP41fR0dl71wG2KoKNNR8BN9KoxFY9ZCNEyTinYhgI">
-  <meta name="theme-color" content="#000000">
-  <link rel="canonical" href="https://airscrobble.pages.dev/">
+  <meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <link rel="canonical" href="https://nowheard.pages.dev/">
   <link rel="icon" type="image/svg+xml" href="/logo.svg">
-  <link rel="icon" type="image/png" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="en_US">
-  <meta property="og:site_name" content="AirScrobble">
-  <meta property="og:title" content="AirScrobble — Keep Spotify's social features without using Spotify.">
-  <meta property="og:description" content="Listen on Apple Music, Plex, Jellyfin, Navidrome, or any player — and still stay in Spotify Blends, Discord, Instagram, and Tunesimo with zero Spotify Premium.">
-  <meta property="og:url" content="https://airscrobble.pages.dev/">
-  <meta property="og:image" content="https://airscrobble.pages.dev/og-image.png">
-  <meta property="og:image:secure_url" content="https://airscrobble.pages.dev/og-image.png">
-  <meta property="og:image:type" content="image/png">
+  <meta property="og:site_name" content="Nowheard">
+  <meta property="og:title" content="Nowheard — Every play, everywhere you listen">
+  <meta property="og:description" content="Scrobble Apple Music, Plex, Jellyfin, and Navidrome to Last.fm and ListenBrainz, show it on Discord, and keep Spotify Blends, Instagram, and Tunesimo up to date. Free and self-hosted.">
+  <meta property="og:url" content="https://nowheard.pages.dev/">
+  <meta property="og:image" content="https://nowheard.pages.dev/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="AirScrobble — Your music. Everywhere.">
+  <meta property="og:image:alt" content="Nowheard">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="AirScrobble — Keep Spotify's social features without using Spotify.">
-  <meta name="twitter:description" content="Listen on Apple Music, Plex, Jellyfin, Navidrome, or any player — and still stay in Spotify Blends, Discord, Instagram, and Tunesimo with zero Spotify Premium.">
-  <meta name="twitter:image" content="https://airscrobble.pages.dev/og-image.png">
-  <meta name="twitter:image:alt" content="AirScrobble — Your music. Everywhere.">
+  <meta name="twitter:title" content="Nowheard — Every play, everywhere you listen">
+  <meta name="twitter:description" content="Scrobble Apple Music, Plex, Jellyfin, and Navidrome to Last.fm and ListenBrainz, show it on Discord, and keep Spotify Blends, Instagram, and Tunesimo up to date. Free and self-hosted.">
+  <meta name="twitter:image" content="https://nowheard.pages.dev/og-image.png">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
-    "name": "AirScrobble",
+    "name": "Nowheard",
     "applicationCategory": "MultimediaApplication",
     "operatingSystem": "Linux, macOS, Docker",
-    "url": "https://airscrobble.pages.dev/",
-    "codeRepository": "https://github.com/kashcotton/AirScrobble",
-    "description": "Self-hosted Docker multi-scrobble hub and cross-platform music bridge connecting Apple Music, Plex, Jellyfin, Navidrome/Subsonic, WebScrobbler, ListenBrainz, and Last.fm to Spotify Free, Last.fm, ListenBrainz/Koito, and Maloja with regex transformers, Dead Letter Queue recovery, Unified Library, and AES-256-GCM encryption.",
-    "offers": {
-      "@type": "Offer",
-      "price": "0",
-      "priceCurrency": "USD"
-    }
+    "url": "https://nowheard.pages.dev/",
+    "codeRepository": "https://github.com/kashcotton/Nowheard",
+    "description": "Free, self-hosted scrobbler that captures plays from Apple Music, Plex, Jellyfin, Navidrome, Last.fm, ListenBrainz, and any ListenBrainz-compatible app, then sends them to Last.fm, ListenBrainz, Maloja, Discord, and Spotify.",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
   }
   </script>
   <script type="application/ld+json">
@@ -52,651 +46,398 @@
     "@context": "https://schema.org",
     "@type": "FAQPage",
     "mainEntity": [
-      {
-        "@type": "Question",
-        "name": "Can I update Spotify Blends from Apple Music without Spotify Premium?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "Yes. AirScrobble runs a silent Spotify Free web player inside Docker with native Google Chrome Widevine DRM and uBlock Origin Lite, matching your tracks and streaming them in full so Spotify counts them toward daily Blend updates, Discord, Instagram, and Tunesimo."
-        }
-      },
-      {
-        "@type": "Question",
-        "name": "Does it work with platforms other than Apple Music?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "Yes. Any music platform or player that scrobbles to Last.fm—including YouTube Music, Tidal, Qobuz, SoundCloud, Plex, Jellyfin, Navidrome, Deezer, Bandcamp, and Amazon Music—works out of the box, plus a webhook API for iOS Shortcuts."
-        }
-      },
-      {
-        "@type": "Question",
-        "name": "Do I need to leave my Mac on 24/7?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "No. AirScrobble runs headless in Docker on amd64 and arm64 (including Raspberry Pi 5, VPS, and NAS) and polls Apple Music cloud history across all your devices."
-        }
-      },
-      {
-        "@type": "Question",
-        "name": "Can it scrobble Apple Music to Last.fm and ListenBrainz without duplicates?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "Yes. AirScrobble includes official Last.fm API 2.0 scrobbling and ListenBrainz support with three layers of duplicate and feedback-loop protection."
-        }
-      }
+      { "@type": "Question", "name": "Do I need Spotify Premium?", "acceptedAnswer": { "@type": "Answer", "text": "No. Nowheard plays your songs on a free Spotify account in a silent background browser so Spotify counts them toward Blends, Instagram, Tunesimo, and Friend Activity. Spotify is optional; you can use Nowheard just as a scrobbler." } },
+      { "@type": "Question", "name": "Does it run on a Raspberry Pi?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Nowheard runs in Docker on arm64 and amd64, including Raspberry Pi 4 and 5, a NAS, or a VPS. It uses about 60 MB of memory when Spotify mirroring is off." } },
+      { "@type": "Question", "name": "When does a song get scrobbled?", "acceptedAnswer": { "@type": "Answer", "text": "Nowheard follows the Last.fm rules: a song is scrobbled once you have heard half of it or four minutes, whichever comes first. Songs shorter than 30 seconds are never scrobbled." } },
+      { "@type": "Question", "name": "Will I get duplicate scrobbles?", "acceptedAnswer": { "@type": "Answer", "text": "No. Every play is checked against your history and each service before it is sent, and plays that Nowheard sent itself are never re-imported." } }
     ]
   }
   </script>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/app.css">
   <style>
-    :root {
-      color-scheme: dark;
-    }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
-      background-color: #000000;
-      color: #F5F5F7;
-      -webkit-font-smoothing: antialiased;
-      -moz-osx-font-smoothing: grayscale;
-    }
-    ::selection {
-      background-color: #F33809;
-      color: #FFFFFF;
-    }
-    .surface {
-      background-color: #161618;
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 20px;
-    }
-    .surface-subtle {
-      background-color: #111113;
-      border: 1px solid rgba(255, 255, 255, 0.07);
-      border-radius: 16px;
-    }
-    .nav-bar {
-      background-color: rgba(0, 0, 0, 0.78);
-      backdrop-filter: saturate(180%) blur(20px);
-      -webkit-backdrop-filter: saturate(180%) blur(20px);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    }
-    .btn-apple-primary {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.5rem;
-      background-color: #F5F5F7;
-      color: #000000;
-      font-size: 0.9375rem;
-      font-weight: 600;
-      padding: 0.75rem 1.5rem;
-      border-radius: 9999px;
-      transition: background-color 180ms ease, transform 180ms ease;
-    }
-    .btn-apple-primary:hover {
-      background-color: #FFFFFF;
-    }
-    .btn-apple-accent {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.5rem;
-      background-color: #F33809;
-      color: #FFFFFF;
-      font-size: 0.9375rem;
-      font-weight: 600;
-      padding: 0.75rem 1.5rem;
-      border-radius: 9999px;
-      transition: background-color 180ms ease;
-    }
-    .btn-apple-accent:hover {
-      background-color: #FF4A1C;
-    }
-    .btn-apple-secondary {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.5rem;
-      background-color: rgba(255, 255, 255, 0.08);
-      color: #F5F5F7;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      font-size: 0.9375rem;
-      font-weight: 500;
-      padding: 0.75rem 1.5rem;
-      border-radius: 9999px;
-      transition: background-color 180ms ease, border-color 180ms ease;
-    }
-    .btn-apple-secondary:hover {
-      background-color: rgba(255, 255, 255, 0.14);
-      border-color: rgba(255, 255, 255, 0.22);
-    }
-    .tab-btn {
-      padding: 0.45rem 1rem;
-      border-radius: 9999px;
-      font-size: 0.8125rem;
-      font-weight: 500;
-      color: #A1A1A6;
-      transition: background-color 150ms ease, color 150ms ease;
-    }
-    .tab-btn[aria-selected="true"] {
-      background-color: #F5F5F7;
-      color: #000000;
-    }
-    .code-block {
-      background-color: #0A0A0C;
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 14px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 0.8125rem;
-      color: #E5E5EA;
-      overflow-x: auto;
-    }
-    .tabular {
-      font-variant-numeric: tabular-nums;
-    }
-    a:focus-visible, button:focus-visible {
-      outline: 2px solid #F33809;
-      outline-offset: 2px;
-    }
-    .skip-link {
-      position: absolute;
-      left: -9999px;
-      top: 0;
-      z-index: 100;
-      background: #F5F5F7;
-      color: #000000;
-      padding: 0.5rem 1rem;
-      border-radius: 9999px;
-      font-size: 0.8125rem;
-      font-weight: 600;
-    }
-    .skip-link:focus { left: 1rem; top: 0.75rem; }
-    .reveal {
-      opacity: 0;
-      transform: translateY(28px) scale(0.985);
-      transition: opacity 720ms cubic-bezier(0.16, 1, 0.3, 1), transform 720ms cubic-bezier(0.16, 1, 0.3, 1);
-      will-change: opacity, transform;
-    }
-    .reveal.in-view {
-      opacity: 1;
-      transform: translateY(0) scale(1);
-    }
-    .reveal-delay-1 { transition-delay: 80ms; }
-    .reveal-delay-2 { transition-delay: 160ms; }
-    .reveal-delay-3 { transition-delay: 240ms; }
-    #hero-stage {
-      transform-origin: center top;
-      will-change: transform;
-      transition: transform 80ms linear;
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .reveal {
-        opacity: 1;
-        transform: none;
-        transition: none;
-      }
-      #hero-stage {
-        transform: none !important;
-      }
-    }
+    html { scroll-behavior: smooth; scroll-padding-top: 64px; }
+    .reveal { opacity: 0; transform: translateY(24px); transition: opacity .8s cubic-bezier(.2,.7,.2,1), transform .8s cubic-bezier(.2,.7,.2,1); }
+    .reveal.in { opacity: 1; transform: none; }
+    @media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } html { scroll-behavior: auto; } }
+    .shot { box-shadow: 0 30px 80px -20px rgb(0 0 0 / .35), 0 0 0 1px rgb(var(--ink) / .06); }
+    .phone { border-radius: 44px; padding: 10px; background: rgb(var(--ink) / .92); box-shadow: 0 30px 70px -20px rgb(0 0 0 / .45); }
+    .phone img { border-radius: 34px; display: block; width: 100%; }
+    .stage { perspective: 1800px; }
+    .tilt { transform-origin: 50% 0%; transform: rotateX(calc(var(--t, 1) * 24deg)) scale(calc(1 - var(--t, 1) * .12)); will-change: transform; }
+    .statement span { opacity: .16; transition: opacity .25s linear; }
+    .statement span.lit { opacity: 1; }
+    [data-speed], [data-zoom] { will-change: transform; }
+    @media (prefers-reduced-motion: reduce) { .tilt, [data-speed], [data-zoom] { transform: none !important; } .statement span { opacity: 1; } }
   </style>
 </head>
-<body class="min-h-screen flex flex-col">
-  <a href="#main-content" class="skip-link">Skip to main content</a>
-  <header class="nav-bar sticky top-0 z-50">
-    <div class="max-w-5xl mx-auto px-6 h-12 flex items-center justify-between gap-4">
-      <a href="/" aria-current="page" class="flex items-center gap-2.5 text-[15px] font-semibold tracking-[-0.02em] text-[#F5F5F7]">
-        <img src="/logo.svg" alt="" aria-hidden="true" class="w-6 h-6 object-contain">
-        AirScrobble
+<body class="bg-bg text-ink antialiased">
+  <a href="#main" class="skip-link">Skip to content</a>
+
+  <header class="sticky top-0 z-50 material border-b border-sep">
+    <div class="max-w-6xl mx-auto px-5 h-[52px] flex items-center justify-between gap-4">
+      <a href="/" class="flex items-center gap-2 font-semibold text-[17px] tracking-tight">
+        <img src="/logo.svg" alt="" aria-hidden="true" class="w-6 h-6">Nowheard
       </a>
-      <nav class="hidden md:flex items-center gap-6 text-xs font-medium text-[#A1A1A6]" aria-label="Main">
-        <a href="#features" class="hover:text-[#F5F5F7] transition-colors">Features</a>
-        <a href="#deploy" class="hover:text-[#F5F5F7] transition-colors">Deploy</a>
-        <a href="#setup" class="hover:text-[#F5F5F7] transition-colors">Setup</a>
-        <a href="#env" class="hover:text-[#F5F5F7] transition-colors">Variables</a>
-        <a href="#faq" class="hover:text-[#F5F5F7] transition-colors">FAQ</a>
-        <a href="/demo" class="hover:text-[#F5F5F7] transition-colors">Demo</a>
-        <a href="/wiki" class="hover:text-[#F5F5F7] transition-colors">Wiki</a>
-        <a href="https://github.com/kashcotton/AirScrobble" target="_blank" rel="noopener" class="hover:text-[#F5F5F7] transition-colors">GitHub</a>
+      <nav class="hidden md:flex items-center gap-7 text-[13px] text-ink-2" aria-label="Main">
+        <a href="#features" class="hover:text-ink">Features</a>
+        <a href="#works-with" class="hover:text-ink">Works With</a>
+        <a href="#deploy" class="hover:text-ink">Get Started</a>
+        <a href="#faq" class="hover:text-ink">FAQ</a>
+        <a href="/wiki" class="hover:text-ink">Guide</a>
+        <a href="https://github.com/kashcotton/Nowheard" target="_blank" rel="noopener" class="hover:text-ink">GitHub</a>
       </nav>
-      <a href="/connect" class="px-3.5 py-1.5 rounded-full bg-[#F33809] hover:bg-[#FF4A1C] text-white text-xs font-semibold transition-colors">Connect Apple Music</a>
+      <a href="/demo" class="btn-accent !min-h-[32px] !px-4 !text-[13px]">Try the Demo</a>
     </div>
-    <div id="scroll-progress" class="h-[1.5px] bg-[#F33809] w-0 transition-[width] duration-75 ease-out"></div>
   </header>
 
-  <main id="main-content" tabindex="-1" class="flex-1">
-    <section class="max-w-5xl mx-auto px-6 pt-20 pb-16 text-center">
-      <div class="flex justify-center mb-7">
-        <img src="/logo.svg" alt="AirScrobble" class="w-20 h-20 object-contain">
-      </div>
-      <h1 class="text-4xl sm:text-6xl font-bold tracking-[-0.035em] leading-[1.06] text-[#F5F5F7] max-w-4xl mx-auto">
-        Listen anywhere.<br>Keep Spotify's social features.
-      </h1>
-      <p class="mt-6 text-lg sm:text-xl text-[#A1A1A6] max-w-2xl mx-auto leading-relaxed">
-        Built for people who don't want to use Spotify — but still want Spotify Blends, Discord "Listening to Spotify", Instagram, and Tunesimo because everyone and everything uses Spotify. Listen on Apple Music, Plex, Jellyfin, Navidrome, or any player while AirScrobble silently mirrors your plays onto a free Spotify account in Docker.
-      </p>
-      <div class="mt-9 flex flex-wrap items-center justify-center gap-3.5">
-        <a href="/demo" class="btn-apple-accent">Try Live Demo</a>
-        <a href="#deploy" class="btn-apple-primary">Deploy with Docker</a>
-        <a href="/connect" class="btn-apple-secondary">Connect Apple Music</a>
-        <a href="https://github.com/kashcotton/AirScrobble" target="_blank" rel="noopener" class="btn-apple-secondary">GitHub</a>
-      </div>
-      <p class="mt-5 text-xs text-[#8E8E93]">
-        Runs natively on Linux amd64 &amp; arm64 (Raspberry Pi 5, VPS, NAS) · Docker Compose · Coolify · Portainer
-      </p>
-    </section>
-
-    <section class="max-w-5xl mx-auto px-6 pb-16">
-      <div class="rounded-2xl border border-amber-500/25 bg-amber-500/[0.07] px-5 py-4 flex items-start gap-3.5 text-left">
-        <svg class="w-5 h-5 text-amber-400 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
-          <line x1="12" y1="9" x2="12" y2="13"></line>
-          <line x1="12" y1="17" x2="12.01" y2="17"></line>
-        </svg>
-        <p class="text-[13px] text-amber-100/90 leading-relaxed">
-          <strong class="font-semibold text-amber-200">Use at your own risk.</strong> AirScrobble is an independent open-source project provided for personal, self-hosted use. Maintainers and contributors are <strong class="font-semibold text-white">not responsible</strong> for your Spotify, Apple Music, Last.fm, ListenBrainz, Discord, Instagram, or any other connected platform accounts — including warnings, session revocations, rate limits, restrictions, suspensions, bans, or changes to listening history or playlists. Automated web playback and session-cookie usage may conflict with third-party Terms of Service.
+  <main id="main" tabindex="-1">
+    <section>
+      <div class="max-w-5xl mx-auto px-5 pt-20 sm:pt-28 pb-14 text-center">
+        <img src="/logo.svg" alt="" aria-hidden="true" class="w-20 h-20 mx-auto mb-7">
+        <h1 class="text-[44px] leading-[1.05] sm:text-[72px] font-bold tracking-[-0.04em]">
+          Every play.<br><span class="text-ink-3">Everywhere you listen.</span>
+        </h1>
+        <p class="mt-6 text-[19px] sm:text-[21px] leading-relaxed text-ink-2 max-w-2xl mx-auto">
+          Nowheard scrobbles everything you play on Apple Music, Plex, Jellyfin, Navidrome, and the web. It sends your plays to Last.fm and ListenBrainz, shows them on Discord, and keeps your Spotify Blends, Instagram, and Tunesimo up to date, without Spotify.
         </p>
+        <div class="mt-9 flex flex-wrap items-center justify-center gap-3">
+          <a href="/demo" class="btn-accent !min-h-[48px] !px-7 !text-[17px]">Try the Live Demo</a>
+          <a href="#deploy" class="btn-secondary !min-h-[48px] !px-7 !text-[17px]">Get Started</a>
+        </div>
+        <p class="mt-5 text-[13px] text-ink-3">Free and open source · Runs on a Raspberry Pi · About 60 MB of RAM</p>
+      </div>
+      <div class="max-w-6xl mx-auto px-5 pb-10 stage" id="hero-stage">
+        <picture class="tilt block" id="hero-shot">
+          <source srcset="/screenshots/listen-now-dark.jpg" media="(prefers-color-scheme: dark)">
+          <img src="/screenshots/listen-now-light.jpg" alt="Nowheard Listen Now screen showing the song playing and recent scrobbles" class="shot w-full rounded-[18px]" width="2560" height="1600">
+        </picture>
       </div>
     </section>
 
-    <section class="max-w-5xl mx-auto px-6 pb-24 space-y-5">
-      <div id="hero-stage" class="surface p-2.5 sm:p-3.5 overflow-hidden">
-        <img src="/screenshots/dashboard.png" alt="AirScrobble Sync Monitor Dashboard" class="w-full rounded-[14px] block">
-        <div class="px-2 pt-3 pb-1 flex items-center justify-between gap-4 text-xs text-[#A1A1A6]">
-          <span class="font-medium text-[#F5F5F7]">Live Sync Monitor</span>
-          <span>Real-time stream progress, queue, and uBlock Origin Lite status</span>
-        </div>
-      </div>
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
-        <div class="surface p-2.5 sm:p-3.5 overflow-hidden reveal">
-          <div class="aspect-[16/10] w-full rounded-[14px] overflow-hidden bg-[#000000]">
-            <img src="/screenshots/library.png" alt="AirScrobble Unified Cross-Platform Library" class="w-full h-full object-cover object-top block">
-          </div>
-          <div class="px-2 pt-3 pb-1 flex items-center justify-between gap-3 text-xs text-[#A1A1A6]">
-            <span class="font-medium text-[#F5F5F7]">Unified Music Library</span>
-            <span>Apple Music, Spotify, YouTube Music &amp; SoundCloud</span>
-          </div>
-        </div>
-        <div class="surface p-2.5 sm:p-3.5 overflow-hidden reveal reveal-delay-1">
-          <div class="aspect-[16/10] w-full rounded-[14px] overflow-hidden bg-[#000000]">
-            <img src="/screenshots/blends.png" alt="AirScrobble Playlists and Blends" class="w-full h-full object-cover object-top block">
-          </div>
-          <div class="px-2 pt-3 pb-1 flex items-center justify-between gap-3 text-xs text-[#A1A1A6]">
-            <span class="font-medium text-[#F5F5F7]">Playlists &amp; Blends</span>
-            <span>Auto-sync Spotify playlists into Apple Music</span>
-          </div>
-        </div>
+    <section id="statement" class="relative" style="height: 240vh">
+      <div class="sticky top-0 h-screen flex items-center">
+        <p class="statement max-w-5xl mx-auto px-5 text-[34px] leading-[1.15] sm:text-[60px] font-bold tracking-[-0.035em]">Every song you play is counted once, kept forever, and sent everywhere it belongs. <span class="text-accent">Last.fm.</span> <span class="text-accent">ListenBrainz.</span> <span class="text-accent">Discord.</span> <span class="text-accent">Instagram.</span> <span class="text-accent">Tunesimo.</span> <span class="text-accent">Your friends' Blends.</span> Automatically.</p>
       </div>
     </section>
 
-    <section id="features" class="max-w-5xl mx-auto px-6 pb-24 space-y-10">
-      <div class="max-w-2xl">
-        <h2 class="text-3xl sm:text-4xl font-bold tracking-[-0.03em]">Engineered to stay out of your way.</h2>
-        <p class="mt-3 text-base text-[#A1A1A6] leading-relaxed">
-          Built from the ground up as a lightweight self-hosted hub that connects every service you listen on without paying for duplicate subscriptions.
-        </p>
+    <section id="features" class="max-w-6xl mx-auto px-5 pb-24">
+      <div class="text-center mb-12 reveal">
+        <h2 class="text-[36px] sm:text-[48px] font-bold tracking-[-0.03em] leading-tight">Made for people who love music.</h2>
+        <p class="mt-3 text-[19px] text-ink-2">Not for people who love configuring things.</p>
       </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <article class="surface p-6 space-y-2.5 md:col-span-2">
-          <h3 class="text-lg font-semibold tracking-[-0.02em]">Spotify Free playback with native Widevine &amp; uBlock Origin Lite</h3>
-          <p class="text-sm text-[#A1A1A6] leading-relaxed">
-            Instead of Spotify's Premium-only playback API, AirScrobble runs official Google Chrome with native Widevine DRM on both <code class="text-[#F5F5F7]">amd64</code> and <code class="text-[#F5F5F7]">arm64</code>, routed to a silent PulseAudio null-sink. uBlock Origin Lite (MV3) and network route filters block ads so tracks stream immediately.
-          </p>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <article class="card p-7 reveal">
+          <span class="w-11 h-11 rounded-[12px] bg-accent text-white flex items-center justify-center mb-5"><svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>
+          <h3 class="text-[21px] font-semibold tracking-tight">Scrobbles done right</h3>
+          <p class="mt-2 text-ink-2 leading-relaxed">Plays count once you've heard half the song or four minutes, the same rules Last.fm uses. No duplicates, no missed plays, and anything that fails is retried for you.</p>
         </article>
-        <article class="surface p-6 space-y-2.5">
-          <h3 class="text-lg font-semibold tracking-[-0.02em]">Full-song presence</h3>
-          <p class="text-sm text-[#A1A1A6] leading-relaxed">
-            Streams full tracks by default so Discord ("Listening to Spotify"), Instagram, Tunesimo, and daily Spotify Blends stay live from start to finish.
-          </p>
+        <article class="card p-7 reveal">
+          <span class="w-11 h-11 rounded-[12px] bg-[#5865F2] text-white flex items-center justify-center mb-5"><svg class="w-6 h-6" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.3 5.3A16.6 16.6 0 0015.2 4l-.5 1a15.3 15.3 0 00-5.4 0L8.8 4a16.6 16.6 0 00-4.1 1.3C2.1 9.2 1.4 13 1.7 16.8A16.7 16.7 0 006.8 19.4l1-1.6c-.6-.2-1.1-.5-1.6-.8l.4-.3a11.9 11.9 0 0010.8 0l.4.3c-.5.3-1 .6-1.6.8l1 1.6a16.6 16.6 0 005.1-2.6c.4-4.4-.7-8.2-3-11.5zM8.7 14.5c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2zm6.6 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2z"/></svg></span>
+          <h3 class="text-[21px] font-semibold tracking-tight">Live on Discord</h3>
+          <p class="mt-2 text-ink-2 leading-relaxed">"Listening to" with album art, a live progress bar, and a link to the song, from Apple Music or anything else you play.</p>
         </article>
-        <article class="surface p-6 space-y-2.5">
-          <h3 class="text-lg font-semibold tracking-[-0.02em]">Headless Apple Music</h3>
-          <p class="text-sm text-[#A1A1A6] leading-relaxed">
-            Polls Apple Music cloud history across iPhone, iPad, HomePod, Apple TV, Mac, Android, and Web — no Mac running 24/7. Authorize in one click with official MusicKit JS.
-          </p>
+        <article class="card p-7 reveal">
+          <span class="w-11 h-11 rounded-[12px] text-white flex items-center justify-center mb-5" style="background:#F33809"><svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21l1.4-7L2 9.3l7-.8z"/></svg></span>
+          <h3 class="text-[21px] font-semibold tracking-tight">Your own Replay</h3>
+          <p class="mt-2 text-ink-2 leading-relaxed">Top artists, songs, and albums, your listening clock, and your longest streak, for any month or year. Share it as an image.</p>
         </article>
-        <article class="surface p-6 space-y-2.5">
-          <h3 class="text-lg font-semibold tracking-[-0.02em]">Multi-Scrobble Pipeline</h3>
-          <p class="text-sm text-[#A1A1A6] leading-relaxed">
-            Poll or receive webhooks from Plex, Jellyfin, Navidrome / Subsonic, WebScrobbler, Apple Music, ListenBrainz / Koito, Last.fm, and iOS Shortcuts — and fan out simultaneously to Spotify, Last.fm, ListenBrainz, Koito, and Maloja with automatic loop protection.
-          </p>
+        <article class="card p-7 reveal">
+          <span class="w-11 h-11 rounded-[12px] bg-[#1DB954] text-white flex items-center justify-center mb-5"><svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M7 15c3-1 7-.7 10 .8M6.5 11.6c3.6-1.2 8-.8 11.5 1M6 8.2c4.2-1.4 9.4-1 13 1.2"/></svg></span>
+          <h3 class="text-[21px] font-semibold tracking-tight">Blends, Instagram &amp; Tunesimo</h3>
+          <p class="mt-2 text-ink-2 leading-relaxed">Listen where you like. Nowheard quietly plays the same songs on a free Spotify account, so your Blends, your Instagram music status, Tunesimo, and your friends all see what you're into.</p>
         </article>
-        <article class="surface p-6 space-y-2.5">
-          <h3 class="text-lg font-semibold tracking-[-0.02em]">Transformers &amp; Dead Letter Queue</h3>
-          <p class="text-sm text-[#A1A1A6] leading-relaxed">
-            Clean YouTube tags, remaster suffixes, and featuring credits with built-in cleaners or custom regex rules (plus a live playground). Failed deliveries are saved to the Dead Letter Queue and retried automatically with exponential backoff.
-          </p>
+        <article class="card p-7 reveal">
+          <span class="w-11 h-11 rounded-[12px] bg-orange text-white flex items-center justify-center mb-5"><svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></span>
+          <h3 class="text-[21px] font-semibold tracking-tight">Fix and import history</h3>
+          <p class="mt-2 text-ink-2 leading-relaxed">Search every scrobble, fix a typo, delete a mistake, or resend it. Bring your whole Last.fm or ListenBrainz history over in one tap.</p>
         </article>
-        <article class="surface p-6 space-y-2.5">
-          <h3 class="text-lg font-semibold tracking-[-0.02em]">Spotify → Apple Music Playlists</h3>
-          <p class="text-sm text-[#A1A1A6] leading-relaxed">
-            Auto-sync any Spotify playlist or Blend into Apple Music every 30 minutes with batched ISRC matching, description sync, and cover-art download.
-          </p>
-        </article>
-        <article class="surface p-6 space-y-2.5">
-          <h3 class="text-lg font-semibold tracking-[-0.02em]">ISRC Matching &amp; Unified Library</h3>
-          <p class="text-sm text-[#A1A1A6] leading-relaxed">
-            Matches tracks via persistent SQLite cache → exact ISRC lookup → scored fallback, with 1-click custom Spotify URL overrides for unreleased songs, plus a centralized library across Apple Music, Spotify, YouTube Music, and SoundCloud.
-          </p>
-        </article>
-        <article class="surface p-6 space-y-2.5 reveal">
-          <h3 class="text-lg font-semibold tracking-[-0.02em]">AES-256-GCM Security &amp; Multi-User</h3>
-          <p class="text-sm text-[#A1A1A6] leading-relaxed">
-            All stored tokens and keys are encrypted at rest with AES-256-GCM, passwords use salted <code class="text-[#F5F5F7]">scrypt</code>, and admins can manage multiple users, roles, credentials, CSRF protection, and login rate limiting from <code class="text-[#F5F5F7]">/account</code>.
-          </p>
-        </article>
-        <article class="surface p-6 space-y-2.5 reveal">
-          <h3 class="text-lg font-semibold tracking-[-0.02em]">Low-RAM Engine &amp; Insights</h3>
-          <p class="text-sm text-[#A1A1A6] leading-relaxed">
-            Idle Chrome Sleep drops idle usage to ~45 MB on Raspberry Pi 5, paired with real-time SSE updates, local 7d/30d/all-time analytics, CSV/JSON export, live SVG Now Playing badge, and optional ignore filters &amp; quiet hours.
-          </p>
+        <article class="card p-7 reveal">
+          <span class="w-11 h-11 rounded-[12px] bg-blue text-white flex items-center justify-center mb-5"><svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg></span>
+          <h3 class="text-[21px] font-semibold tracking-tight">Private by design</h3>
+          <p class="mt-2 text-ink-2 leading-relaxed">Runs on your own hardware. Your history never leaves it, and every password and token is encrypted on disk.</p>
         </article>
       </div>
     </section>
 
-    <section class="max-w-5xl mx-auto px-6 pb-24">
-      <div class="surface p-7 sm:p-9 space-y-6">
-        <div>
-          <h2 class="text-2xl font-bold tracking-[-0.03em]">How it works</h2>
-          <p class="mt-2 text-sm text-[#A1A1A6]">Decoupled background workers keep polling and playback independent and reliable.</p>
+    <section class="bg-grouped py-24">
+      <div class="max-w-6xl mx-auto px-5 grid grid-cols-1 lg:grid-cols-5 gap-12 items-center">
+        <div class="lg:col-span-2 reveal">
+          <p class="text-[15px] font-semibold text-accent">Replay</p>
+          <h2 class="mt-2 text-[36px] sm:text-[44px] font-bold tracking-[-0.03em] leading-tight">Your year in music. Every month.</h2>
+          <p class="mt-4 text-[19px] text-ink-2 leading-relaxed">Not just once in December. See how many minutes you listened, who you played most, and the hour you always reach for your headphones.</p>
         </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
-          <div class="surface-subtle p-4 space-y-1.5">
-            <p class="font-semibold text-[#F5F5F7]">1. Capture plays</p>
-            <p class="text-xs text-[#A1A1A6] leading-relaxed">Polls Apple Music, Plex, Jellyfin, Navidrome, ListenBrainz, or Last.fm and accepts WebScrobbler &amp; iOS Shortcuts webhooks.</p>
+        <div class="lg:col-span-3" data-zoom>
+          <picture>
+            <source srcset="/screenshots/replay-dark.jpg" media="(prefers-color-scheme: dark)">
+            <img src="/screenshots/replay-light.jpg" alt="Nowheard Replay with total minutes, top artists and top songs" class="shot w-full rounded-[16px]" loading="lazy" width="2560" height="1600">
+          </picture>
+        </div>
+      </div>
+    </section>
+
+    <section class="max-w-6xl mx-auto px-5 py-24">
+      <div class="text-center mb-14 reveal">
+        <h2 class="text-[36px] sm:text-[48px] font-bold tracking-[-0.03em] leading-tight">Set up in minutes.<br>On your phone, even.</h2>
+        <p class="mt-3 text-[19px] text-ink-2 max-w-2xl mx-auto">A guided setup asks where you listen, connects each service with a tap, and tests it for you. Add it to your Home Screen and it feels right at home.</p>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-8 max-w-4xl mx-auto">
+        <figure data-speed="0.10">
+          <div class="phone"><picture><source srcset="/screenshots/setup-mobile-dark.jpg" media="(prefers-color-scheme: dark)"><img src="/screenshots/setup-mobile-light.jpg" alt="Setup asking where you listen" loading="lazy" width="780" height="1688"></picture></div>
+          <figcaption class="mt-4 text-center text-[15px] text-ink-2">Guided setup</figcaption>
+        </figure>
+        <figure class="sm:-mt-8" data-speed="0.22">
+          <div class="phone"><picture><source srcset="/screenshots/listen-now-mobile-dark.jpg" media="(prefers-color-scheme: dark)"><img src="/screenshots/listen-now-mobile-light.jpg" alt="Listen Now on iPhone" loading="lazy" width="780" height="1688"></picture></div>
+          <figcaption class="mt-4 text-center text-[15px] text-ink-2">Listen Now</figcaption>
+        </figure>
+        <figure data-speed="0.10">
+          <div class="phone"><picture><source srcset="/screenshots/replay-mobile-dark.jpg" media="(prefers-color-scheme: dark)"><img src="/screenshots/replay-mobile-light.jpg" alt="Replay on iPhone" loading="lazy" width="780" height="1688"></picture></div>
+          <figcaption class="mt-4 text-center text-[15px] text-ink-2">Replay</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="works-with" class="bg-grouped py-24">
+      <div class="max-w-5xl mx-auto px-5">
+        <div class="text-center mb-12 reveal">
+          <h2 class="text-[36px] sm:text-[48px] font-bold tracking-[-0.03em] leading-tight">Works with what you use.</h2>
+          <p class="mt-3 text-[19px] text-ink-2">Plays come in from the left and go out to the right. Mix and match.</p>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div class="reveal">
+            <p class="group-header">Where you listen</p>
+            <ul class="list">
+              <li class="row"><span class="w-2 h-2 rounded-full bg-[#FA2D48]"></span><span class="flex-1">Apple Music</span><span class="text-[13px] text-ink-3">iPhone, Mac, HomePod, any device</span></li>
+              <li class="row"><span class="w-2 h-2 rounded-full bg-[#E5A00D]"></span><span class="flex-1">Plex &amp; Plexamp</span></li>
+              <li class="row"><span class="w-2 h-2 rounded-full bg-[#7B5FE0]"></span><span class="flex-1">Jellyfin</span></li>
+              <li class="row"><span class="w-2 h-2 rounded-full bg-[#0084FF]"></span><span class="flex-1">Navidrome &amp; Subsonic</span></li>
+              <li class="row"><span class="w-2 h-2 rounded-full bg-[#30B0C7]"></span><span class="flex-1">Your browser</span><span class="text-[13px] text-ink-3">YouTube Music, SoundCloud, Tidal…</span></li>
+              <li class="row"><span class="w-2 h-2 rounded-full bg-[#636366]"></span><span class="flex-1">Any ListenBrainz app</span><span class="text-[13px] text-ink-3">Pano Scrobbler, Finale, Marvis…</span></li>
+              <li class="row"><span class="w-2 h-2 rounded-full bg-[#D51007]"></span><span class="flex-1">Last.fm &amp; ListenBrainz</span><span class="text-[13px] text-ink-3">copy what's already there</span></li>
+            </ul>
           </div>
-          <div class="surface-subtle p-4 space-y-1.5">
-            <p class="font-semibold text-[#F5F5F7]">2. Transform &amp; fan out</p>
-            <p class="text-xs text-[#A1A1A6] leading-relaxed">Applies regex metadata rules, filters ignored keywords, and dispatches to Last.fm, ListenBrainz/Koito, and Maloja with DLQ retry.</p>
-          </div>
-          <div class="surface-subtle p-4 space-y-1.5">
-            <p class="font-semibold text-[#F5F5F7]">3. Stream silently</p>
-            <p class="text-xs text-[#A1A1A6] leading-relaxed">Matches via ISRC-first cache or custom URL override and plays in headless Chrome + uBlock Origin Lite into a silent audio sink.</p>
-          </div>
-          <div class="surface-subtle p-4 space-y-1.5">
-            <p class="font-semibold text-[#F5F5F7]">4. Sync everywhere</p>
-            <p class="text-xs text-[#A1A1A6] leading-relaxed">Discord, Instagram, and Tunesimo update live; Spotify Blends refresh daily; linked playlists sync to Apple Music.</p>
+          <div class="reveal">
+            <p class="group-header">Where it goes</p>
+            <ul class="list">
+              <li class="row"><span class="w-2 h-2 rounded-full bg-[#D51007]"></span><span class="flex-1">Last.fm</span></li>
+              <li class="row"><span class="w-2 h-2 rounded-full bg-[#353070]"></span><span class="flex-1">ListenBrainz &amp; Koito</span></li>
+              <li class="row"><span class="w-2 h-2 rounded-full bg-[#2E7D32]"></span><span class="flex-1">Maloja</span></li>
+              <li class="row"><span class="w-2 h-2 rounded-full bg-[#5865F2]"></span><span class="flex-1">Discord status</span></li>
+              <li class="row"><span class="w-2 h-2 rounded-full bg-[#1DB954]"></span><span class="flex-1">Spotify Blends</span><span class="text-[13px] text-ink-3">and Friend Activity</span></li>
+              <li class="row"><span class="w-2 h-2 rounded-full bg-[#E1306C]"></span><span class="flex-1">Instagram</span><span class="text-[13px] text-ink-3">music on your profile and notes</span></li>
+              <li class="row"><span class="w-2 h-2 rounded-full bg-[#8E8E93]"></span><span class="flex-1">Tunesimo</span><span class="text-[13px] text-ink-3">live listening with friends</span></li>
+              <li class="row"><span class="w-2 h-2 rounded-full bg-accent"></span><span class="flex-1">Your own history</span><span class="text-[13px] text-ink-3">always saved here</span></li>
+              <li class="row"><span class="w-2 h-2 rounded-full bg-ink-3"></span><span class="flex-1">Apple Music playlists</span><span class="text-[13px] text-ink-3">synced from Spotify</span></li>
+            </ul>
           </div>
         </div>
       </div>
     </section>
 
-    <section id="deploy" class="max-w-5xl mx-auto px-6 pb-24 space-y-6">
-      <div class="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h2 class="text-3xl font-bold tracking-[-0.03em]">Deploy in minutes.</h2>
-          <p class="mt-2 text-sm text-[#A1A1A6]">Choose Docker Compose, Coolify, or Portainer on any amd64 or arm64 server.</p>
-        </div>
-        <div class="inline-flex items-center p-1 rounded-full bg-[#161618] border border-white/10" role="tablist" aria-label="Deployment methods">
-          <button type="button" id="tab-btn-compose" class="tab-btn" role="tab" aria-selected="true" aria-controls="tab-compose" data-tab="compose">Docker Compose</button>
-          <button type="button" id="tab-btn-coolify" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-coolify" data-tab="coolify">Coolify</button>
-          <button type="button" id="tab-btn-portainer" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-portainer" data-tab="portainer">Portainer</button>
+    <section id="deploy" class="max-w-4xl mx-auto px-5 py-24">
+      <div class="text-center mb-10 reveal">
+        <h2 class="text-[36px] sm:text-[48px] font-bold tracking-[-0.03em] leading-tight">Get started.</h2>
+        <p class="mt-3 text-[19px] text-ink-2">Runs anywhere Docker does: a Raspberry Pi, a NAS, or a $5 server.</p>
+      </div>
+      <div class="flex justify-center mb-6 reveal">
+        <div class="segmented" role="tablist" aria-label="Install method">
+          <button type="button" role="tab" aria-selected="true" data-tab="compose">Docker Compose</button>
+          <button type="button" role="tab" aria-selected="false" data-tab="portainer">Portainer</button>
+          <button type="button" role="tab" aria-selected="false" data-tab="coolify">Coolify</button>
         </div>
       </div>
-
-      <div id="tab-compose" class="surface p-6 sm:p-8 space-y-4">
-        <div class="flex items-center justify-between gap-4">
-          <p class="text-sm font-medium text-[#F5F5F7]">Clone, configure <code class="text-[#A1A1A6]">.env</code>, and start</p>
-          <button type="button" id="copy-compose" class="text-xs font-medium text-[#A1A1A6] hover:text-[#F5F5F7]">Copy</button>
-        </div>
-        <pre id="compose-code" class="code-block p-4 leading-relaxed">git clone https://github.com/kashcotton/AirScrobble.git
-cd AirScrobble
+      <div class="card p-6 sm:p-8 reveal">
+        <div data-panel="compose">
+          <div class="flex items-center justify-between gap-4 mb-3">
+            <p class="font-semibold">Run these four commands</p>
+            <button type="button" class="btn-plain text-[15px]" data-copy="compose-code">Copy</button>
+          </div>
+          <pre id="compose-code" class="rounded-[12px] bg-fill p-4 text-[13px] leading-relaxed overflow-x-auto font-mono">git clone https://github.com/kashcotton/Nowheard.git nowheard
+cd nowheard
 cp .env.example .env
 docker compose up -d --build</pre>
-        <p class="text-xs text-[#A1A1A6]">Edit <code class="text-[#F5F5F7]">DASHBOARD_USERNAME</code>, <code class="text-[#F5F5F7]">DASHBOARD_PASSWORD</code>, and <code class="text-[#F5F5F7]">FLASK_SECRET_KEY</code> in <code class="text-[#F5F5F7]">.env</code>, then open <code class="text-[#F5F5F7]">http://&lt;your-server&gt;:5000</code>.</p>
-      </div>
-
-      <div id="tab-coolify" class="hidden surface p-6 sm:p-8 space-y-4">
-        <p class="text-sm font-medium text-[#F5F5F7]">Zero-config deployment with <code class="text-[#A1A1A6]">/coolify-compose.yml</code> and built-in <code class="text-[#A1A1A6]">ProxyFix</code></p>
-        <ol class="space-y-2.5 text-sm text-[#A1A1A6] list-decimal list-inside leading-relaxed">
-          <li>In Coolify, click <strong class="text-[#F5F5F7]">+ New Resource</strong> → <strong class="text-[#F5F5F7]">Public Git Repository</strong> (or GitHub App) and enter <code class="text-[#F5F5F7]">https://github.com/kashcotton/AirScrobble</code>.</li>
-          <li>Set <strong class="text-[#F5F5F7]">Build Pack</strong> to <strong class="text-[#F5F5F7]">Docker Compose</strong> and <strong class="text-[#F5F5F7]">Docker Compose Location</strong> to <code class="text-[#F5F5F7]">/coolify-compose.yml</code>.</li>
-          <li>Coolify auto-generates <code class="text-[#F5F5F7]">DASHBOARD_PASSWORD</code> and <code class="text-[#F5F5F7]">FLASK_SECRET_KEY</code>, attaches persistent volumes (<code class="text-[#F5F5F7]">/app/data</code>, <code class="text-[#F5F5F7]">/app/browser_data</code>), allocates <code class="text-[#F5F5F7]">shm_size: 1gb</code>, and routes HTTPS to port <code class="text-[#F5F5F7]">5000</code>.</li>
-          <li>Assign your domain and click <strong class="text-[#F5F5F7]">Deploy</strong>. For Raspberry Pi 5 behind a Tailscale/Headscale VPS proxy, leave Domains blank and set <code class="text-[#F5F5F7]">BIND_IP=&lt;PI_MESH_IP&gt;</code>.</li>
-        </ol>
-      </div>
-
-      <div id="tab-portainer" class="hidden surface p-6 sm:p-8 space-y-4">
-        <p class="text-sm font-medium text-[#F5F5F7]">Prebuilt multi-arch image (<code class="text-[#A1A1A6]">linux/amd64</code> &amp; <code class="text-[#A1A1A6]">linux/arm64</code>)</p>
-        <p class="text-sm text-[#A1A1A6] leading-relaxed">
-          Paste <a href="https://github.com/kashcotton/AirScrobble/blob/main/portainer-stack.yml" target="_blank" rel="noopener" class="text-[#F5F5F7] underline underline-offset-2">portainer-stack.yml</a> into Portainer → <strong class="text-[#F5F5F7]">Stacks → Add stack</strong>, replace the default credentials, and deploy <code class="text-[#F5F5F7]">ghcr.io/kashcotton/airscrobble:latest</code>.
-        </p>
-      </div>
-    </section>
-
-    <section id="setup" class="max-w-5xl mx-auto px-6 pb-24 space-y-8">
-      <div>
-        <h2 class="text-3xl font-bold tracking-[-0.03em]">First-time setup.</h2>
-        <p class="mt-2 text-sm text-[#A1A1A6]">Connect your sources once in Settings and AirScrobble handles the rest.</p>
-      </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div class="surface p-6 space-y-3">
-          <h3 class="text-base font-semibold">1. Apple Music (1-Click or Own Key)</h3>
-          <p class="text-sm text-[#A1A1A6] leading-relaxed">
-            Leave Apple Music mode on <strong class="text-[#F5F5F7]">AirScrobble Auth Portal</strong>, click <strong class="text-[#F5F5F7]">Connect Apple Music</strong>, and sign in with Apple. Your Music User Token returns via URL fragment (<code class="text-[#F5F5F7]">#apple_user_token</code>) and is never stored on this site. You can also bring your own Apple Developer <code class="text-[#F5F5F7]">.p8</code> MusicKit key or use the Web Token fallback.
-          </p>
         </div>
-
-        <div class="surface p-6 space-y-3">
-          <h3 class="text-base font-semibold">2. Spotify (Free or Premium)</h3>
-          <p class="text-sm text-[#A1A1A6] leading-relaxed">
-            Sign in to <code class="text-[#F5F5F7]">open.spotify.com</code>, open DevTools → Application → Cookies, and paste your <code class="text-[#F5F5F7]">sp_dc</code> cookie into Settings. Keep playback mode on <strong class="text-[#F5F5F7]">Free Web Player</strong> (or switch to Premium Web API). Rotated cookies persist automatically while running.
-          </p>
+        <div data-panel="portainer" hidden>
+          <p class="font-semibold mb-3">Use the prebuilt image</p>
+          <p class="text-ink-2 leading-relaxed">In Portainer, open <b class="text-ink">Stacks → Add stack</b>, paste <a class="text-accent" href="https://github.com/kashcotton/Nowheard/blob/main/portainer-stack.yml" target="_blank" rel="noopener">portainer-stack.yml</a>, and deploy. Images are built for both arm64 and amd64.</p>
         </div>
-
-        <div class="surface p-6 space-y-3">
-          <h3 class="text-base font-semibold">3. Media Servers, WebScrobbler &amp; Maloja</h3>
-          <p class="text-sm text-[#A1A1A6] leading-relaxed">
-            Open <strong class="text-[#F5F5F7]">Pipeline</strong> (<code class="text-[#F5F5F7]">/pipeline</code>) to connect Plex, Jellyfin, Navidrome / Subsonic, Maloja, and WebScrobbler webhooks, configure regex metadata transformers, and monitor the Dead Letter Queue. ListenBrainz / Koito and Last.fm Pro are also supported.
-          </p>
+        <div data-panel="coolify" hidden>
+          <p class="font-semibold mb-3">Deploy from Git</p>
+          <ol class="text-ink-2 leading-relaxed list-decimal list-inside space-y-1.5">
+            <li>Add a new resource from the public repository <code class="text-ink text-[13px]">github.com/kashcotton/Nowheard</code>.</li>
+            <li>Choose <b class="text-ink">Docker Compose</b> and set the file to <code class="text-ink text-[13px]">/coolify-compose.yml</code>.</li>
+            <li>Add your domain and deploy. Coolify creates the password and secret for you.</li>
+          </ol>
         </div>
-
-        <div class="surface p-6 space-y-3">
-          <h3 class="text-base font-semibold">4. Security, Multi-User &amp; Playlists</h3>
-          <p class="text-sm text-[#A1A1A6] leading-relaxed">
-            Open <strong class="text-[#F5F5F7]">Account</strong> (<code class="text-[#F5F5F7]">/account</code>) to change your admin credentials or add users. All stored secrets are encrypted with <strong class="text-[#F5F5F7]">AES-256-GCM</strong>. Paste any Spotify playlist URL under <strong class="text-[#F5F5F7]">Playlists &amp; Blends</strong> to auto-mirror it to Apple Music every 30 minutes.
-          </p>
-        </div>
-      </div>
-
-      <div class="surface p-6 space-y-3">
-        <p class="text-sm font-medium text-[#F5F5F7]">Webhook push example (iOS Shortcuts / scripts)</p>
-        <pre class="code-block p-4 leading-relaxed">curl -X POST https://your-airscrobble-url/api/scrobble \
-  -H "Authorization: Bearer YOUR_WEBHOOK_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"track": "Nights", "artist": "Frank Ocean", "source": "shortcut"}'</pre>
-      </div>
-    </section>
-
-    <section id="env" class="max-w-5xl mx-auto px-6 pb-24 space-y-5">
-      <div>
-        <h2 class="text-3xl font-bold tracking-[-0.03em]">Environment variables.</h2>
-        <p class="mt-2 text-sm text-[#A1A1A6]">Everything can be configured in the web UI or passed directly via environment variables.</p>
-      </div>
-      <div class="surface overflow-hidden">
-        <div class="overflow-x-auto">
-          <table class="w-full text-left text-xs sm:text-[13px]">
-            <thead class="border-b border-white/10 text-[#A1A1A6]">
-              <tr>
-                <th class="px-5 py-3.5 font-medium">Variable</th>
-                <th class="px-5 py-3.5 font-medium">Default</th>
-                <th class="px-5 py-3.5 font-medium">Description</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-white/[0.06] text-[#D1D1D6]">
-              <tr><td class="px-5 py-3 font-mono text-[#F5F5F7]">DASHBOARD_USERNAME</td><td class="px-5 py-3 font-mono text-[#A1A1A6]">admin</td><td class="px-5 py-3">Web dashboard login username</td></tr>
-              <tr><td class="px-5 py-3 font-mono text-[#F5F5F7]">DASHBOARD_PASSWORD</td><td class="px-5 py-3 font-mono text-[#A1A1A6]">airscrobble</td><td class="px-5 py-3">Web dashboard login password</td></tr>
-              <tr><td class="px-5 py-3 font-mono text-[#F5F5F7]">FLASK_SECRET_KEY</td><td class="px-5 py-3 font-mono text-[#A1A1A6]">—</td><td class="px-5 py-3">Random secret used to sign login sessions</td></tr>
-              <tr><td class="px-5 py-3 font-mono text-[#F5F5F7]">AIRSCROBBLE_ENCRYPTION_KEY</td><td class="px-5 py-3 font-mono text-[#A1A1A6]">auto</td><td class="px-5 py-3">Optional master key for AES-256-GCM credential encryption (defaults to <code class="text-[#F5F5F7]">data/.master.key</code>)</td></tr>
-              <tr><td class="px-5 py-3 font-mono text-[#F5F5F7]">SOURCE_MODE</td><td class="px-5 py-3 font-mono text-[#A1A1A6]">apple_music</td><td class="px-5 py-3"><code class="text-[#F5F5F7]">apple_music</code>, <code class="text-[#F5F5F7]">lastfm</code>, <code class="text-[#F5F5F7]">listenbrainz</code>, <code class="text-[#F5F5F7]">both</code>, or <code class="text-[#F5F5F7]">all</code></td></tr>
-              <tr><td class="px-5 py-3 font-mono text-[#F5F5F7]">APPLE_MODE</td><td class="px-5 py-3 font-mono text-[#A1A1A6]">portal</td><td class="px-5 py-3"><code class="text-[#F5F5F7]">portal</code> (1-click), <code class="text-[#F5F5F7]">musickit</code> (own .p8), or <code class="text-[#F5F5F7]">web</code></td></tr>
-              <tr><td class="px-5 py-3 font-mono text-[#F5F5F7]">LISTENBRAINZ_URL</td><td class="px-5 py-3 font-mono text-[#A1A1A6]">listenbrainz.org</td><td class="px-5 py-3">Custom ListenBrainz-compatible API URL (e.g. self-hosted Koito)</td></tr>
-              <tr><td class="px-5 py-3 font-mono text-[#F5F5F7]">SPOTIFY_MODE</td><td class="px-5 py-3 font-mono text-[#A1A1A6]">free_web</td><td class="px-5 py-3"><code class="text-[#F5F5F7]">free_web</code> (no Premium) or <code class="text-[#F5F5F7]">premium_api</code></td></tr>
-              <tr><td class="px-5 py-3 font-mono text-[#F5F5F7]">PLAYBACK_LENGTH</td><td class="px-5 py-3 font-mono text-[#A1A1A6]">full</td><td class="px-5 py-3"><code class="text-[#F5F5F7]">full</code> (Discord/Instagram/Tunesimo/Blends) or <code class="text-[#F5F5F7]">fast</code></td></tr>
-              <tr><td class="px-5 py-3 font-mono text-[#F5F5F7]">IDLE_SLEEP_MINUTES</td><td class="px-5 py-3 font-mono text-[#A1A1A6]">20</td><td class="px-5 py-3">Minutes of inactivity before sleeping Chrome (~45 MB idle RAM)</td></tr>
-              <tr><td class="px-5 py-3 font-mono text-[#F5F5F7]">MIN_STREAM_SECONDS</td><td class="px-5 py-3 font-mono text-[#A1A1A6]">42</td><td class="px-5 py-3">Minimum stream threshold before switching tracks (30–180)</td></tr>
-              <tr><td class="px-5 py-3 font-mono text-[#F5F5F7]">IGNORE_KEYWORDS</td><td class="px-5 py-3 font-mono text-[#A1A1A6]">—</td><td class="px-5 py-3">Comma-separated artists or keywords to exclude</td></tr>
-              <tr><td class="px-5 py-3 font-mono text-[#F5F5F7]">QUIET_HOURS_START / END</td><td class="px-5 py-3 font-mono text-[#A1A1A6]">—</td><td class="px-5 py-3">24h window (e.g. <code class="text-[#F5F5F7]">23:00</code> to <code class="text-[#F5F5F7]">07:00</code>) to pause playback</td></tr>
-              <tr><td class="px-5 py-3 font-mono text-[#F5F5F7]">NOTIFY_WEBHOOK_URL</td><td class="px-5 py-3 font-mono text-[#A1A1A6]">—</td><td class="px-5 py-3">Optional ntfy.sh, Discord, or JSON token-expiry alert URL</td></tr>
-            </tbody>
-          </table>
+        <div class="mt-8 grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="rounded-[14px] bg-fill p-5"><p class="text-[13px] font-semibold text-accent">Step 1</p><p class="mt-1 font-semibold">Start it</p><p class="mt-1 text-[14px] text-ink-2">Use one of the options above.</p></div>
+          <div class="rounded-[14px] bg-fill p-5"><p class="text-[13px] font-semibold text-accent">Step 2</p><p class="mt-1 font-semibold">Create your account</p><p class="mt-1 text-[14px] text-ink-2">Open <code class="text-[13px]">http://your-server:5000</code>. No default password.</p></div>
+          <div class="rounded-[14px] bg-fill p-5"><p class="text-[13px] font-semibold text-accent">Step 3</p><p class="mt-1 font-semibold">Follow the setup</p><p class="mt-1 text-[14px] text-ink-2">Pick where you listen and where plays should go.</p></div>
         </div>
       </div>
     </section>
 
-    <section id="faq" class="max-w-5xl mx-auto px-6 pb-24 space-y-6">
-      <h2 class="text-3xl font-bold tracking-[-0.03em]">Questions &amp; answers.</h2>
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div class="surface p-6 space-y-2">
-          <h3 class="text-sm font-semibold text-[#F5F5F7]">How does it work without Spotify Premium?</h3>
-          <p class="text-sm text-[#A1A1A6] leading-relaxed">
-            AirScrobble drives native Google Chrome on <code class="text-[#F5F5F7]">open.spotify.com</code> with Widevine DRM and uBlock Origin Lite, routed to a silent virtual audio sink — no Premium playback API required.
-          </p>
-        </div>
-        <div class="surface p-6 space-y-2">
-          <h3 class="text-sm font-semibold text-[#F5F5F7]">Does it work on Raspberry Pi 5 (arm64)?</h3>
-          <p class="text-sm text-[#A1A1A6] leading-relaxed">
-            Yes. The Dockerfile installs official Google Chrome for both <code class="text-[#F5F5F7]">arm64</code> and <code class="text-[#F5F5F7]">amd64</code> with native Widevine DRM, and GHCR publishes multi-arch images automatically.
-          </p>
-        </div>
-        <div class="surface p-6 space-y-2">
-          <h3 class="text-sm font-semibold text-[#F5F5F7]">How are dual scrobbles prevented on Last.fm?</h3>
-          <p class="text-sm text-[#A1A1A6] leading-relaxed">
-            Before scrobbling an Apple Music track, AirScrobble checks its local scrobble log and your last 5 tracks on Last.fm. Outbound scrobbles are also suppressed from inbound Last.fm polling for 15 minutes.
-          </p>
-        </div>
-        <div class="surface p-6 space-y-2">
-          <h3 class="text-sm font-semibold text-[#F5F5F7]">When do my Spotify Blends update?</h3>
-          <p class="text-sm text-[#A1A1A6] leading-relaxed">
-            Spotify recalculates official Blends once per day on their servers based on recent streams. Discord, Instagram, and Tunesimo update live while each song streams.
-          </p>
+    <section id="faq" class="bg-grouped py-24">
+      <div class="max-w-3xl mx-auto px-5">
+        <h2 class="text-[36px] sm:text-[48px] font-bold tracking-[-0.03em] leading-tight text-center mb-10 reveal">Questions.</h2>
+        <div class="list reveal">
+          <details class="group">
+            <summary class="row cursor-pointer list-none"><span class="flex-1 font-medium">Do I need Spotify Premium?</span><span class="chevron transition-transform group-open:rotate-90"></span></summary>
+            <p class="px-4 pb-4 text-ink-2 leading-relaxed">No. Spotify is optional. If you turn it on, Nowheard plays your songs on a free Spotify account in a silent background browser so they count toward Blends, Instagram, Tunesimo, and Friend Activity. If you just want scrobbling and Discord, leave it off and Nowheard uses about 60 MB of memory.</p>
+          </details>
+          <details class="group">
+            <summary class="row cursor-pointer list-none"><span class="flex-1 font-medium">Does it run on a Raspberry Pi?</span><span class="chevron transition-transform group-open:rotate-90"></span></summary>
+            <p class="px-4 pb-4 text-ink-2 leading-relaxed">Yes. Images are built for arm64 and amd64, so a Raspberry Pi 4 or 5, a NAS, or any small server works. Give it 1 GB of RAM if you use Spotify mirroring.</p>
+          </details>
+          <details class="group">
+            <summary class="row cursor-pointer list-none"><span class="flex-1 font-medium">When does a song count?</span><span class="chevron transition-transform group-open:rotate-90"></span></summary>
+            <p class="px-4 pb-4 text-ink-2 leading-relaxed">Once you've heard half of it or four minutes, whichever comes first, just like Last.fm. Songs under 30 seconds never count. You can change the threshold in Settings.</p>
+          </details>
+          <details class="group">
+            <summary class="row cursor-pointer list-none"><span class="flex-1 font-medium">Will I get duplicate scrobbles?</span><span class="chevron transition-transform group-open:rotate-90"></span></summary>
+            <p class="px-4 pb-4 text-ink-2 leading-relaxed">No. Every play is checked against your history and each service before it's sent, and plays Nowheard sent itself are never imported back in.</p>
+          </details>
+          <details class="group">
+            <summary class="row cursor-pointer list-none"><span class="flex-1 font-medium">What if a song isn't on Spotify?</span><span class="chevron transition-transform group-open:rotate-90"></span></summary>
+            <p class="px-4 pb-4 text-ink-2 leading-relaxed">Nowheard checks the exact recording code, the song length, the album, and whether it's a live, remix, or karaoke version before picking a match, so you get the right version, not a cover. If a song truly isn't on Spotify, it's still scrobbled everywhere else, and you can map it to any Spotify link yourself.</p>
+          </details>
+          <details class="group">
+            <summary class="row cursor-pointer list-none"><span class="flex-1 font-medium">How does Discord status work?</span><span class="chevron transition-transform group-open:rotate-90"></span></summary>
+            <p class="px-4 pb-4 text-ink-2 leading-relaxed">If Nowheard runs on the same computer as Discord, it connects directly. If it runs on a server or a Pi, download the small helper from Connections and run it on the computer with Discord open. It needs nothing else installed.</p>
+          </details>
+          <details class="group">
+            <summary class="row cursor-pointer list-none"><span class="flex-1 font-medium">When do Blends, Instagram, and Tunesimo update?</span><span class="chevron transition-transform group-open:rotate-90"></span></summary>
+            <p class="px-4 pb-4 text-ink-2 leading-relaxed">Spotify refreshes Blends once a day. Discord, Instagram, and Tunesimo update live while each song plays.</p>
+          </details>
         </div>
       </div>
     </section>
 
-    <section class="max-w-5xl mx-auto px-6 pb-14">
-      <div class="surface p-7 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-6 reveal">
-        <div class="space-y-2 max-w-xl">
-          <h2 class="text-xl font-bold tracking-[-0.025em] text-[#F5F5F7]">Support AirScrobble</h2>
-          <p class="text-sm text-[#A1A1A6] leading-relaxed">
-            AirScrobble and the hosted auth portal are free and open source. If you like this project, please consider donating — it helps keep it running and supports the other apps I'm building.
-          </p>
+    <section class="max-w-5xl mx-auto px-5 py-20 space-y-6">
+      <div class="card p-7 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-6 reveal">
+        <div class="max-w-xl">
+          <h2 class="text-[22px] font-semibold tracking-tight">Support Nowheard</h2>
+          <p class="mt-2 text-ink-2 leading-relaxed">Nowheard and the Apple Music sign-in page are free and open source. If you enjoy it, a small donation helps keep it running.</p>
         </div>
-        <a href="https://ko-fi.com/kashcotton" target="_blank" rel="noopener" class="btn-apple-primary shrink-0">Support on Ko-fi</a>
+        <a href="https://ko-fi.com/kashcotton" target="_blank" rel="noopener" class="btn-secondary shrink-0 !min-h-[44px] !px-6">Support on Ko-fi</a>
       </div>
-    </section>
-
-    <section class="max-w-5xl mx-auto px-6 pb-20">
-      <div class="surface-subtle p-6 sm:p-8 space-y-3 text-xs text-[#86868B] leading-relaxed">
-        <h2 class="text-sm font-semibold text-[#F5F5F7]">Legal &amp; Disclaimers</h2>
-        <p>
-          AirScrobble is an independent, community-maintained open-source project developed by individual contributors, not a commercial entity or incorporated company. It is <strong class="text-[#D1D1D6]">not affiliated with, endorsed by, sponsored by, or officially connected with</strong> Apple Inc. (Apple Music, MusicKit), Spotify AB (Spotify, Spotify Blend), Last.fm Ltd., MetaBrainz Foundation (ListenBrainz), Discord Inc., Meta Platforms, Inc. (Instagram), Tunesimo, Google LLC (YouTube Music, Chrome, Widevine), Tidal, Qobuz, SoundCloud, Plex Inc. (Plex, Plexamp), Jellyfin, Navidrome, Subsonic, Maloja, Koito, WebScrobbler, Deezer, Bandcamp, Amazon Music, Cloudflare, Inc., or uBlock Origin. All product names, trademarks, service marks, and logos belong to their respective owners and are referenced solely for identification and interoperability.
-        </p>
-        <p>
-          This software is provided "AS IS" without warranty of any kind, express or implied. Maintainers and contributors accept no liability for account restrictions, suspensions, bans, data loss, or third-party Terms of Service issues. You are solely responsible for safeguarding your credentials and encryption keys and ensuring your self-hosted usage complies with the terms of every connected service. All listening history, queues, metadata rules, user accounts, and AES-256-GCM encrypted credentials remain exclusively on your own self-hosted hardware; this site only mints signed MusicKit Developer JWTs and returns your Music User Token via a client-side URL fragment.
-        </p>
+      <div class="rounded-[16px] bg-orange/10 p-5 flex items-start gap-3 reveal">
+        <svg class="w-5 h-5 text-orange shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>
+        <p class="text-[14px] text-ink-2 leading-relaxed"><b class="text-ink">Use at your own risk.</b> Nowheard is an independent open-source project for personal, self-hosted use. Its maintainers aren't responsible for your Spotify, Apple Music, Last.fm, ListenBrainz, Discord, or other accounts, including warnings, rate limits, suspensions, or changes to your history. Automated playback and session cookies may conflict with third-party terms of service.</p>
       </div>
+      <details class="text-[12px] text-ink-3 leading-relaxed reveal">
+        <summary class="cursor-pointer text-[13px] text-ink-2">Legal and trademarks</summary>
+        <div class="mt-3 space-y-2">
+          <p>Nowheard is an independent, community-maintained open-source project. It is not affiliated with, endorsed by, or sponsored by Apple Inc., Spotify AB, Last.fm Ltd., the MetaBrainz Foundation, Discord Inc., Meta Platforms, Google LLC, Plex Inc., Jellyfin, Navidrome, Maloja, Koito, Web Scrobbler, Cloudflare, or uBlock Origin. All product names and trademarks belong to their owners and are used only for identification.</p>
+          <p>The software is provided "as is", without warranty of any kind. Your listening history, settings, and encrypted credentials stay on your own hardware. This site only issues signed MusicKit developer tokens and hands your Music User Token back to your own server in the URL fragment; it never stores it.</p>
+        </div>
+      </details>
     </section>
   </main>
 
-  <footer class="border-t border-white/[0.08] py-7">
-    <div class="max-w-5xl mx-auto px-6 flex flex-wrap items-center justify-between gap-4 text-xs text-[#8E8E93]">
-      <div class="flex items-center gap-2">
-        <img src="/logo.svg" alt="" aria-hidden="true" class="w-4 h-4 object-contain">
-        <span>Built by <a href="https://kashcotton.com" target="_blank" rel="noopener" class="text-[#A1A1A6] hover:text-[#F5F5F7] transition-colors">kashcotton.com</a></span>
-      </div>
-      <div class="flex items-center gap-5">
-        <a href="/demo" class="hover:text-[#F5F5F7] transition-colors">Live Demo</a>
-        <a href="/wiki" class="hover:text-[#F5F5F7] transition-colors">Wiki</a>
-        <a href="/connect" class="hover:text-[#F5F5F7] transition-colors">Connect Apple Music</a>
-        <a href="https://ko-fi.com/kashcotton" target="_blank" rel="noopener" class="hover:text-[#F5F5F7] transition-colors">Donate on Ko-fi</a>
-        <a href="/llms.txt" class="hover:text-[#F5F5F7] transition-colors">llms.txt</a>
-        <a href="/sitemap.xml" class="hover:text-[#F5F5F7] transition-colors">Sitemap</a>
-        <a href="https://github.com/kashcotton/AirScrobble" target="_blank" rel="noopener" class="hover:text-[#F5F5F7] transition-colors">GitHub</a>
-      </div>
+  <footer class="border-t border-sep">
+    <div class="max-w-6xl mx-auto px-5 py-8 flex flex-wrap items-center justify-between gap-4 text-[13px] text-ink-3">
+      <div class="flex items-center gap-2"><img src="/logo.svg" alt="" aria-hidden="true" class="w-4 h-4"><span>Made by <a href="https://kashcotton.com" target="_blank" rel="noopener" class="text-ink-2 hover:text-ink">kashcotton.com</a></span></div>
+      <nav class="flex flex-wrap items-center gap-5" aria-label="Footer">
+        <a href="/demo" class="hover:text-ink">Demo</a>
+        <a href="/wiki" class="hover:text-ink">Guide</a>
+        <a href="/connect" class="hover:text-ink">Connect Apple Music</a>
+        <a href="https://ko-fi.com/kashcotton" target="_blank" rel="noopener" class="hover:text-ink">Ko-fi</a>
+        <a href="/llms.txt" class="hover:text-ink">llms.txt</a>
+        <a href="https://github.com/kashcotton/Nowheard" target="_blank" rel="noopener" class="hover:text-ink">GitHub</a>
+      </nav>
     </div>
   </footer>
 
   <script>
-    const tabs = document.querySelectorAll('[role="tab"]');
-    const panels = {
-      compose: document.getElementById('tab-compose'),
-      coolify: document.getElementById('tab-coolify'),
-      portainer: document.getElementById('tab-portainer'),
-    };
-    const tabArr = Array.from(tabs);
-    tabs.forEach((btn, idx) => {
+    const tabs = [...document.querySelectorAll('[data-tab]')];
+    tabs.forEach((btn, i) => {
       btn.addEventListener('click', () => {
-        const key = btn.dataset.tab;
-        tabs.forEach(t => t.setAttribute('aria-selected', t === btn ? 'true' : 'false'));
-        Object.entries(panels).forEach(([k, el]) => el.classList.toggle('hidden', k !== key));
+        tabs.forEach((t) => t.setAttribute('aria-selected', String(t === btn)));
+        document.querySelectorAll('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== btn.dataset.tab; });
       });
       btn.addEventListener('keydown', (e) => {
-        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-          e.preventDefault();
-          const next = tabArr[(idx + (e.key === 'ArrowRight' ? 1 : -1) + tabArr.length) % tabArr.length];
-          next.focus();
-          next.click();
-        }
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+        e.preventDefault();
+        const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+        next.focus();
+        next.click();
       });
     });
-
-    document.getElementById('copy-compose').addEventListener('click', async () => {
-      await navigator.clipboard.writeText(document.getElementById('compose-code').textContent);
-      const b = document.getElementById('copy-compose');
+    document.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
+      await navigator.clipboard.writeText(document.getElementById(b.dataset.copy).textContent);
       b.textContent = 'Copied';
-      setTimeout(() => b.textContent = 'Copy', 1500);
-    });
-
-    const revealTargets = document.querySelectorAll('.reveal, #features article, #deploy .surface, #setup .surface, #env .surface, #faq .surface');
-    revealTargets.forEach((el, idx) => {
-      if (!el.classList.contains('reveal')) {
-        el.classList.add('reveal');
-        if (idx % 3 === 1) el.classList.add('reveal-delay-1');
-        if (idx % 3 === 2) el.classList.add('reveal-delay-2');
+      setTimeout(() => { b.textContent = 'Copy'; }, 1500);
+    }));
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const statement = document.querySelector('.statement');
+    if (statement) {
+      const parts = [];
+      statement.childNodes.forEach((n) => {
+        if (n.nodeType === 3) {
+          n.textContent.split(/(\s+)/).forEach((w) => {
+            if (!w) return;
+            if (/^\s+$/.test(w)) { parts.push(document.createTextNode(w)); return; }
+            const sp = document.createElement('span');
+            sp.textContent = w;
+            parts.push(sp);
+          });
+        } else {
+          parts.push(n);
+        }
+      });
+      statement.replaceChildren(...parts);
+    }
+    const words = statement ? [...statement.querySelectorAll('span')] : [];
+    const heroStage = document.getElementById('hero-stage');
+    const heroShot = document.getElementById('hero-shot');
+    const statementSection = document.getElementById('statement');
+    const speeds = [...document.querySelectorAll('[data-speed]')];
+    const zooms = [...document.querySelectorAll('[data-zoom]')];
+    const clamp = (v) => Math.max(0, Math.min(1, v));
+    let queued = false;
+    function frame() {
+      queued = false;
+      const vh = window.innerHeight;
+      if (heroStage && heroShot) {
+        const r = heroStage.getBoundingClientRect();
+        heroShot.style.setProperty('--t', (1 - clamp((vh - r.top) / (vh * 0.9))).toFixed(4));
       }
-    });
-
+      if (statementSection && words.length) {
+        const r = statementSection.getBoundingClientRect();
+        const p = clamp(-r.top / (r.height - vh) * 1.15);
+        const lit = Math.round(p * words.length);
+        words.forEach((w, i) => w.classList.toggle('lit', i < lit));
+      }
+      speeds.forEach((el) => {
+        const r = el.getBoundingClientRect();
+        const off = (r.top + r.height / 2 - vh / 2) * Number(el.dataset.speed);
+        el.style.transform = `translate3d(0, ${off.toFixed(1)}px, 0)`;
+      });
+      zooms.forEach((el) => {
+        const r = el.getBoundingClientRect();
+        const p = clamp((vh - r.top) / (vh * 0.8));
+        el.style.transform = `scale(${(0.88 + p * 0.12).toFixed(4)})`;
+        el.style.opacity = (0.3 + p * 0.7).toFixed(3);
+      });
+    }
+    if (!reduce) {
+      window.addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(frame); } }, { passive: true });
+      window.addEventListener('resize', frame);
+      frame();
+    } else if (words.length) {
+      words.forEach((w) => w.classList.add('lit'));
+      if (heroShot) heroShot.style.setProperty('--t', 0);
+    }
+    document.querySelectorAll('#features article').forEach((el, i) => { el.style.transitionDelay = (i % 3) * 90 + 'ms'; });
+    const items = document.querySelectorAll('.reveal');
     if ('IntersectionObserver' in window) {
-      const io = new IntersectionObserver((entries) => {
-        entries.forEach(entry => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add('in-view');
-            io.unobserve(entry.target);
-          }
-        });
-      }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
-      revealTargets.forEach(el => io.observe(el));
+      const io = new IntersectionObserver((entries) => entries.forEach((e) => {
+        if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+      }), { threshold: 0.1, rootMargin: '0px 0px -40px 0px' });
+      items.forEach((el) => io.observe(el));
     } else {
-      revealTargets.forEach(el => el.classList.add('in-view'));
+      items.forEach((el) => el.classList.add('in'));
     }
-
-    const stage = document.getElementById('hero-stage');
-    const progressBar = document.getElementById('scroll-progress');
-    let ticking = false;
-    function updateScrollEffects() {
-      ticking = false;
-      const docH = document.documentElement.scrollHeight - window.innerHeight;
-      if (docH > 0 && progressBar) {
-        progressBar.style.width = Math.min(100, (window.scrollY / docH) * 100) + '%';
-      }
-      if (stage) {
-        const rect = stage.getBoundingClientRect();
-        const vh = window.innerHeight || 800;
-        const p = Math.max(0, Math.min(1, (vh - rect.top) / (vh * 0.65)));
-        const scale = 0.94 + p * 0.06;
-        const lift = (1 - p) * 20;
-        stage.style.transform = `translate3d(0, ${lift.toFixed(1)}px, 0) scale(${scale.toFixed(4)})`;
-      }
-    }
-    window.addEventListener('scroll', () => {
-      if (!ticking) {
-        ticking = true;
-        requestAnimationFrame(updateScrollEffects);
-      }
-    }, { passive: true });
-    updateScrollEffects();
   </script>
   <script src="/snow.js" defer></script>
 </body>

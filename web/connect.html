@@ -3,144 +3,76 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Connect Apple Music — AirScrobble</title>
-  <meta name="description" content="Authorize Apple Music via official MusicKit JS for your self-hosted AirScrobble Docker container. No Apple Developer account required.">
+  <title>Connect Apple Music — Nowheard</title>
+  <meta name="description" content="Authorize Apple Music via official MusicKit JS for your self-hosted Nowheard Docker container. No Apple Developer account required.">
   <meta name="robots" content="index, follow">
-  <meta name="theme-color" content="#000000">
-  <link rel="canonical" href="https://airscrobble.pages.dev/connect">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <link rel="canonical" href="https://nowheard.pages.dev/connect">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="en_US">
-  <meta property="og:site_name" content="AirScrobble">
-  <meta property="og:title" content="Connect Apple Music — AirScrobble">
-  <meta property="og:description" content="One-click official MusicKit authorization for self-hosted AirScrobble instances.">
-  <meta property="og:url" content="https://airscrobble.pages.dev/connect">
-  <meta property="og:image" content="https://airscrobble.pages.dev/og-image.png">
-  <meta property="og:image:secure_url" content="https://airscrobble.pages.dev/og-image.png">
+  <meta property="og:site_name" content="Nowheard">
+  <meta property="og:title" content="Connect Apple Music — Nowheard">
+  <meta property="og:description" content="One-click official MusicKit authorization for self-hosted Nowheard instances.">
+  <meta property="og:url" content="https://nowheard.pages.dev/connect">
+  <meta property="og:image" content="https://nowheard.pages.dev/og-image.png">
+  <meta property="og:image:secure_url" content="https://nowheard.pages.dev/og-image.png">
   <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://airscrobble.pages.dev/og-image.png">
+  <meta name="twitter:image" content="https://nowheard.pages.dev/og-image.png">
   <link rel="icon" type="image/svg+xml" href="/logo.svg">
   <link rel="icon" type="image/png" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
-  <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://js-cdn.music.apple.com/musickit/v3/musickit.js" async></script>
-  <style>
-    :root { color-scheme: dark; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
-      background-color: #000000;
-      color: #F5F5F7;
-      -webkit-font-smoothing: antialiased;
-    }
-    ::selection { background-color: #F33809; color: #FFFFFF; }
-    .nav-bar {
-      background-color: rgba(0, 0, 0, 0.78);
-      backdrop-filter: saturate(180%) blur(20px);
-      -webkit-backdrop-filter: saturate(180%) blur(20px);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    }
-    .surface {
-      background-color: #161618;
-      border: 1px solid rgba(255, 255, 255, 0.09);
-      border-radius: 22px;
-    }
-    .btn-accent {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.5rem;
-      background-color: #F33809;
-      color: #FFFFFF;
-      font-size: 0.9375rem;
-      font-weight: 600;
-      padding: 0.75rem 1.25rem;
-      border-radius: 9999px;
-      transition: background-color 180ms ease, opacity 180ms ease;
-    }
-    .btn-accent:hover { background-color: #FF4A1C; }
-    .btn-accent:disabled { opacity: 0.5; cursor: not-allowed; }
-    .btn-secondary {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.5rem;
-      background-color: rgba(255, 255, 255, 0.08);
-      color: #F5F5F7;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      font-size: 0.8125rem;
-      font-weight: 500;
-      padding: 0.5rem 1rem;
-      border-radius: 9999px;
-      transition: background-color 180ms ease;
-    }
-    .btn-secondary:hover { background-color: rgba(255, 255, 255, 0.14); }
-    a:focus-visible, button:focus-visible, input:focus-visible {
-      outline: 2px solid #F33809;
-      outline-offset: 2px;
-    }
-    .skip-link {
-      position: absolute;
-      left: -9999px;
-      top: 0;
-      z-index: 100;
-      background: #F5F5F7;
-      color: #000000;
-      padding: 0.5rem 1rem;
-      border-radius: 9999px;
-      font-size: 0.8125rem;
-      font-weight: 600;
-    }
-    .skip-link:focus { left: 1rem; top: 0.75rem; }
-  </style>
+  <link rel="stylesheet" href="/app.css">
 </head>
-<body class="min-h-screen flex flex-col">
+<body class="min-h-screen flex flex-col bg-bg text-ink antialiased">
   <a href="#main-content" class="skip-link">Skip to main content</a>
-  <header class="nav-bar sticky top-0 z-50">
+  <header class="material border-b border-sep sticky top-0 z-50">
     <div class="max-w-5xl mx-auto px-6 h-12 flex items-center justify-between">
-      <a href="/" class="flex items-center gap-2.5 text-[15px] font-semibold tracking-[-0.02em] text-[#F5F5F7]">
+      <a href="/" class="flex items-center gap-2.5 text-[15px] font-semibold tracking-[-0.02em] text-ink">
         <img src="/logo.svg" alt="" aria-hidden="true" class="w-6 h-6 object-contain">
-        AirScrobble
+        Nowheard
       </a>
-      <a href="https://github.com/kashcotton/AirScrobble" target="_blank" rel="noopener" class="text-xs font-medium text-[#A1A1A6] hover:text-[#F5F5F7] transition-colors">GitHub</a>
+      <a href="https://github.com/kashcotton/Nowheard" target="_blank" rel="noopener" class="text-xs font-medium text-ink-2 hover:text-ink transition-colors">GitHub</a>
     </div>
   </header>
 
   <main id="main-content" tabindex="-1" class="flex-1 flex items-center justify-center px-6 py-14">
     <div class="w-full max-w-md surface p-8 space-y-6">
       <div class="flex items-center gap-3.5">
-        <img src="/logo.svg" alt="AirScrobble" class="w-11 h-11 object-contain">
+        <img src="/logo.svg" alt="Nowheard" class="w-11 h-11 object-contain">
         <div>
           <h1 class="text-lg font-semibold tracking-[-0.02em]">Connect Apple Music</h1>
-          <p class="text-xs text-[#A1A1A6]">Official MusicKit authorization</p>
+          <p class="text-xs text-ink-2">Official MusicKit authorization</p>
         </div>
       </div>
 
-      <p class="text-sm text-[#A1A1A6] leading-relaxed">
-        Sign in with Apple to generate a Music User Token for your self-hosted AirScrobble instance. Your token is returned directly to your browser and never stored on this server.
+      <p class="text-sm text-ink-2 leading-relaxed">
+        Sign in with Apple to generate a Music User Token for your self-hosted Nowheard instance. Your token is returned directly to your browser and never stored on this server.
       </p>
 
-      <div id="return-note" class="hidden px-4 py-3 rounded-xl bg-white/[0.04] border border-white/10 text-xs text-[#A1A1A6]">
-        After signing in, you will be redirected back to <strong id="return-host" class="text-[#F5F5F7]"></strong>.
+      <div id="return-note" class="hidden px-4 py-3 rounded-xl bg-fill border border-sep text-xs text-ink-2">
+        After signing in, you will be redirected back to <strong id="return-host" class="text-ink"></strong>.
       </div>
 
-      <div id="err-box" role="alert" aria-live="assertive" class="hidden px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/25 text-xs font-medium text-red-300"></div>
+      <div id="err-box" role="alert" aria-live="assertive" class="hidden px-4 py-3 rounded-xl bg-red/10 border border-red/25 text-xs font-medium text-red"></div>
 
       <button type="button" id="connect-btn" class="btn-accent w-full">Sign in with Apple Music</button>
 
-      <div id="result-box" role="status" aria-live="polite" class="hidden space-y-3 pt-4 border-t border-white/10">
-        <p class="text-xs font-semibold text-emerald-400">Authorized. Paste this token into AirScrobble Settings:</p>
+      <div id="result-box" role="status" aria-live="polite" class="hidden space-y-3 pt-4 border-t border-sep">
+        <p class="text-xs font-semibold text-green">Authorized. Paste this token into Nowheard Settings:</p>
         <div class="flex items-center gap-2">
           <label for="token-out" class="sr-only">Apple Music User Token</label>
-          <input id="token-out" type="text" readonly class="w-full bg-[#0A0A0C] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs font-mono text-[#F5F5F7]">
+          <input id="token-out" type="text" readonly class="w-full bg-card2 border border-sep rounded-xl px-3.5 py-2.5 text-xs font-mono text-ink">
           <button type="button" id="copy-token-btn" class="btn-secondary shrink-0">Copy</button>
         </div>
-        <a id="return-link" href="#" class="hidden btn-accent w-full">Return to AirScrobble</a>
+        <a id="return-link" href="#" class="hidden btn-accent w-full">Return to Nowheard</a>
       </div>
 
-      <p class="text-[11px] text-[#6E6E73] leading-relaxed pt-2 border-t border-white/[0.06]">
-        AirScrobble is an independent open-source project not affiliated with Apple Inc. or Spotify AB. Use at your own risk.
+      <p class="text-[11px] text-ink leading-relaxed pt-2 border-t border-sep/[0.06]">
+        Nowheard is an independent open-source project not affiliated with Apple Inc. or Spotify AB. Use at your own risk.
       </p>
     </div>
   </main>
@@ -184,7 +116,7 @@
         }
         const music = await window.MusicKit.configure({
           developerToken: data.token,
-          app: { name: 'AirScrobble', build: '2.0.0' },
+          app: { name: 'Nowheard', build: '2.0.0' },
         });
         btn.textContent = 'Waiting for Apple sign-in...';
         const userToken = await music.authorize();

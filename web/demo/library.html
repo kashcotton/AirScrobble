@@ -1,190 +1,93 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Library — AirScrobble</title>
-  <meta name="theme-color" content="#000000">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Library — Nowheard</title>
+  <meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
   <meta name="csrf-token" content="demo-csrf-token">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="manifest" href="/manifest.json">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Nowheard">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="icon" type="image/svg+xml" href="/logo.svg">
-  <link rel="apple-touch-icon" href="/logo.svg">
-  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="/app.css">
+  <script src="/app.js"></script>
   <script src="/demo/mock-api.js"></script>
-  <style>
-    :root {
-      color-scheme: dark;
-      --bg: #000000;
-      --surface: #161618;
-      --surface-subtle: #111113;
-      --border: rgba(255, 255, 255, 0.08);
-      --border-strong: rgba(255, 255, 255, 0.16);
-      --ink: #F5F5F7;
-      --ink-muted: #A1A1A6;
-      --ink-faint: #8E8E93;
-      --accent: #F33809;
-      --green: #30D158;
-    }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
-      background-color: var(--bg);
-      color: var(--ink);
-      caret-color: var(--accent);
-      -webkit-font-smoothing: antialiased;
-      -moz-osx-font-smoothing: grayscale;
-    }
-    ::selection {
-      background-color: #F33809;
-      color: #FFFFFF;
-    }
-    .tabular {
-      font-variant-numeric: tabular-nums;
-    }
-    .nav-bar {
-      background-color: rgba(0, 0, 0, 0.78);
-      backdrop-filter: saturate(180%) blur(20px);
-      -webkit-backdrop-filter: saturate(180%) blur(20px);
-      border-bottom: 1px solid var(--border);
-    }
-    .panel {
-      background-color: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-    }
-    .field {
-      width: 100%;
-      background-color: #0D0D0F;
-      border: 1px solid rgba(255, 255, 255, 0.11);
-      border-radius: 12px;
-      padding: 0.625rem 0.875rem;
-      font-size: 0.875rem;
-      color: var(--ink);
-      transition: border-color 150ms ease, background-color 150ms ease;
-    }
-    .field::placeholder {
-      color: var(--ink-faint);
-    }
-    .field:focus {
-      outline: none;
-      background-color: #111113;
-      border-color: rgba(255, 255, 255, 0.35);
-    }
-    .btn-primary {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.5rem;
-      background-color: #F5F5F7;
-      color: #000000;
-      font-size: 0.875rem;
-      font-weight: 600;
-      padding: 0.5625rem 1.25rem;
-      border-radius: 9999px;
-      transition: background-color 150ms ease, opacity 150ms ease;
-    }
-    .btn-primary:hover { background-color: #FFFFFF; }
-    .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
-    .btn-accent {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.5rem;
-      background-color: #F33809;
-      color: #FFFFFF;
-      font-size: 0.875rem;
-      font-weight: 600;
-      padding: 0.5625rem 1.25rem;
-      border-radius: 9999px;
-      transition: background-color 150ms ease, opacity 150ms ease;
-    }
-    .btn-accent:hover { background-color: #FF4A1C; }
-    .btn-accent:disabled { opacity: 0.45; cursor: not-allowed; }
-    .btn-secondary {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.5rem;
-      background-color: rgba(255, 255, 255, 0.08);
-      color: var(--ink);
-      border: 1px solid rgba(255, 255, 255, 0.11);
-      font-size: 0.8125rem;
-      font-weight: 500;
-      padding: 0.4375rem 0.9375rem;
-      border-radius: 9999px;
-      transition: border-color 150ms ease, background-color 150ms ease;
-    }
-    .btn-secondary:hover {
-      border-color: var(--border-strong);
-      background-color: rgba(255, 255, 255, 0.14);
-    }
-    .btn-secondary:disabled { opacity: 0.45; cursor: not-allowed; }
-    a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
-      outline: 2px solid #F33809;
-      outline-offset: 2px;
-    }
-    .skip-link {
-      position: absolute;
-      left: -9999px;
-      top: 0;
-      z-index: 100;
-      background: #F5F5F7;
-      color: #000000;
-      padding: 0.5rem 1rem;
-      border-radius: 9999px;
-      font-size: 0.8125rem;
-      font-weight: 600;
-    }
-    .skip-link:focus {
-      left: 1rem;
-      top: 0.75rem;
-    }
-    @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after {
-        animation-duration: 0.01ms !important;
-        animation-iteration-count: 1 !important;
-        transition-duration: 0.01ms !important;
-        scroll-behavior: auto !important;
-      }
-    }
-  </style>
   
 </head>
-<body class="min-h-screen flex flex-col">
+<body class="min-h-screen">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   
-  <header class="nav-bar sticky top-0 z-50">
-    <div class="max-w-5xl mx-auto px-5 h-13 py-2.5 flex items-center justify-between gap-4">
-      <div class="flex items-center gap-6 overflow-x-auto">
-        <a href="/demo/" class="flex items-center gap-2.5 text-[15px] font-semibold tracking-[-0.02em] text-[#F5F5F7] shrink-0">
-          <img src="/logo.svg" alt="" aria-hidden="true" class="w-6 h-6 object-contain">
-          AirScrobble
-        </a>
-        <nav class="flex items-center gap-1" aria-label="Main">
-          <a href="/demo/"  class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]">Dashboard</a>
-          <a href="/demo/pipeline"  class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]">Pipeline</a>
-          <a href="/demo/library" aria-current="page" class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors bg-white/15 text-[#F5F5F7]">Library</a>
-          <a href="/demo/blends"  class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]">Playlists &amp; Blends</a>
-          <a href="/demo/insights"  class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]">Insights</a>
+  <div class="md:flex min-h-screen">
+    <aside class="hidden md:flex md:flex-col w-[232px] shrink-0 sticky top-0 h-screen material border-r border-sep" aria-label="Sidebar">
+      <a href="/demo/" class="flex items-center gap-2.5 px-5 pt-6 pb-5">
+        <img src="/logo.svg" alt="" aria-hidden="true" class="w-7 h-7 object-contain">
+        <span class="text-[19px] font-bold tracking-[-0.02em]">Nowheard</span>
+      </a>
+      <nav class="flex-1 overflow-y-auto px-3 pb-4 space-y-5" aria-label="Main">
+        <div class="space-y-0.5">
           
-          <a href="/demo/logs"  class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]">Logs</a>
-          <a href="/demo/settings"  class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]">Settings</a>
+          <a href="/demo/" class="sidebar-link" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.25"/><path d="M10 8.5v7l5.5-3.5z" fill="currentColor" stroke="none"/></svg>Listen Now</a>
           
-          <a href="/demo/account"  class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.06]">Account</a>
-        </nav>
+          <a href="/demo/scrobbles" class="sidebar-link" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.25"/><path d="M12 7v5l3.2 2"/></svg>Scrobbles</a>
+          
+          <a href="/demo/replay" class="sidebar-link" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.6l2.5 5.1 5.6.8-4 4 .9 5.6-5-2.7-5 2.7.9-5.6-4-4 5.6-.8z"/></svg>Replay</a>
+          
+          <a href="/demo/insights" class="sidebar-link" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V11M10 20V5M15 20v-7M20 20V8"/></svg>Insights</a>
+          
+        </div>
+        <div>
+          <p class="px-2.5 pb-1 text-[11px] font-semibold text-ink-3">Library</p>
+          <div class="space-y-0.5">
+            
+            <a href="/demo/library" class="sidebar-link" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>Library</a>
+            
+            <a href="/demo/blends" class="sidebar-link" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h11M4 11h11M4 16h7"/><path d="M18 9v8.2"/><circle cx="16.3" cy="17.6" r="1.9"/><path d="M18 9l3-1"/></svg>Playlists &amp; Blends</a>
+            
+          </div>
+        </div>
+        <div>
+          <p class="px-2.5 pb-1 text-[11px] font-semibold text-ink-3">Manage</p>
+          <div class="space-y-0.5">
+            
+            <a href="/demo/pipeline" class="sidebar-link" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M7.6 8l3.2 7.6M16.4 8l-3.2 7.6M8.5 6h7"/></svg>Connections</a>
+            
+            <a href="/demo/setup" class="sidebar-link" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19L15 9M14 5l1 2 2 1-2 1-1 2-1-2-2-1 2-1zM19 12l.6 1.4L21 14l-1.4.6L19 16l-.6-1.4L17 14l1.4-.6z"/></svg>Setup Guide</a>
+            
+            <a href="/demo/settings" class="sidebar-link" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Settings</a>
+            
+            <a href="/demo/logs" class="sidebar-link" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M7.5 10l2.5 2-2.5 2M12.5 15h4"/></svg>Logs</a>
+            
+            <a href="/demo/account" class="sidebar-link" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg>Account</a>
+            
+          </div>
+        </div>
+      </nav>
+      <div class="px-3 pb-5 pt-3 border-t border-sep">
+        <a href="/demo/logout" class="sidebar-link text-ink-2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a2 2 0 012 2v12a2 2 0 01-2 2h-4M10 16l-4-4 4-4M6 12h10"/></svg>Sign Out</a>
       </div>
-      <a href="/demo/logout" class="text-xs font-medium text-[#A1A1A6] hover:text-[#F5F5F7] transition-colors shrink-0">Sign out</a>
-    </div>
-  </header>
-  
-  <main id="main-content" tabindex="-1" class="w-full max-w-5xl mx-auto px-5 py-8 flex-1">
-    
+    </aside>
+
+    <header class="md:hidden sticky top-0 z-40 material border-b border-sep" style="padding-top: env(safe-area-inset-top)">
+      <div class="h-11 px-4 flex items-center justify-center relative">
+        <a href="/demo/" class="flex items-center gap-2 text-[17px] font-semibold">
+          <img src="/logo.svg" alt="" aria-hidden="true" class="w-5 h-5 object-contain">Nowheard
+        </a>
+      </div>
+    </header>
+
+    <main id="main-content" tabindex="-1" class="flex-1 min-w-0 focus:outline-none">
+      <div class="w-full max-w-[1040px] mx-auto px-4 sm:px-8 pt-6 md:pt-10 pb-28 md:pb-14">
+        
 <div class="space-y-6">
   <div class="flex flex-wrap items-end justify-between gap-4">
     <div>
-      <h1 class="text-3xl font-bold tracking-[-0.035em]">Library</h1>
-      <p id="lib-subtitle" class="text-[13px] text-[#A1A1A6] mt-1 tabular">Loading your cross-platform catalog...</p>
+      <h1 class="large-title">Library</h1>
+      <p id="lib-subtitle" class="subhead mt-1 tabular">Loading your cross-platform catalog...</p>
     </div>
     <div class="flex flex-wrap items-center gap-2">
       <button type="button" id="import-main-btn" class="btn-accent">Import Library</button>
@@ -208,9 +111,9 @@
   </div>
 
   <div id="sync-gap-bar" class="hidden panel px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
-    <div class="flex flex-wrap items-center gap-4 text-xs text-[#A1A1A6] tabular">
-      <span><strong id="gap-sp" class="text-[#F5F5F7] font-semibold">0</strong> only on Spotify</span>
-      <span><strong id="gap-am" class="text-[#F5F5F7] font-semibold">0</strong> only on Apple Music</span>
+    <div class="flex flex-wrap items-center gap-4 text-xs text-ink-2 tabular">
+      <span><strong id="gap-sp" class="text-ink font-semibold">0</strong> only on Spotify</span>
+      <span><strong id="gap-am" class="text-ink font-semibold">0</strong> only on Apple Music</span>
     </div>
     <div class="flex flex-wrap items-center gap-2">
       <button type="button" id="sync-to-apple-btn" class="btn-secondary !py-1.5 !px-3.5 !text-xs">Sync Missing → Apple</button>
@@ -219,11 +122,11 @@
   </div>
 
   <div class="panel p-3 flex flex-wrap items-center justify-between gap-3">
-    <div class="inline-flex items-center p-1 rounded-full bg-[#0D0D0F] border border-white/[0.08]" id="view-tabs" role="tablist">
-      <button type="button" data-view="grid" class="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#F5F5F7] text-black transition-colors">Songs</button>
-      <button type="button" data-view="albums" class="px-3.5 py-1.5 rounded-full text-xs font-medium text-[#A1A1A6] hover:text-[#F5F5F7] transition-colors">Albums</button>
-      <button type="button" data-view="artists" class="px-3.5 py-1.5 rounded-full text-xs font-medium text-[#A1A1A6] hover:text-[#F5F5F7] transition-colors">Artists</button>
-      <button type="button" data-view="list" class="px-3.5 py-1.5 rounded-full text-xs font-medium text-[#A1A1A6] hover:text-[#F5F5F7] transition-colors">List</button>
+    <div class="inline-flex items-center p-1 rounded-full bg-card2 border border-sep/[0.08]" id="view-tabs" role="tablist">
+      <button type="button" data-view="grid" class="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-ink text-inverse transition-colors">Songs</button>
+      <button type="button" data-view="albums" class="px-3.5 py-1.5 rounded-full text-xs font-medium text-ink-2 hover:text-ink transition-colors">Albums</button>
+      <button type="button" data-view="artists" class="px-3.5 py-1.5 rounded-full text-xs font-medium text-ink-2 hover:text-ink transition-colors">Artists</button>
+      <button type="button" data-view="list" class="px-3.5 py-1.5 rounded-full text-xs font-medium text-ink-2 hover:text-ink transition-colors">List</button>
     </div>
 
     <div class="flex flex-wrap items-center gap-2 flex-1 justify-end">
@@ -261,58 +164,58 @@ function escapeHtml(s) {
 function showMsg(text, isErr) {
   const el = $('lib-msg');
   el.textContent = text;
-  el.className = 'text-[13px] font-medium ' + (isErr ? 'text-red-400' : 'text-[#30D158]');
+  el.className = 'text-[13px] font-medium ' + (isErr ? 'text-red' : 'text-green');
 }
 
 function placeholderArt(label) {
   const ch = (label || 'A').trim().charAt(0).toUpperCase();
-  return `<div class="w-full h-full bg-[#1C1C1F] flex items-center justify-center text-3xl font-bold text-white/20 select-none">${escapeHtml(ch)}</div>`;
+  return `<div class="w-full h-full bg-card2 flex items-center justify-center text-3xl font-bold text-ink-3 select-none">${escapeHtml(ch)}</div>`;
 }
 
 function platformDots(t) {
   const dots = [];
-  if (t.in_apple) dots.push('<span title="Apple Music" class="w-2 h-2 rounded-full bg-[#F33809]"></span>');
-  if (t.in_spotify) dots.push('<span title="Spotify" class="w-2 h-2 rounded-full bg-[#30D158]"></span>');
-  if (t.in_ytmusic) dots.push('<span title="YouTube Music" class="w-2 h-2 rounded-full bg-red-400"></span>');
-  if (t.in_soundcloud) dots.push('<span title="SoundCloud" class="w-2 h-2 rounded-full bg-orange-400"></span>');
+  if (t.in_apple) dots.push('<span title="Apple Music" class="w-2 h-2 rounded-full bg-accent"></span>');
+  if (t.in_spotify) dots.push('<span title="Spotify" class="w-2 h-2 rounded-full bg-green"></span>');
+  if (t.in_ytmusic) dots.push('<span title="YouTube Music" class="w-2 h-2 rounded-full bg-red"></span>');
+  if (t.in_soundcloud) dots.push('<span title="SoundCloud" class="w-2 h-2 rounded-full bg-orange"></span>');
   return dots.join('');
 }
 
 function platformPills(t) {
   const pills = [];
-  if (t.in_apple) pills.push('<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F33809]/15 text-[#FF6B47]">Apple</span>');
-  if (t.in_spotify) pills.push('<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#30D158]/15 text-[#30D158]">Spotify</span>');
-  if (t.in_ytmusic) pills.push('<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-red-500/15 text-red-300">YT Music</span>');
-  if (t.in_soundcloud) pills.push('<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-orange-500/15 text-orange-300">SoundCloud</span>');
+  if (t.in_apple) pills.push('<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-accent/15 text-accent">Apple</span>');
+  if (t.in_spotify) pills.push('<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-green/15 text-green">Spotify</span>');
+  if (t.in_ytmusic) pills.push('<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-red/15 text-red">YT Music</span>');
+  if (t.in_soundcloud) pills.push('<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-orange/15 text-orange">SoundCloud</span>');
   return pills.join('');
 }
 
 function renderCatalog() {
   const root = $('catalog-root');
   if (!cachedItems.length) {
-    root.innerHTML = '<div class="panel p-14 text-center space-y-2"><p class="text-[15px] font-semibold">Your unified library is empty</p><p class="text-xs text-[#A1A1A6]">Click Import Library above to pull your Apple Music and Spotify libraries, or add YouTube Music and SoundCloud.</p></div>';
+    root.innerHTML = '<div class="panel p-14 text-center space-y-2"><p class="text-[15px] font-semibold">Your unified library is empty</p><p class="text-xs text-ink-2">Click Import Library above to pull your Apple Music and Spotify libraries, or add YouTube Music and SoundCloud.</p></div>';
     return;
   }
 
   if (activeView === 'grid') {
     root.innerHTML = `<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5">${cachedItems.map(t => `
       <article class="group space-y-2.5 min-w-0">
-        <div class="relative aspect-square rounded-2xl overflow-hidden bg-[#161618] border border-white/[0.08]">
+        <div class="relative aspect-square rounded-2xl overflow-hidden bg-card border border-sep/[0.08]">
           ${t.artwork ? `<img src="${escapeHtml(t.artwork)}" alt="" loading="lazy" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.04]">` : placeholderArt(t.artist)}
-          <div class="absolute top-2.5 right-2.5 px-2 py-1 rounded-full bg-black/70 backdrop-blur-md flex items-center gap-1.5 border border-white/10">
+          <div class="absolute top-2.5 right-2.5 px-2 py-1 rounded-full bg-black/70 backdrop-blur-md flex items-center gap-1.5 border border-sep">
             ${platformDots(t)}
           </div>
           <div class="absolute inset-x-0 bottom-0 p-2.5 bg-gradient-to-t from-black/85 via-black/45 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-between gap-1.5">
-            <button type="button" onclick="queueTrack('${escapeHtml(t.norm_key)}')" class="px-2.5 py-1 rounded-full bg-[#F5F5F7] text-black text-[11px] font-semibold hover:bg-white">Queue</button>
+            <button type="button" onclick="queueTrack('${escapeHtml(t.norm_key)}')" class="px-2.5 py-1 rounded-full bg-ink text-inverse text-[11px] font-semibold hover:bg-card">Queue</button>
             <div class="flex items-center gap-1">
-              ${!t.in_apple ? `<button type="button" onclick="syncSingle('${escapeHtml(t.norm_key)}','to_apple')" class="px-2 py-1 rounded-full bg-black/75 text-[#F5F5F7] border border-white/20 text-[11px] font-medium hover:bg-black">+ Apple</button>` : ''}
-              ${!t.in_spotify ? `<button type="button" onclick="syncSingle('${escapeHtml(t.norm_key)}','to_spotify')" class="px-2 py-1 rounded-full bg-black/75 text-[#F5F5F7] border border-white/20 text-[11px] font-medium hover:bg-black">+ Spotify</button>` : ''}
+              ${!t.in_apple ? `<button type="button" onclick="syncSingle('${escapeHtml(t.norm_key)}','to_apple')" class="px-2 py-1 rounded-full bg-black/75 text-ink border border-sep text-[11px] font-medium hover:bg-black">+ Apple</button>` : ''}
+              ${!t.in_spotify ? `<button type="button" onclick="syncSingle('${escapeHtml(t.norm_key)}','to_spotify')" class="px-2 py-1 rounded-full bg-black/75 text-ink border border-sep text-[11px] font-medium hover:bg-black">+ Spotify</button>` : ''}
             </div>
           </div>
         </div>
         <div class="px-0.5 min-w-0">
-          <p class="text-[13px] font-semibold text-[#F5F5F7] truncate leading-snug">${escapeHtml(t.track)}</p>
-          <p class="text-xs text-[#A1A1A6] truncate mt-0.5">${escapeHtml(t.artist)}</p>
+          <p class="text-[13px] font-semibold text-ink truncate leading-snug">${escapeHtml(t.track)}</p>
+          <p class="text-xs text-ink-2 truncate mt-0.5">${escapeHtml(t.artist)}</p>
         </div>
       </article>
     `).join('')}</div>`;
@@ -332,12 +235,12 @@ function renderCatalog() {
     const albums = Array.from(map.values()).sort((a, b) => b.count - a.count);
     root.innerHTML = `<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5">${albums.map(a => `
       <button type="button" onclick="filterByText('${escapeHtml(a.album)}')" class="group text-left space-y-2.5 min-w-0">
-        <div class="aspect-square rounded-2xl overflow-hidden bg-[#161618] border border-white/[0.08]">
+        <div class="aspect-square rounded-2xl overflow-hidden bg-card border border-sep/[0.08]">
           ${a.artwork ? `<img src="${escapeHtml(a.artwork)}" alt="" loading="lazy" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.04]">` : placeholderArt(a.album)}
         </div>
         <div class="px-0.5 min-w-0">
-          <p class="text-[13px] font-semibold text-[#F5F5F7] truncate">${escapeHtml(a.album)}</p>
-          <p class="text-xs text-[#A1A1A6] truncate mt-0.5">${escapeHtml(a.artist)} · ${a.count}</p>
+          <p class="text-[13px] font-semibold text-ink truncate">${escapeHtml(a.album)}</p>
+          <p class="text-xs text-ink-2 truncate mt-0.5">${escapeHtml(a.artist)} · ${a.count}</p>
         </div>
       </button>
     `).join('')}</div>`;
@@ -356,34 +259,34 @@ function renderCatalog() {
     const artists = Array.from(map.values()).sort((a, b) => b.count - a.count);
     root.innerHTML = `<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6">${artists.map(a => `
       <button type="button" onclick="filterByText('${escapeHtml(a.artist)}')" class="group text-center space-y-3 min-w-0">
-        <div class="aspect-square rounded-full overflow-hidden bg-[#161618] border border-white/[0.08] mx-auto">
+        <div class="aspect-square rounded-full overflow-hidden bg-card border border-sep/[0.08] mx-auto">
           ${a.artwork ? `<img src="${escapeHtml(a.artwork)}" alt="" loading="lazy" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.04]">` : placeholderArt(a.artist)}
         </div>
         <div class="min-w-0">
-          <p class="text-[13px] font-semibold text-[#F5F5F7] truncate">${escapeHtml(a.artist)}</p>
-          <p class="text-xs text-[#A1A1A6] tabular">${a.count} ${a.count === 1 ? 'track' : 'tracks'}</p>
+          <p class="text-[13px] font-semibold text-ink truncate">${escapeHtml(a.artist)}</p>
+          <p class="text-xs text-ink-2 tabular">${a.count} ${a.count === 1 ? 'track' : 'tracks'}</p>
         </div>
       </button>
     `).join('')}</div>`;
     return;
   }
 
-  root.innerHTML = `<div class="panel overflow-hidden"><div class="divide-y divide-white/[0.06]">${cachedItems.map(t => `
-    <div class="px-5 py-3 flex items-center justify-between gap-4 hover:bg-white/[0.03] transition-colors">
+  root.innerHTML = `<div class="panel overflow-hidden"><div class="divide-y divide-sep/[0.06]">${cachedItems.map(t => `
+    <div class="px-5 py-3 flex items-center justify-between gap-4 hover:bg-fill transition-colors">
       <div class="flex items-center gap-3.5 min-w-0 flex-1">
-        <div class="w-11 h-11 rounded-lg overflow-hidden bg-[#1C1C1F] border border-white/[0.08] shrink-0">
+        <div class="w-11 h-11 rounded-lg overflow-hidden bg-card2 border border-sep/[0.08] shrink-0">
           ${t.artwork ? `<img src="${escapeHtml(t.artwork)}" alt="" loading="lazy" class="w-full h-full object-cover">` : placeholderArt(t.artist)}
         </div>
         <div class="min-w-0">
-          <p class="text-[13px] font-semibold text-[#F5F5F7] truncate">${escapeHtml(t.track)}</p>
-          <p class="text-xs text-[#A1A1A6] truncate">${escapeHtml(t.artist)}${t.album ? ' · ' + escapeHtml(t.album) : ''}</p>
+          <p class="text-[13px] font-semibold text-ink truncate">${escapeHtml(t.track)}</p>
+          <p class="text-xs text-ink-2 truncate">${escapeHtml(t.artist)}${t.album ? ' · ' + escapeHtml(t.album) : ''}</p>
         </div>
       </div>
       <div class="flex items-center gap-3 shrink-0">
         <div class="hidden sm:flex items-center gap-1.5">${platformPills(t)}</div>
-        <button type="button" onclick="queueTrack('${escapeHtml(t.norm_key)}')" class="text-xs font-medium text-[#A1A1A6] hover:text-[#F5F5F7]">Queue</button>
-        ${!t.in_apple ? `<button type="button" onclick="syncSingle('${escapeHtml(t.norm_key)}','to_apple')" class="text-xs font-medium text-[#FF6B47] hover:underline">+ Apple</button>` : ''}
-        ${!t.in_spotify ? `<button type="button" onclick="syncSingle('${escapeHtml(t.norm_key)}','to_spotify')" class="text-xs font-medium text-[#30D158] hover:underline">+ Spotify</button>` : ''}
+        <button type="button" onclick="queueTrack('${escapeHtml(t.norm_key)}')" class="text-xs font-medium text-ink-2 hover:text-ink">Queue</button>
+        ${!t.in_apple ? `<button type="button" onclick="syncSingle('${escapeHtml(t.norm_key)}','to_apple')" class="text-xs font-medium text-accent hover:underline">+ Apple</button>` : ''}
+        ${!t.in_spotify ? `<button type="button" onclick="syncSingle('${escapeHtml(t.norm_key)}','to_spotify')" class="text-xs font-medium text-green hover:underline">+ Spotify</button>` : ''}
       </div>
     </div>
   `).join('')}</div></div>`;
@@ -394,7 +297,7 @@ function filterByText(text) {
   activeView = 'grid';
   document.querySelectorAll('#view-tabs button').forEach(b => {
     const on = b.dataset.view === 'grid';
-    b.className = 'px-3.5 py-1.5 rounded-full text-xs transition-colors ' + (on ? 'font-semibold bg-[#F5F5F7] text-black' : 'font-medium text-[#A1A1A6] hover:text-[#F5F5F7]');
+    b.className = 'px-3.5 py-1.5 rounded-full text-xs transition-colors ' + (on ? 'font-semibold bg-ink text-inverse' : 'font-medium text-ink-2 hover:text-ink');
   });
   loadLibrary();
 }
@@ -404,7 +307,7 @@ async function loadLibrary() {
   const sort = $('sort-select').value;
   const q = $('lib-search').value.trim();
   const res = await fetch('/api/library?filter=' + encodeURIComponent(flt) + '&sort=' + encodeURIComponent(sort) + '&q=' + encodeURIComponent(q));
-  if (res.status === 401) { location.href = '/demo/login'; return; }
+  if (res.status === 401) { location.href = '/login'; return; }
   const data = await res.json();
   const st = data.stats || {};
   const parts = [(st.total || 0) + ' tracks', (st.both || 0) + ' synced'];
@@ -426,7 +329,7 @@ document.querySelectorAll('#view-tabs button').forEach(btn => {
     activeView = btn.dataset.view;
     document.querySelectorAll('#view-tabs button').forEach(b => {
       const on = b === btn;
-      b.className = 'px-3.5 py-1.5 rounded-full text-xs transition-colors ' + (on ? 'font-semibold bg-[#F5F5F7] text-black' : 'font-medium text-[#A1A1A6] hover:text-[#F5F5F7]');
+      b.className = 'px-3.5 py-1.5 rounded-full text-xs transition-colors ' + (on ? 'font-semibold bg-ink text-inverse' : 'font-medium text-ink-2 hover:text-ink');
     });
     renderCatalog();
   });
@@ -557,7 +460,55 @@ async function queueTrack(normKey) {
 loadLibrary();
 </script>
 
-  </main>
+      </div>
+    </main>
+  </div>
+
+  <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 material border-t border-sep" style="padding-bottom: env(safe-area-inset-bottom)" aria-label="Tabs">
+    <div class="flex h-[52px]">
+      
+      <a href="/demo/" class="tab-link" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.25"/><path d="M10 8.5v7l5.5-3.5z" fill="currentColor" stroke="none"/></svg>Listen Now</a>
+      
+      <a href="/demo/scrobbles" class="tab-link" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.25"/><path d="M12 7v5l3.2 2"/></svg>Scrobbles</a>
+      
+      <a href="/demo/replay" class="tab-link" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.6l2.5 5.1 5.6.8-4 4 .9 5.6-5-2.7-5 2.7.9-5.6-4-4 5.6-.8z"/></svg>Replay</a>
+      
+      <a href="/demo/library" class="tab-link" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>Library</a>
+      
+      
+      <button type="button" class="tab-link" id="more-tab" aria-haspopup="dialog" aria-controls="more-sheet" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18" cy="12" r="1.3" fill="currentColor"/></svg>More</button>
+    </div>
+  </nav>
+
+  <div id="more-sheet" class="md:hidden fixed inset-0 z-50 hidden" role="dialog" aria-modal="true" aria-label="More">
+    <div class="absolute inset-0 bg-black/30" data-close></div>
+    <div class="absolute inset-x-2 sheet p-2 overflow-y-auto max-h-[80vh]" style="bottom: calc(8px + env(safe-area-inset-bottom))">
+      <div class="list !shadow-none">
+        
+        <a href="/demo/insights" class="row chevron [&>svg]:w-6 [&>svg]:h-6 [&>svg]:text-accent" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V11M10 20V5M15 20v-7M20 20V8"/></svg><span class="flex-1">Insights</span></a>
+        
+        <a href="/demo/blends" class="row chevron [&>svg]:w-6 [&>svg]:h-6 [&>svg]:text-accent" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h11M4 11h11M4 16h7"/><path d="M18 9v8.2"/><circle cx="16.3" cy="17.6" r="1.9"/><path d="M18 9l3-1"/></svg><span class="flex-1">Playlists &amp; Blends</span></a>
+        
+        <a href="/demo/pipeline" class="row chevron [&>svg]:w-6 [&>svg]:h-6 [&>svg]:text-accent" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M7.6 8l3.2 7.6M16.4 8l-3.2 7.6M8.5 6h7"/></svg><span class="flex-1">Connections</span></a>
+        
+        <a href="/demo/setup" class="row chevron [&>svg]:w-6 [&>svg]:h-6 [&>svg]:text-accent" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19L15 9M14 5l1 2 2 1-2 1-1 2-1-2-2-1 2-1zM19 12l.6 1.4L21 14l-1.4.6L19 16l-.6-1.4L17 14l1.4-.6z"/></svg><span class="flex-1">Setup Guide</span></a>
+        
+        <a href="/demo/settings" class="row chevron [&>svg]:w-6 [&>svg]:h-6 [&>svg]:text-accent" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span class="flex-1">Settings</span></a>
+        
+        <a href="/demo/logs" class="row chevron [&>svg]:w-6 [&>svg]:h-6 [&>svg]:text-accent" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M7.5 10l2.5 2-2.5 2M12.5 15h4"/></svg><span class="flex-1">Logs</span></a>
+        
+        <a href="/demo/account" class="row chevron [&>svg]:w-6 [&>svg]:h-6 [&>svg]:text-accent" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg><span class="flex-1">Account</span></a>
+        
+        <a href="/demo/logout" class="row chevron [&>svg]:w-6 [&>svg]:h-6 [&>svg]:text-accent" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a2 2 0 012 2v12a2 2 0 01-2 2h-4M10 16l-4-4 4-4M6 12h10"/></svg><span class="flex-1">Sign Out</span></a>
+        
+      </div>
+      <button type="button" data-close class="w-full mt-2 py-3 rounded-[14px] bg-fill text-[17px] font-semibold text-accent">Done</button>
+    </div>
+  </div>
+  
+
+  <div id="toast-host" class="fixed z-[60] left-1/2 -translate-x-1/2 bottom-20 md:bottom-8 flex flex-col items-center gap-2 pointer-events-none" aria-live="polite"></div>
+
   <script>
     (() => {
       const origFetch = window.fetch.bind(window);
@@ -572,6 +523,28 @@ loadLibrary();
         }
         return origFetch(input, init);
       };
+
+      window.nhToast = (message, ok = true) => {
+        const host = document.getElementById('toast-host');
+        const el = document.createElement('div');
+        el.className = 'toast material px-4 py-2.5 text-[14px] font-medium flex items-center gap-2 transition-all duration-300 opacity-0 translate-y-2';
+        el.innerHTML = `<span class="w-2 h-2 rounded-full ${ok ? 'bg-green' : 'bg-red'}"></span>`;
+        el.appendChild(document.createTextNode(message));
+        host.appendChild(el);
+        requestAnimationFrame(() => el.classList.remove('opacity-0', 'translate-y-2'));
+        setTimeout(() => {
+          el.classList.add('opacity-0');
+          setTimeout(() => el.remove(), 300);
+        }, 3200);
+      };
+
+      const sheet = document.getElementById('more-sheet');
+      const moreTab = document.getElementById('more-tab');
+      if (sheet && moreTab) {
+        moreTab.addEventListener('click', () => sheet.classList.remove('hidden'));
+        sheet.querySelectorAll('[data-close]').forEach((el) => el.addEventListener('click', () => sheet.classList.add('hidden')));
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') sheet.classList.add('hidden'); });
+      }
     })();
   </script>
 </body>

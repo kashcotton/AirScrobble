@@ -12,7 +12,7 @@ from typing import Any, Optional
 
 import sources
 
-AIRSCROBBLE_ICON_URL = "https://airscrobble.pages.dev/apple-touch-icon.png"
+NOWHEARD_ICON_URL = "https://nowheard.pages.dev/apple-touch-icon.png"
 
 
 def _spotify_id_from_uri(uri: str) -> str:
@@ -43,44 +43,74 @@ def build_track_link(platform: str, track: str, artist: str, spotify_uri: str = 
     return f"https://open.spotify.com/track/{sp_id}" if sp_id else f"https://open.spotify.com/search/{q}"
 
 
-def build_activity_payload(st: dict[str, Any], cfg: dict[str, str]) -> Optional[dict[str, Any]]:
-    if st.get("state") != "syncing" or not st.get("track"):
+DEFAULT_CLIENT_ID = (os.getenv("NOWHEARD_DISCORD_CLIENT_ID") or os.getenv("AIRSCROBBLE_DISCORD_CLIENT_ID") or "").strip()
+_lookup_cache: dict[tuple[str, str], dict[str, Any]] = {}
+
+
+def effective_client_id(cfg: dict[str, str]) -> str:
+    return (cfg.get("discord_client_id") or "").strip() or DEFAULT_CLIENT_ID
+
+
+def lookup_track_meta(artist: str, track: str) -> dict[str, Any]:
+    key = (artist.lower().strip(), track.lower().strip())
+    if key in _lookup_cache:
+        return _lookup_cache[key]
+    meta = sources.lookup_itunes_track(artist, track)
+    if len(_lookup_cache) > 128:
+        _lookup_cache.clear()
+    _lookup_cache[key] = meta
+    return meta
+
+
+def build_activity_payload(listen: Optional[dict[str, Any]], cfg: dict[str, str], now: Optional[int] = None) -> Optional[dict[str, Any]]:
+    if not listen or not listen.get("track") or not listen.get("playing", True):
         return None
 
-    track = str(st.get("track") or "").strip()
-    artist = str(st.get("artist") or "").strip()
-    album = str(st.get("album") or "").strip()
-    artwork = str(st.get("artwork") or "").strip()
-    spotify_uri = str(st.get("spotify_uri") or "").strip()
-    elapsed = max(0, int(st.get("elapsed") or 0))
-    target = max(1, int(st.get("target") or 42))
+    track = str(listen.get("track") or "").strip()
+    artist = str(listen.get("artist") or "").strip()
+    album = str(listen.get("album") or "").strip()
+    artwork = str(listen.get("artwork") or "").strip()
+    spotify_uri = str(listen.get("spotify_uri") or "").strip()
+    duration = int(listen.get("duration") or 0)
+    started_at = int(listen.get("started_at") or 0)
 
-    if not artwork and artist and track:
-        artwork = sources.lookup_itunes_artwork(artist, track)
+    if (not artwork or not duration) and artist and track:
+        meta = lookup_track_meta(artist, track)
+        artwork = artwork or meta.get("artwork", "")
+        duration = duration or int(meta.get("duration") or 0)
+        album = album or meta.get("album", "")
 
-    now = int(time.time())
-    start_ts = max(0, now - elapsed)
-    end_ts = start_ts + max(target, elapsed + 1)
+    now = int(time.time()) if now is None else int(now)
+    position = listen.get("position")
+    if not started_at and position is not None:
+        try:
+            started_at = now - max(0, int(float(position)))
+        except (TypeError, ValueError):
+            started_at = 0
+    start_ts = started_at or now
+    timestamps: dict[str, int] = {"start": start_ts}
+    if duration > 0:
+        timestamps["end"] = start_ts + duration
 
-    state_line = f"{artist} — {album}" if album else artist
+    app_name = (cfg.get("app_name") or "Nowheard").strip() or "Nowheard"
     assets: dict[str, str] = {
-        "large_image": artwork or AIRSCROBBLE_ICON_URL,
+        "large_image": artwork or NOWHEARD_ICON_URL,
         "large_text": (album or track)[:128],
-        "small_image": AIRSCROBBLE_ICON_URL,
-        "small_text": "AirScrobble",
+        "small_image": NOWHEARD_ICON_URL,
+        "small_text": app_name,
     }
 
     buttons: list[dict[str, str]] = []
     if cfg.get("discord_button1_enabled", "1") == "1":
         label1 = (cfg.get("discord_button1_label") or "Listen to Track").strip()[:32]
-        plat1 = cfg.get("discord_button1_platform") or "spotify"
+        plat1 = cfg.get("discord_button1_platform") or "apple_music"
         url1 = build_track_link(plat1, track, artist, spotify_uri=spotify_uri)
         if label1 and url1.startswith(("http://", "https://")):
             buttons.append({"label": label1, "url": url1})
 
-    if cfg.get("discord_button2_enabled", "1") == "1":
-        label2 = (cfg.get("discord_button2_label") or "AirScrobble on GitHub").strip()[:32]
-        url2 = (cfg.get("discord_button2_url") or "https://github.com/kashcotton/AirScrobble").strip()
+    if cfg.get("discord_button2_enabled", "0") == "1":
+        label2 = (cfg.get("discord_button2_label") or "Nowheard").strip()[:32]
+        url2 = (cfg.get("discord_button2_url") or "").strip()
         if label2 and url2.startswith(("http://", "https://")):
             buttons.append({"label": label2, "url": url2})
 
@@ -90,9 +120,9 @@ def build_activity_payload(st: dict[str, Any], cfg: dict[str, str]) -> Optional[
     activity: dict[str, Any] = {
         "type": 2,
         "status_display_type": display_type,
-        "details": track[:128],
-        "state": (state_line or "AirScrobble")[:128],
-        "timestamps": {"start": start_ts, "end": end_ts},
+        "details": track[:128].ljust(2),
+        "state": ((f"by {artist}" if artist else app_name))[:128].ljust(2),
+        "timestamps": timestamps,
         "assets": assets,
     }
     if buttons:
@@ -105,6 +135,8 @@ class DiscordIPCClient:
         self._sock: Any = None
         self._client_id: str = ""
         self._last_sig: str = ""
+        self.last_error: str = ""
+        self.user: str = ""
 
     def _find_ipc_paths(self) -> list[str]:
         custom = os.environ.get("DISCORD_IPC_PATH", "").strip()
@@ -120,11 +152,16 @@ class DiscordIPCClient:
         bases.extend(["/tmp", "/run/user/1000"])
         paths: list[str] = []
         for base in dict.fromkeys(bases):
-            for sub in ("", "app/com.discordapp.Discord", "snap.discord"):
+            for sub in ("", "app/com.discordapp.Discord", "snap.discord", ".flatpak/com.discordapp.Discord/xdg-run"):
                 root = os.path.join(base, sub) if sub else base
                 for i in range(10):
                     paths.append(os.path.join(root, f"discord-ipc-{i}"))
         return paths
+
+    def available(self) -> bool:
+        if sys.platform == "win32":
+            return True
+        return any(os.path.exists(p) for p in self._find_ipc_paths())
 
     def _send(self, op: int, payload: dict[str, Any]) -> None:
         data = json.dumps(payload).encode("utf-8")
@@ -135,19 +172,19 @@ class DiscordIPCClient:
         else:
             self._sock.sendall(header + data)
 
-    def _recv(self) -> Optional[dict[str, Any]]:
-        if sys.platform == "win32":
-            hdr = self._sock.read(8)
-        else:
-            hdr = self._sock.recv(8)
-        if not hdr or len(hdr) < 8:
-            return None
-        _, length = struct.unpack("<II", hdr)
-        if sys.platform == "win32":
-            body = self._sock.read(length)
-        else:
-            body = self._sock.recv(length)
-        return json.loads(body.decode("utf-8")) if body else None
+    def _read_exact(self, n: int) -> bytes:
+        buf = b""
+        while len(buf) < n:
+            chunk = self._sock.read(n - len(buf)) if sys.platform == "win32" else self._sock.recv(n - len(buf))
+            if not chunk:
+                raise ConnectionError("Discord closed the connection")
+            buf += chunk
+        return buf
+
+    def _recv(self) -> tuple[int, Optional[dict[str, Any]]]:
+        op, length = struct.unpack("<II", self._read_exact(8))
+        body = self._read_exact(length) if length else b""
+        return op, (json.loads(body.decode("utf-8")) if body else None)
 
     def close(self) -> None:
         if self._sock is not None:
@@ -162,10 +199,12 @@ class DiscordIPCClient:
     def connect(self, client_id: str) -> bool:
         cid = (client_id or "").strip()
         if not cid:
+            self.last_error = "No Discord Application ID configured."
             return False
         if self._sock is not None and self._client_id == cid:
             return True
         self.close()
+        found = False
         for path in self._find_ipc_paths():
             try:
                 if sys.platform == "win32":
@@ -174,15 +213,26 @@ class DiscordIPCClient:
                     if not os.path.exists(path):
                         continue
                     s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-                    s.settimeout(3.0)
+                    s.settimeout(5.0)
                     s.connect(path)
                     self._sock = s
+                found = True
                 self._send(0, {"v": 1, "client_id": cid})
-                self._recv()
+                op, msg = self._recv()
+                if op == 2 or (msg or {}).get("evt") == "ERROR":
+                    self.last_error = f"Discord rejected the Application ID ({(msg or {}).get('message') or (msg or {}).get('data', {}).get('message') or 'invalid'})."
+                    self.close()
+                    return False
+                user = ((msg or {}).get("data") or {}).get("user") or {}
+                self.user = str(user.get("global_name") or user.get("username") or "")
                 self._client_id = cid
+                self.last_error = ""
                 return True
-            except Exception:
+            except Exception as exc:
+                self.last_error = f"Could not talk to Discord: {exc}"
                 self.close()
+        if not found:
+            self.last_error = "Discord desktop app is not running on this computer."
         return False
 
     def set_activity(self, client_id: str, activity: Optional[dict[str, Any]]) -> bool:
@@ -191,10 +241,12 @@ class DiscordIPCClient:
                 "d": (activity or {}).get("details"),
                 "s": (activity or {}).get("state"),
                 "b": (activity or {}).get("buttons"),
+                "t": (activity or {}).get("timestamps"),
+                "i": ((activity or {}).get("assets") or {}).get("large_image"),
             },
             sort_keys=True,
         )
-        if self._sock is not None and sig == self._last_sig:
+        if self._sock is not None and sig == self._last_sig and self._client_id == (client_id or "").strip():
             return True
         if not self.connect(client_id):
             return False
@@ -207,10 +259,16 @@ class DiscordIPCClient:
                     "nonce": str(uuid.uuid4()),
                 },
             )
-            self._recv()
+            _, msg = self._recv()
+            if (msg or {}).get("evt") == "ERROR":
+                self.last_error = str(((msg or {}).get("data") or {}).get("message") or "Discord rejected the activity.")
+                self._last_sig = sig
+                return False
             self._last_sig = sig
+            self.last_error = ""
             return True
-        except Exception:
+        except Exception as exc:
+            self.last_error = f"Lost connection to Discord: {exc}"
             self.close()
             return False
 
@@ -260,13 +318,22 @@ class IPC:
         else:
             self.sock.sendall(pkt)
 
+    def exact(self, n):
+        buf = b""
+        while len(buf) < n:
+            chunk = self.sock.read(n - len(buf)) if sys.platform == "win32" else self.sock.recv(n - len(buf))
+            if not chunk:
+                raise ConnectionError("Discord closed the connection")
+            buf += chunk
+        return buf
+
     def recv(self):
-        hdr = self.sock.read(8) if sys.platform == "win32" else self.sock.recv(8)
-        if not hdr or len(hdr) < 8:
-            return None
-        _, ln = struct.unpack("<II", hdr)
-        body = self.sock.read(ln) if sys.platform == "win32" else self.sock.recv(ln)
-        return json.loads(body.decode("utf-8")) if body else None
+        op, ln = struct.unpack("<II", self.exact(8))
+        body = self.exact(ln) if ln else b""
+        msg = json.loads(body.decode("utf-8")) if body else None
+        if op == 2 or (msg or {{}}).get("evt") == "ERROR":
+            raise RuntimeError((msg or {{}}).get("message") or ((msg or {{}}).get("data") or {{}}).get("message") or "Discord error")
+        return msg
 
     def close(self):
         if self.sock:
@@ -300,12 +367,13 @@ class IPC:
                 self.cid = cid
                 print("Connected to Discord:", p)
                 return True
-            except Exception:
+            except Exception as exc:
+                print("Discord:", exc)
                 self.close()
         return False
 
     def update(self, cid, activity):
-        sig = json.dumps({{"d": (activity or {{}}).get("details"), "s": (activity or {{}}).get("state"), "b": (activity or {{}}).get("buttons")}}, sort_keys=True)
+        sig = json.dumps({{"d": (activity or {{}}).get("details"), "s": (activity or {{}}).get("state"), "b": (activity or {{}}).get("buttons"), "t": (activity or {{}}).get("timestamps")}}, sort_keys=True)
         if self.sock and sig == self.last:
             return
         if not self.connect(cid):
@@ -320,10 +388,10 @@ class IPC:
 
 def main():
     ipc = IPC()
-    print("AirScrobble Discord Rich Presence running. Press Ctrl+C to stop.")
+    print("Nowheard Discord Rich Presence running. Press Ctrl+C to stop.")
     while True:
         try:
-            req = urllib.request.Request(ENDPOINT, headers={{"User-Agent": "AirScrobble-RPC/1.0"}})
+            req = urllib.request.Request(ENDPOINT, headers={{"User-Agent": "Nowheard-RPC/1.0"}})
             with urllib.request.urlopen(req, timeout=8) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
             cid = data.get("client_id") or CLIENT_ID

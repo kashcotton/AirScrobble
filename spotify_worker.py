@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import functools
 import logging
 import queue
 import re
@@ -7,12 +8,13 @@ import threading
 import time
 import unicodedata
 import urllib.parse
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Callable, Optional
 
 import requests
 
+import matching
 import storage
 
 log = logging.getLogger("airscrobble.spotify")
@@ -44,6 +46,20 @@ AD_BLOCK_PATTERNS = (
     "ads-api",
 )
 
+HEAVY_MEDIA_PATTERNS = (
+    r"i\.scdn\.co/image",
+    r"mosaic\.scdn\.co",
+    r"image-cdn-[a-z0-9-]+\.spotifycdn\.com",
+    r"canvaz\.scdn\.co",
+    r"video[a-z0-9-]*\.scdn\.co",
+    r"video[a-z0-9-]*\.akamaized\.net",
+)
+
+BLOCK_ROUTE_RE = re.compile(
+    "|".join([re.escape(p).replace("\\-", "-") for p in AD_BLOCK_PATTERNS] + list(HEAVY_MEDIA_PATTERNS)),
+    re.IGNORECASE,
+)
+
 AD_SUPPRESS_INIT_SCRIPT = """
 (() => {
   const style = document.createElement('style');
@@ -61,70 +77,65 @@ AD_SUPPRESS_INIT_SCRIPT = """
 
 
 def normalize_text(value: str) -> str:
-    text = unicodedata.normalize("NFKD", value or "").encode("ascii", "ignore").decode("ascii")
-    text = text.lower()
-    text = re.sub(r"\s*[\(\[].*?(feat\.?|ft\.?|remaster|deluxe|bonus|version|edit|explicit).*?[\)\]]", "", text)
-    text = re.sub(r"\b(feat\.?|ft\.?)\s+.*$", "", text)
-    text = re.sub(r"[^a-z0-9\s]", " ", text)
+    text = re.sub(r"\s*[\(\[].*?(feat\.?|ft\.?|remaster|deluxe|bonus|version|edit|explicit).*?[\)\]]", "", value or "", flags=re.IGNORECASE)
+    text = re.sub(r"\b(feat\.?|ft\.?)\s+.*$", "", text, flags=re.IGNORECASE)
+    text = unicodedata.normalize("NFKD", text)
+    text = unicodedata.normalize("NFKC", "".join(ch for ch in text if unicodedata.category(ch) != "Mn")).lower()
+    text = re.sub(r"[^\w\s]|_", " ", text)
     return re.sub(r"\s+", " ", text).strip()
-
-
-def _split_artists(artist: str) -> list[str]:
-    raw = (artist or "").strip()
-    if not raw:
-        return []
-    parts = re.split(r"\s*(?:,|&|;|\bx\b|\band\b|feat\.?|ft\.?|featuring)\s*", raw, flags=re.IGNORECASE)
-    cleaned = [normalize_text(p) for p in parts if normalize_text(p)]
-    full = normalize_text(raw)
-    if full and full not in cleaned:
-        cleaned.insert(0, full)
-    return cleaned
 
 
 def _clean_search_terms(title: str, artist: str) -> tuple[str, str]:
     clean_t = re.sub(r"\s*[\(\[].*?[\)\]]", "", title or "").replace('"', "").strip() or (title or "").strip()
-    parts = re.split(r"\s*(?:,|&|;|\bx\b|feat\.?|ft\.?|featuring)\s*", artist or "", flags=re.IGNORECASE)
-    primary_a = (parts[0] if parts and parts[0].strip() else (artist or "")).replace('"', "").strip()
-    return clean_t, primary_a
+    return clean_t, matching.primary_artist(artist)
 
 
-def score_track_candidate(title: str, artist: str, candidate: dict[str, Any]) -> float:
-    target_title = normalize_text(title)
-    target_artists = _split_artists(artist)
-    cand_title = normalize_text(candidate.get("name", ""))
-    cand_artists = [normalize_text(a.get("name", "")) for a in candidate.get("artists", []) if normalize_text(a.get("name", ""))]
+def score_track_candidate(title: str, artist: str, candidate: dict[str, Any], duration: int = 0, album: str = "", isrc: str = "") -> float:
+    return matching.score(title, artist, candidate, duration=duration, album=album, isrc=isrc)
 
-    if not cand_title or not cand_artists:
-        return 0.0
 
-    title_score = 0.0
-    if cand_title == target_title:
-        title_score = 1.0
-    elif target_title and (target_title in cand_title or cand_title in target_title):
-        title_score = 0.82
-    else:
-        t_words = set(target_title.split())
-        c_words = set(cand_title.split())
-        if t_words and c_words:
-            title_score = len(t_words & c_words) / max(len(t_words), len(c_words))
+JS_SEARCH_ROWS = """() => {
+                            const out = [];
+                            const seen = new Set();
+                            const scope = document.querySelector('main') || document;
+                            for (const row of scope.querySelectorAll('[data-testid="tracklist-row"]')) {
+                                const link = row.querySelector('a[href*="/track/"]');
+                                if (!link) continue;
+                                const m = (link.getAttribute('href') || '').match(/\\/track\\/([A-Za-z0-9]{22})/);
+                                if (!m || seen.has(m[1])) continue;
+                                seen.add(m[1]);
+                                const artists = Array.from(row.querySelectorAll('a[href*="/artist/"]')).map(a => (a.textContent || '').trim()).filter(Boolean);
+                                const album = row.querySelector('a[href*="/album/"]');
+                                const time = Array.from(row.querySelectorAll('div, span')).map(e => (e.childElementCount === 0 ? (e.textContent || '').trim() : '')).find(t => /^\\d{1,2}:\\d{2}$/.test(t)) || '';
+                                out.push({ id: m[1], name: (link.textContent || '').trim(), artists, album: album ? (album.textContent || '').trim() : '', time });
+                                if (out.length >= 10) break;
+                            }
+                            return out;
+                        }"""
 
-    artist_score = 0.0
-    for ta in target_artists:
-        for ca in cand_artists:
-            if ca == ta:
-                artist_score = 1.0
-                break
-            if ta in ca or ca in ta:
-                artist_score = max(artist_score, 0.85)
-            else:
-                a_words = set(ta.split())
-                c_words = set(ca.split())
-                if a_words and c_words:
-                    artist_score = max(artist_score, len(a_words & c_words) / max(len(a_words), len(c_words)))
-        if artist_score >= 1.0:
-            break
 
-    return title_score * 0.62 + artist_score * 0.38
+def parse_search_tracks(body: Optional[dict[str, Any]]) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    data = (body or {}).get("data") if isinstance(body, dict) else None
+    items = ((((data or {}).get("searchV2") or {}).get("tracksV2") or {}).get("items")) or []
+    for it in items:
+        d = ((it or {}).get("item") or {}).get("data") or {}
+        uri = d.get("uri") or ""
+        if not uri.startswith("spotify:track:"):
+            continue
+        if (d.get("playability") or {}).get("playable") is False:
+            continue
+        out.append(
+            {
+                "id": uri.rsplit(":", 1)[-1],
+                "uri": uri,
+                "name": d.get("name") or "",
+                "artists": [{"name": ((a or {}).get("profile") or {}).get("name", "")} for a in (d.get("artists") or {}).get("items") or []],
+                "duration_ms": int((d.get("duration") or {}).get("totalMilliseconds") or 0),
+                "album": (d.get("albumOfTrack") or {}).get("name") or "",
+            }
+        )
+    return out
 
 
 def parse_track_id(raw: str) -> Optional[str]:
@@ -203,6 +214,7 @@ def parse_mmss(text: str) -> int:
     return 0
 
 
+@functools.lru_cache(maxsize=1)
 def discover_extensions() -> list[str]:
     if not EXTENSIONS_DIR.exists():
         return []
@@ -228,6 +240,7 @@ class SpotifyPlayer:
         self._client_token_exp: float = 0.0
         self._device_id: Optional[str] = None
         self._track_cache: dict[tuple[str, str], tuple[str, str]] = {}
+        self._miss_cache: dict[tuple[str, str], float] = {}
         self._lock = threading.Lock()
         self._browser_tasks: queue.Queue = queue.Queue()
         self._browser_thread_id: Optional[int] = None
@@ -235,12 +248,10 @@ class SpotifyPlayer:
         self._session_expired = False
 
     def _on_route(self, route) -> None:
-        url = route.request.url.lower()
-        for pattern in AD_BLOCK_PATTERNS:
-            if pattern in url:
-                route.abort()
-                return
-        route.continue_()
+        try:
+            route.abort()
+        except Exception:
+            pass
 
     def _on_request(self, req) -> None:
         url = req.url
@@ -289,6 +300,14 @@ class SpotifyPlayer:
             "--disable-translate",
             "--metrics-recording-only",
             "--js-flags=--max-old-space-size=256",
+            "--disable-site-isolation-trials",
+            "--process-per-site",
+            "--disable-component-update",
+            "--disable-domain-reliability",
+            "--disable-breakpad",
+            "--disable-hang-monitor",
+            "--no-first-run",
+            "--disk-cache-size=33554432",
             "--window-size=1280,800",
         ]
         if extensions:
@@ -320,8 +339,8 @@ class SpotifyPlayer:
             except Exception:
                 self._ctx = self._pw.chromium.launch_persistent_context(**launch_kwargs)
         self._ctx.add_init_script(AD_SUPPRESS_INIT_SCRIPT)
+        self._ctx.route(BLOCK_ROUTE_RE, self._on_route)
         self._page = self._ctx.pages[0] if self._ctx.pages else self._ctx.new_page()
-        self._page.route("**/*", self._on_route)
         self._page.on("request", self._on_request)
 
         sp_dc = storage.get_config("spotify_sp_dc")
@@ -471,201 +490,169 @@ class SpotifyPlayer:
             return self._access_token
         return self._get_client_credentials_token() or self._access_token
 
-    def _search_via_songlink(self, title: str, artist: str) -> Optional[tuple[str, str]]:
-        clean_t, primary_a = _clean_search_terms(title, artist)
-        try:
-            ir = self._http.get(
-                "https://itunes.apple.com/search",
-                params={"media": "music", "entity": "song", "limit": 5, "term": f"{primary_a} {clean_t}"},
-                timeout=8,
-            )
-            if ir.status_code != 200:
-                return None
-            results = ir.json().get("results") or []
-            best_url = ""
-            best_sc = 0.0
-            for r_item in results:
-                cand = {
-                    "name": r_item.get("trackName", ""),
-                    "artists": [{"name": r_item.get("artistName", "")}],
-                }
-                sc = score_track_candidate(title, artist, cand)
-                if sc > best_sc and r_item.get("trackViewUrl"):
-                    best_sc = sc
-                    best_url = r_item["trackViewUrl"]
-            if not best_url or best_sc < 0.55:
-                return None
-            sr = self._http.get(
-                "https://api.song.link/v1-alpha.1/links",
-                params={"url": best_url},
-                timeout=10,
-            )
-            if sr.status_code != 200:
-                return None
-            sp_url = ((sr.json().get("linksByPlatform") or {}).get("spotify") or {}).get("url") or ""
-            tid = parse_track_id(sp_url)
-            if tid:
-                log.info("Matched via Songlink: %s — %s (%s)", title, artist, tid)
-                return tid, f"spotify:track:{tid}"
-        except Exception as exc:
-            log.debug("Songlink fallback failed for %s — %s: %s", title, artist, exc)
-        return None
-
-    def _search_via_browser_ui(self, title: str, artist: str) -> Optional[tuple[str, str]]:
-        if not self._page:
-            return None
-        clean_t, primary_a = _clean_search_terms(title, artist)
-        query = f"{clean_t} {primary_a}".strip()
-        if not query:
-            return None
-        search_url = f"{self.BASE_URL}/search/{urllib.parse.quote(query)}/tracks"
-        with self._lock:
-            try:
-                self._page.goto(search_url, wait_until="domcontentloaded", timeout=25_000)
-                try:
-                    self._page.locator('main [data-testid="tracklist-row"]').first.wait_for(
-                        state="visible", timeout=12_000
-                    )
-                    time.sleep(0.35)
-                except Exception:
-                    try:
-                        self._page.locator('main a[href*="/track/"]').first.wait_for(
-                            state="visible", timeout=4_000
-                        )
-                    except Exception:
-                        return None
-                rows = self._page.evaluate(
-                    """() => {
-                        const out = [];
-                        const seen = new Set();
-                        const scope = document.querySelector('main') || document;
-                        const rowEls = scope.querySelectorAll('[data-testid="tracklist-row"]');
-                        for (const row of rowEls) {
-                            const link = row.querySelector('a[href*="/track/"]');
-                            if (!link) continue;
-                            const href = link.getAttribute('href') || '';
-                            const m = href.match(/\\/track\\/([A-Za-z0-9]{22})/);
-                            if (!m || seen.has(m[1])) continue;
-                            seen.add(m[1]);
-                            const name = (link.textContent || '').trim();
-                            const artistLinks = Array.from(row.querySelectorAll('a[href*="/artist/"]'))
-                                .map(a => (a.textContent || '').trim())
-                                .filter(Boolean);
-                            out.push({ id: m[1], name, artists: artistLinks });
-                            if (out.length >= 10) break;
-                        }
-                        if (!out.length) {
-                            const links = scope.querySelectorAll('a[href*="/track/"]');
-                            for (const link of links) {
-                                const href = link.getAttribute('href') || '';
-                                const m = href.match(/\\/track\\/([A-Za-z0-9]{22})/);
-                                if (!m || seen.has(m[1])) continue;
-                                seen.add(m[1]);
-                                out.push({ id: m[1], name: (link.textContent || '').trim(), artists: [] });
-                                if (out.length >= 8) break;
-                            }
-                        }
-                        return out;
-                    }"""
-                )
-                best_id: Optional[str] = None
-                best_score = 0.0
-                for row in rows or []:
-                    tid = row.get("id")
-                    if not tid:
-                        continue
-                    artists = [{"name": a} for a in (row.get("artists") or [])] or [{"name": primary_a}]
-                    cand = {"name": row.get("name", ""), "artists": artists}
-                    sc = score_track_candidate(title, artist, cand)
-                    if sc > best_score:
-                        best_score = sc
-                        best_id = tid
-                if best_id and best_score >= 0.42:
-                    log.info("Matched via Spotify Web UI: %s — %s (%s, score=%.2f)", title, artist, best_id, best_score)
-                    return best_id, f"spotify:track:{best_id}"
-            except Exception as exc:
-                log.warning("Spotify Web UI search failed for %s — %s: %s", title, artist, exc)
-        return None
-
-    def _search_via_api(self, title: str, artist: str, isrc: str = "") -> Optional[tuple[str, str]]:
+    def _api_get(self, params: dict[str, Any]) -> Optional[list[dict[str, Any]]]:
         if time.monotonic() < self._api_search_blocked_until:
             return None
         token = self.get_search_token()
         if not token:
             return None
-        if isrc:
+        for attempt in range(2):
             try:
                 r = self._http.get(
                     "https://api.spotify.com/v1/search",
                     headers=self._api_headers(token),
-                    params={"q": f"isrc:{isrc}", "type": "track", "limit": 1},
-                    timeout=5,
+                    params={**params, "type": "track"},
+                    timeout=6,
                 )
-                if r.status_code == 429:
-                    self._api_search_blocked_until = time.monotonic() + 900
-                    log.warning("Spotify API search rate-limited (429) — cooling down 15m and using fast fallbacks.")
-                    return None
-                if r.status_code == 200:
-                    items = r.json().get("tracks", {}).get("items", [])
-                    if items and items[0].get("id"):
-                        return items[0]["id"], items[0].get("uri", f"spotify:track:{items[0]['id']}")
-            except Exception:
-                pass
-
-        clean_t, primary_a = _clean_search_terms(title, artist)
-        queries = list(dict.fromkeys([f"{clean_t} {primary_a}", f'track:"{clean_t}" artist:"{primary_a}"']))
-        best_id: Optional[str] = None
-        best_uri: Optional[str] = None
-        best_score = 0.0
-
-        for q in queries:
-            try:
-                r = self._http.get(
-                    "https://api.spotify.com/v1/search",
-                    headers=self._api_headers(token),
-                    params={"q": q, "type": "track", "limit": 6},
-                    timeout=5,
-                )
-                if r.status_code == 429:
-                    self._api_search_blocked_until = time.monotonic() + 900
-                    log.warning("Spotify API search rate-limited (429) — cooling down 15m and using fast fallbacks.")
-                    return None
-                if r.status_code == 401:
-                    self._access_token = None
-                    token = self._get_client_credentials_token()
-                    if not token:
-                        break
-                    continue
-                if r.status_code != 200:
-                    log.warning("Spotify API search HTTP %d for query %r", r.status_code, q)
-                    break
-                items = r.json().get("tracks", {}).get("items", [])
-                for item in items:
-                    sc = score_track_candidate(title, artist, item)
-                    if sc > best_score:
-                        best_score = sc
-                        best_id = item.get("id")
-                        best_uri = item.get("uri")
-                if best_score >= 0.85:
-                    break
             except Exception as exc:
-                log.warning("Spotify search error: %s", exc)
-
-        if best_id and best_uri and best_score >= 0.45:
-            return best_id, best_uri
+                log.debug("Spotify search error: %s", exc)
+                return None
+            if r.status_code == 429:
+                self._api_search_blocked_until = time.monotonic() + 900
+                log.warning("Spotify search rate-limited (429). Pausing API search for 15 minutes.")
+                return None
+            if r.status_code == 401 and attempt == 0:
+                self._access_token = None
+                token = self._get_client_credentials_token()
+                if not token:
+                    return None
+                continue
+            if r.status_code != 200:
+                return None
+            return (r.json().get("tracks") or {}).get("items") or []
         return None
 
-    def pre_resolve_track(self, title: str, artist: str, isrc: str = "") -> Optional[tuple[str, str]]:
-        return self.search_track(title, artist, isrc=isrc, allow_browser=False)
+    def _api_candidates(self, title: str, artist: str, isrc: str, duration: int, album: str) -> list[dict[str, Any]]:
+        found: list[dict[str, Any]] = []
+        if isrc:
+            items = self._api_get({"q": f"isrc:{isrc}", "limit": 5})
+            if items is None:
+                return found
+            found.extend(items)
+            if any(matching.candidate_isrc(i) == isrc for i in items):
+                return found
+        for q in matching.search_queries(title, artist):
+            items = self._api_get({"q": q, "limit": 8})
+            if items is None:
+                break
+            found.extend(items)
+            _, sc = matching.best_candidate(title, artist, found, duration=duration, album=album, isrc=isrc)
+            if sc >= 0.9:
+                break
+        return found
+
+    def _deezer_track(self, title: str, artist: str, duration: int, album: str) -> Optional[dict[str, Any]]:
+        core = matching.core_title(title)
+        primary = matching.primary_artist(artist)
+        queries = [f'artist:"{primary}" track:"{core}"', f"{primary} {core}"]
+        pool: list[dict[str, Any]] = []
+        for q in queries:
+            try:
+                r = self._http.get("https://api.deezer.com/search", params={"q": q, "limit": 8}, timeout=6)
+                if r.status_code != 200:
+                    continue
+                for it in r.json().get("data") or []:
+                    pool.append(
+                        {
+                            "id": str(it.get("id") or ""),
+                            "name": it.get("title") or "",
+                            "artists": [{"name": (it.get("artist") or {}).get("name", "")}],
+                            "duration": int(it.get("duration") or 0),
+                            "album": (it.get("album") or {}).get("title", ""),
+                            "link": it.get("link") or "",
+                        }
+                    )
+            except Exception as exc:
+                log.debug("Deezer search failed: %s", exc)
+            best, sc = matching.best_candidate(title, artist, pool, duration=duration, album=album)
+            if best and sc >= matching.ACCEPT:
+                break
+        best, sc = matching.best_candidate(title, artist, pool, duration=duration, album=album)
+        if not best or sc < matching.ACCEPT:
+            return None
+        try:
+            r = self._http.get(f"https://api.deezer.com/track/{best['id']}", timeout=6)
+            if r.status_code == 200:
+                best["isrc"] = str(r.json().get("isrc") or "").strip().upper()
+        except Exception:
+            pass
+        return best
+
+    def _search_via_browser_ui(
+        self, title: str, artist: str, duration: int = 0, album: str = "", isrcs: Optional[list[str]] = None
+    ) -> list[dict[str, Any]]:
+        if not self._page:
+            return []
+        found: list[dict[str, Any]] = []
+        queries = [f"isrc:{x}" for x in dict.fromkeys(isrcs or []) if x]
+        queries += matching.search_queries(title, artist)[1:3] or [f"{title} {artist}"]
+        for query in queries:
+            before = len(found)
+            search_url = f"{self.BASE_URL}/search/{urllib.parse.quote(query)}/tracks"
+            rows: list[dict[str, Any]] = []
+            with self._lock:
+                try:
+                    graph: Optional[dict[str, Any]] = None
+                    try:
+                        with self._page.expect_response(
+                            lambda r: "pathfinder" in r.url and "searchTracks" in ((r.request.post_data or "") + r.url),
+                            timeout=15_000,
+                        ) as info:
+                            self._page.goto(search_url, wait_until="domcontentloaded", timeout=25_000)
+                        graph = info.value.json()
+                    except Exception:
+                        graph = None
+                    parsed = parse_search_tracks(graph) if graph else []
+                    if parsed and query.startswith("isrc:"):
+                        parsed = [{**c, "isrc": query[5:], "_trust": 0.0} for c in parsed]
+                    if parsed:
+                        found.extend(parsed)
+                    else:
+                        try:
+                            self._page.locator('main [data-testid="tracklist-row"]').first.wait_for(state="visible", timeout=8_000)
+                            time.sleep(0.35)
+                        except Exception:
+                            continue
+                        rows = self._page.evaluate(JS_SEARCH_ROWS)
+                except Exception as exc:
+                    log.warning("Spotify Web UI search failed for %s — %s: %s", title, artist, exc)
+                    continue
+            if query.startswith("isrc:") and len(found) > before:
+                break
+            for row in rows or []:
+                found.append(
+                    {
+                        "id": row.get("id"),
+                        "uri": f"spotify:track:{row.get('id')}",
+                        "name": row.get("name", ""),
+                        "artists": [{"name": a} for a in row.get("artists") or []],
+                        "album": row.get("album", ""),
+                        "duration": parse_mmss(row.get("time", "")) if row.get("time") else 0,
+                    }
+                )
+            _, sc = matching.best_candidate(title, artist, found, duration=duration, album=album)
+            if sc >= matching.ACCEPT:
+                break
+        return found
+
+    def pre_resolve_track(self, title: str, artist: str, isrc: str = "", duration: int = 0, album: str = "") -> Optional[tuple[str, str]]:
+        return self.search_track(title, artist, isrc=isrc, duration=duration, album=album, allow_browser=False)
 
     def search_track(
-        self, title: str, artist: str, isrc: str = "", allow_browser: bool = True
+        self,
+        title: str,
+        artist: str,
+        isrc: str = "",
+        allow_browser: bool = True,
+        duration: int = 0,
+        album: str = "",
     ) -> Optional[tuple[str, str]]:
         norm_title = normalize_text(title)
         norm_artist = normalize_text(artist)
         norm_key = f"norm:{norm_artist}::{norm_title}"
         clean_isrc = (isrc or "").strip().upper()
         isrc_key = f"isrc:{clean_isrc}" if clean_isrc else ""
+        duration = int(duration or 0)
 
         cached = storage.get_spotify_cache([norm_key, isrc_key])
         if cached:
@@ -674,35 +661,74 @@ class SpotifyPlayer:
         key = (norm_title, norm_artist)
         if key in self._track_cache:
             return self._track_cache[key]
+        miss_until = self._miss_cache.get(key, 0.0)
+        if miss_until > time.monotonic() and not allow_browser:
+            return None
 
-        def _remember(result: tuple[str, str]) -> tuple[str, str]:
+        def _remember(cand: dict[str, Any], sc: float, how: str) -> tuple[str, str]:
+            tid = cand["id"]
+            result = (tid, cand.get("uri") or f"spotify:track:{tid}")
             if len(self._track_cache) >= 500:
                 self._track_cache.clear()
             self._track_cache[key] = result
+            self._miss_cache.pop(key, None)
             storage.save_spotify_cache(norm_key, result[0], result[1])
-            if isrc_key:
-                storage.save_spotify_cache(isrc_key, result[0], result[1])
+            found_isrc = matching.candidate_isrc(cand)
+            for k in {isrc_key, f"isrc:{found_isrc}" if found_isrc else ""} - {""}:
+                storage.save_spotify_cache(k, result[0], result[1])
+            log.info("Matched on Spotify via %s: %s — %s → %s (score %.2f)", how, title, artist, tid, sc)
             return result
 
-        tasks = [lambda: self._search_via_songlink(title, artist)]
-        if time.monotonic() >= self._api_search_blocked_until and self.get_search_token():
-            tasks.append(lambda: self._search_via_api(title, artist, isrc=clean_isrc))
+        pool: list[dict[str, Any]] = []
+        sources_used: dict[str, str] = {}
 
-        with ThreadPoolExecutor(max_workers=len(tasks)) as pool:
-            futs = [pool.submit(fn) for fn in tasks]
-            for fut in as_completed(futs):
-                try:
-                    hit = fut.result()
-                    if hit:
-                        return _remember(hit)
-                except Exception:
-                    pass
+        def _collect(items: list[dict[str, Any]], how: str) -> None:
+            for it in items or []:
+                if it and it.get("id"):
+                    pool.append(it)
+                    sources_used.setdefault(it["id"], how)
+
+        def _best() -> tuple[Optional[dict[str, Any]], float]:
+            return matching.best_candidate(title, artist, pool, duration=duration, album=album, isrc=clean_isrc)
+
+        with ThreadPoolExecutor(max_workers=2) as ex:
+            api_f = ex.submit(self._api_candidates, title, artist, clean_isrc, duration, album)
+            dz_f = ex.submit(self._deezer_track, title, artist, duration, album)
+            try:
+                _collect(api_f.result(timeout=30), "Spotify search")
+            except Exception:
+                pass
+            try:
+                deezer = dz_f.result(timeout=20)
+            except Exception:
+                deezer = None
+
+        best, sc = _best()
+        if best and sc >= matching.ACCEPT:
+            return _remember(best, sc, sources_used.get(best["id"], "Spotify search"))
+
+        if deezer and deezer.get("isrc") and deezer["isrc"] != clean_isrc:
+            items = self._api_get({"q": f"isrc:{deezer['isrc']}", "limit": 5}) or []
+            for it in items:
+                if matching.candidate_isrc(it) == deezer["isrc"]:
+                    it = {**it, "_trust": 0.12}
+                _collect([it], "Deezer ISRC")
+            best, sc = _best()
+            if best and sc >= matching.ACCEPT:
+                return _remember(best, sc, sources_used.get(best["id"], "Deezer ISRC"))
 
         if allow_browser:
-            ui_hit = self._search_via_browser_ui(title, artist)
-            if ui_hit:
-                return _remember(ui_hit)
+            isrcs = [x for x in (clean_isrc, (deezer or {}).get("isrc", "")) if x]
+            _collect(self._search_via_browser_ui(title, artist, duration=duration, album=album, isrcs=isrcs), "Spotify app search")
+            best, sc = _best()
 
+        if best and sc >= matching.FALLBACK:
+            return _remember(best, sc, sources_used.get(best["id"], "search"))
+
+        if len(self._miss_cache) > 2000:
+            self._miss_cache.clear()
+        self._miss_cache[key] = time.monotonic() + 6 * 3600
+        log.info("No confident Spotify match for %s — %s (best score %.2f)", title, artist, sc)
         return None
 
     def _is_playing_ad(self) -> bool:
@@ -1017,22 +1043,14 @@ class SpotifyPlayer:
             return None
 
     def search_by_isrc(self, isrc: str) -> Optional[tuple[str, str]]:
-        token = self.get_search_token()
-        if not token or not isrc:
+        clean = (isrc or "").strip().upper()
+        if not clean:
             return None
-        try:
-            r = self._http.get(
-                "https://api.spotify.com/v1/search",
-                headers=self._api_headers(token),
-                params={"q": f"isrc:{isrc}", "type": "track", "limit": 1},
-                timeout=10,
-            )
-            if r.status_code == 200:
-                items = r.json().get("tracks", {}).get("items", [])
-                if items and items[0].get("id"):
-                    return items[0]["id"], items[0].get("uri", f"spotify:track:{items[0]['id']}")
-        except Exception:
-            pass
+        items = self._api_get({"q": f"isrc:{clean}", "limit": 5}) or []
+        exact = [i for i in items if matching.candidate_isrc(i) == clean] or items
+        exact.sort(key=lambda i: ((i.get("album") or {}).get("album_type") == "compilation", -int(i.get("popularity") or 0)))
+        if exact and exact[0].get("id"):
+            return exact[0]["id"], exact[0].get("uri", f"spotify:track:{exact[0]['id']}")
         return None
 
     def _fetch_playlist_via_embed(self, playlist_id: str) -> Optional[dict[str, Any]]:
@@ -1105,7 +1123,6 @@ class SpotifyPlayer:
         tab = None
         try:
             tab = self._ctx.new_page()
-            tab.route("**/*", self._on_route)
             tab.goto(
                 target_url,
                 wait_until="domcontentloaded",

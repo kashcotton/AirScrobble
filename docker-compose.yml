@@ -1,7 +1,7 @@
 services:
   airscrobble:
     build: .
-    container_name: airscrobble
+    container_name: nowheard
     restart: unless-stopped
     shm_size: "1gb"
     ports:
@@ -11,8 +11,8 @@ services:
       - ./data:/app/data
     environment:
       - DASHBOARD_USERNAME=${DASHBOARD_USERNAME:-admin}
-      - DASHBOARD_PASSWORD=${DASHBOARD_PASSWORD:-airscrobble}
-      - FLASK_SECRET_KEY=${FLASK_SECRET_KEY:-change-me-to-something-random}
+      - DASHBOARD_PASSWORD=${DASHBOARD_PASSWORD:-}
+      - FLASK_SECRET_KEY=${FLASK_SECRET_KEY:-}
       - PYTHONUNBUFFERED=1
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]

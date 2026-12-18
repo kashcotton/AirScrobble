@@ -1,12 +1,12 @@
 {% extends "base.html" %}
-{% block title %}Playlists &amp; Blends — AirScrobble{% endblock %}
+{% block title %}Playlists &amp; Blends — {{ app_name }}{% endblock %}
 
 {% block content %}
 <div class="space-y-8">
   <section class="space-y-4">
     <div>
-      <h1 class="text-2xl font-bold tracking-[-0.03em]">Spotify → Apple Music Universal Sync</h1>
-      <p class="text-[13px] text-[#A1A1A6] mt-1">Mirror any Spotify playlist, Blend, album, artist top tracks, or your Liked Songs (type <code class="text-[#F5F5F7]">liked</code>) directly into Apple Music. Name, description, and new tracks sync automatically every 30 minutes.</p>
+      <h1 class="large-title">Spotify → Apple Music Universal Sync</h1>
+      <p class="subhead mt-1">Mirror any Spotify playlist, Blend, album, artist top tracks, or your Liked Songs (type <code class="text-ink">liked</code>) directly into Apple Music. Name, description, and new tracks sync automatically every 30 minutes.</p>
     </div>
 
     <form id="add-sync-form" class="panel p-4 flex flex-col sm:flex-row gap-3">
@@ -16,14 +16,14 @@
     <p id="sync-msg" class="text-[13px] font-medium hidden"></p>
 
     <div id="sync-container" class="space-y-3">
-      <div class="panel p-8 text-center text-[13px] text-[#A1A1A6]">Loading synced playlists...</div>
+      <div class="panel p-8 text-center text-[13px] text-ink-2">Loading synced playlists...</div>
     </div>
   </section>
 
-  <section class="space-y-4 pt-4 border-t border-white/[0.08]">
+  <section class="space-y-4 pt-4 border-t border-sep/[0.08]">
     <div>
       <h2 class="text-lg font-semibold tracking-[-0.02em]">Saved Blends Viewer</h2>
-      <p class="text-[13px] text-[#A1A1A6] mt-1">Inspect Spotify Blend tracklists and open individual songs in Apple Music.</p>
+      <p class="subhead mt-1">Inspect Spotify Blend tracklists and open individual songs in Apple Music.</p>
     </div>
 
     <form id="add-blend-form" class="panel p-4 flex flex-col sm:flex-row gap-3">
@@ -33,7 +33,7 @@
     <p id="blend-msg" class="text-[13px] font-medium hidden"></p>
 
     <div id="blends-container" class="space-y-4">
-      <div class="panel p-8 text-center text-[13px] text-[#A1A1A6]">Loading Blends...</div>
+      <div class="panel p-8 text-center text-[13px] text-ink-2">Loading Blends...</div>
     </div>
   </section>
 </div>
@@ -53,21 +53,21 @@ async function loadSyncedPlaylists() {
   const container = $('sync-container');
 
   if (!items.length) {
-    container.innerHTML = '<div class="panel p-8 text-center text-[13px] text-[#A1A1A6]">No playlists linked yet. Paste a Spotify playlist URL above to create and auto-sync it in Apple Music.</div>';
+    container.innerHTML = '<div class="panel p-8 text-center text-[13px] text-ink-2">No playlists linked yet. Paste a Spotify playlist URL above to create and auto-sync it in Apple Music.</div>';
     return;
   }
 
   container.innerHTML = items.map(p => `
     <div class="panel p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div class="flex items-start gap-4 min-w-0">
-        ${p.cover_url ? `<img src="${escapeHtml(p.cover_url)}" alt="" class="w-16 h-16 rounded-2xl object-cover bg-white/[0.06] border border-white/10 shrink-0">` : `<div class="w-16 h-16 rounded-2xl bg-white/[0.06] border border-white/10 shrink-0"></div>`}
+        ${p.cover_url ? `<img src="${escapeHtml(p.cover_url)}" alt="" class="w-16 h-16 rounded-2xl object-cover bg-fill border border-sep shrink-0">` : `<div class="w-16 h-16 rounded-2xl bg-fill border border-sep shrink-0"></div>`}
         <div class="min-w-0">
           <div class="flex flex-wrap items-center gap-2">
             <h3 class="text-[15px] font-semibold truncate">${escapeHtml(p.name)}</h3>
-            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium ${p.auto_sync ? 'bg-[#30D158]/15 text-[#30D158]' : 'bg-white/10 text-[#A1A1A6]'}">${p.auto_sync ? 'Auto-sync on' : 'Manual'}</span>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium ${p.auto_sync ? 'bg-green/15 text-green' : 'bg-fill-2 text-ink-2'}">${p.auto_sync ? 'Auto-sync on' : 'Manual'}</span>
           </div>
-          ${p.description ? `<p class="text-xs text-[#A1A1A6] mt-0.5 line-clamp-2">${escapeHtml(p.description)}</p>` : ''}
-          <p class="text-xs text-[#8E8E93] mt-1 tabular">${p.matched_count || 0} / ${p.total_count || 0} tracks matched${p.error ? ' · <span class="text-red-400">' + escapeHtml(p.error) + '</span>' : ''}</p>
+          ${p.description ? `<p class="text-xs text-ink-2 mt-0.5 line-clamp-2">${escapeHtml(p.description)}</p>` : ''}
+          <p class="text-xs text-ink-3 mt-1 tabular">${p.matched_count || 0} / ${p.total_count || 0} tracks matched${p.error ? ' · <span class="text-red">' + escapeHtml(p.error) + '</span>' : ''}</p>
         </div>
       </div>
       <div class="flex flex-wrap items-center gap-2 shrink-0">
@@ -75,7 +75,7 @@ async function loadSyncedPlaylists() {
         <button type="button" onclick="toggleAutoSync('${escapeHtml(p.id)}', ${p.auto_sync ? 'false' : 'true'})" class="btn-secondary">${p.auto_sync ? 'Pause Auto' : 'Enable Auto'}</button>
         ${p.cover_url ? `<a href="${escapeHtml(p.cover_url)}" target="_blank" rel="noopener" download class="btn-secondary">Cover Art</a>` : ''}
         <button type="button" onclick="rebuildPlaylist('${escapeHtml(p.id)}')" class="btn-secondary">Rebuild</button>
-        <button type="button" onclick="deleteSyncedPlaylist('${escapeHtml(p.id)}')" class="btn-secondary text-red-400">Remove</button>
+        <button type="button" onclick="deleteSyncedPlaylist('${escapeHtml(p.id)}')" class="btn-secondary text-red">Remove</button>
       </div>
     </div>
   `).join('');
@@ -97,11 +97,11 @@ $('add-sync-form').addEventListener('submit', async e => {
     const j = await res.json();
     if (!j.ok) {
       msg.textContent = j.error || 'Could not sync playlist.';
-      msg.className = 'text-[13px] font-medium text-red-400';
+      msg.className = 'text-[13px] font-medium text-red';
     } else {
       $('sync-url').value = '';
       msg.textContent = 'Synced ' + j.name + ' (' + j.matched_count + '/' + j.total_count + ' tracks) to Apple Music.';
-      msg.className = 'text-[13px] font-medium text-[#30D158]';
+      msg.className = 'text-[13px] font-medium text-green';
     }
     loadSyncedPlaylists();
   } finally {
@@ -113,22 +113,22 @@ $('add-sync-form').addEventListener('submit', async e => {
 async function syncPlaylistNow(id) {
   const msg = $('sync-msg');
   msg.textContent = 'Syncing playlist to Apple Music...';
-  msg.className = 'text-[13px] font-medium text-[#A1A1A6]';
+  msg.className = 'text-[13px] font-medium text-ink-2';
   const res = await fetch('/api/playlists/' + id + '/sync', { method: 'POST' });
   const j = await res.json();
   msg.textContent = j.ok ? ('Synced ' + j.name + ' (' + (j.added_count || 0) + ' new tracks added).') : (j.error || 'Sync failed.');
-  msg.className = 'text-[13px] font-medium ' + (j.ok ? 'text-[#30D158]' : 'text-red-400');
+  msg.className = 'text-[13px] font-medium ' + (j.ok ? 'text-green' : 'text-red');
   loadSyncedPlaylists();
 }
 
 async function rebuildPlaylist(id) {
   const msg = $('sync-msg');
   msg.textContent = 'Rebuilding fresh Apple Music playlist...';
-  msg.className = 'text-[13px] font-medium text-[#A1A1A6]';
+  msg.className = 'text-[13px] font-medium text-ink-2';
   const res = await fetch('/api/playlists/' + id + '/rebuild', { method: 'POST' });
   const j = await res.json();
   msg.textContent = j.ok ? ('Rebuilt ' + j.name + ' (' + j.matched_count + '/' + j.total_count + ' tracks).') : (j.error || 'Rebuild failed.');
-  msg.className = 'text-[13px] font-medium ' + (j.ok ? 'text-[#30D158]' : 'text-red-400');
+  msg.className = 'text-[13px] font-medium ' + (j.ok ? 'text-green' : 'text-red');
   loadSyncedPlaylists();
 }
 
@@ -154,39 +154,39 @@ async function loadBlends() {
   const container = $('blends-container');
 
   if (!items.length) {
-    container.innerHTML = '<div class="panel p-8 text-center text-[13px] text-[#A1A1A6]">No Blends saved yet. Join a Blend in Spotify, copy its share link, and paste it above.</div>';
+    container.innerHTML = '<div class="panel p-8 text-center text-[13px] text-ink-2">No Blends saved yet. Join a Blend in Spotify, copy its share link, and paste it above.</div>';
     return;
   }
 
   container.innerHTML = items.map(b => `
     <section class="panel overflow-hidden">
-      <div class="px-5 py-4 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+      <div class="px-5 py-4 border-b border-sep/[0.08] flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 class="text-[15px] font-semibold">${escapeHtml(b.name)}</h3>
-          <p class="text-xs text-[#A1A1A6] mt-0.5 tabular">${b.track_count || 0} tracks${b.error ? ' · ' + escapeHtml(b.error) : ''}</p>
+          <p class="text-xs text-ink-2 mt-0.5 tabular">${b.track_count || 0} tracks${b.error ? ' · ' + escapeHtml(b.error) : ''}</p>
         </div>
         <div class="flex items-center gap-2">
           <a href="${escapeHtml(b.url)}" target="_blank" rel="noopener" class="btn-secondary">Open Spotify</a>
           <button type="button" onclick="refreshBlend('${escapeHtml(b.id)}')" class="btn-secondary">Refresh</button>
-          <button type="button" onclick="deleteBlend('${escapeHtml(b.id)}')" class="btn-secondary text-red-400">Remove</button>
+          <button type="button" onclick="deleteBlend('${escapeHtml(b.id)}')" class="btn-secondary text-red">Remove</button>
         </div>
       </div>
       ${(b.tracks && b.tracks.length) ? `
-        <div class="divide-y divide-white/[0.06] max-h-96 overflow-y-auto">
+        <div class="divide-y divide-sep/[0.06] max-h-96 overflow-y-auto">
           ${b.tracks.map(t => `
             <div class="px-5 py-2.5 flex items-center justify-between gap-3">
               <div class="flex items-center gap-3 min-w-0">
-                ${t.artwork ? `<img src="${escapeHtml(t.artwork)}" alt="" class="w-9 h-9 rounded-lg object-cover bg-white/[0.06] shrink-0">` : ''}
+                ${t.artwork ? `<img src="${escapeHtml(t.artwork)}" alt="" class="w-9 h-9 rounded-lg object-cover bg-fill shrink-0">` : ''}
                 <div class="min-w-0">
                   <p class="text-[13px] font-medium truncate">${escapeHtml(t.track)}</p>
-                  <p class="text-xs text-[#A1A1A6] truncate">${escapeHtml(t.artist)}</p>
+                  <p class="text-xs text-ink-2 truncate">${escapeHtml(t.artist)}</p>
                 </div>
               </div>
-              <a href="${escapeHtml(t.apple_url)}" target="_blank" rel="noopener" class="text-xs font-medium text-[#A1A1A6] hover:text-[#F5F5F7] shrink-0">Apple Music</a>
+              <a href="${escapeHtml(t.apple_url)}" target="_blank" rel="noopener" class="text-xs font-medium text-ink-2 hover:text-ink shrink-0">Apple Music</a>
             </div>
           `).join('')}
         </div>
-      ` : '<div class="px-5 py-6 text-[13px] text-[#A1A1A6]">No tracks loaded yet. Click Refresh once Spotify is connected.</div>'}
+      ` : '<div class="px-5 py-6 text-[13px] text-ink-2">No tracks loaded yet. Click Refresh once Spotify is connected.</div>'}
     </section>
   `).join('');
 }
@@ -206,11 +206,11 @@ $('add-blend-form').addEventListener('submit', async e => {
     const j = await res.json();
     if (!j.ok) {
       msg.textContent = j.error || 'Could not add Blend.';
-      msg.className = 'text-[13px] font-medium text-red-400';
+      msg.className = 'text-[13px] font-medium text-red';
     } else {
       $('blend-url').value = '';
       msg.textContent = j.warning ? ('Saved, but refresh pending: ' + j.warning) : ('Added ' + j.name);
-      msg.className = 'text-[13px] font-medium ' + (j.warning ? 'text-amber-300' : 'text-[#30D158]');
+      msg.className = 'text-[13px] font-medium ' + (j.warning ? 'text-orange' : 'text-green');
       loadBlends();
     }
   } finally {

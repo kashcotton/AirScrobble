@@ -17,7 +17,7 @@ services:
       - FLASK_SECRET_KEY=${SERVICE_BASE64_64_FLASK}
       - SOURCE_MODE=${SOURCE_MODE:-apple_music}
       - APPLE_MODE=${APPLE_MODE:-portal}
-      - APPLE_AUTH_SERVER=${APPLE_AUTH_SERVER:-https://airscrobble.pages.dev}
+      - APPLE_AUTH_SERVER=${APPLE_AUTH_SERVER:-https://nowheard.pages.dev}
       - SPOTIFY_MODE=${SPOTIFY_MODE:-free_web}
       - PLAYBACK_LENGTH=${PLAYBACK_LENGTH:-full}
       - MIN_STREAM_SECONDS=${MIN_STREAM_SECONDS:-42}

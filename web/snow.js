@@ -3,11 +3,11 @@
     const bar = document.createElement('div');
     bar.setAttribute('role', 'region');
     bar.setAttribute('aria-label', 'Holiday greeting');
-    bar.className = 'w-full bg-[#111113] border-b border-white/[0.08] px-4 py-2 text-center text-xs text-[#D1D1D6] flex items-center justify-center gap-3 relative z-[60]';
+    bar.className = 'w-full bg-grouped border-b border-sep px-4 py-2 text-center text-[13px] text-ink-2 flex items-center justify-center gap-3 relative z-[60]';
     bar.innerHTML =
-      '<span>Happy Holidays from the AirScrobble team.</span>' +
-      '<button type="button" id="air-snow-toggle" class="text-[#8E8E93] hover:text-[#F5F5F7] underline underline-offset-2 transition-colors">Pause snow</button>' +
-      '<button type="button" id="air-holiday-close" aria-label="Dismiss holiday banner" class="absolute right-3 top-1/2 -translate-y-1/2 px-2 py-0.5 text-[#8E8E93] hover:text-[#F5F5F7] transition-colors">&times;</button>';
+      '<span>Happy holidays from Nowheard.</span>' +
+      '<button type="button" id="air-snow-toggle" class="text-accent">Pause snow</button>' +
+      '<button type="button" id="air-holiday-close" aria-label="Dismiss holiday banner" class="absolute right-3 top-1/2 -translate-y-1/2 px-2 py-0.5 text-ink-3 hover:text-ink text-[17px]">&times;</button>';
     document.body.insertBefore(bar, document.body.firstChild);
 
     document.getElementById('air-holiday-close').addEventListener('click', () => {
@@ -16,6 +16,9 @@
     });
   }
 
+  const darkMQ = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  let flakeRGB = darkMQ && darkMQ.matches ? '245,245,247' : '142,160,190';
+  if (darkMQ && darkMQ.addEventListener) darkMQ.addEventListener('change', (e) => { flakeRGB = e.matches ? '245,245,247' : '142,160,190'; });
   const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (reduced) {
     const t = document.getElementById('air-snow-toggle');
@@ -68,7 +71,7 @@
         }
         if (f.x > w + 6) f.x = -6;
         if (f.x < -6) f.x = w + 6;
-        ctx.fillStyle = `rgba(245,245,247,${f.alpha.toFixed(2)})`;
+        ctx.fillStyle = `rgba(${flakeRGB},${f.alpha.toFixed(2)})`;
         ctx.beginPath();
         ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
         ctx.fill();

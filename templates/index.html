@@ -1,329 +1,368 @@
 {% extends "base.html" %}
-{% block title %}Dashboard — AirScrobble{% endblock %}
+{% block title %}Listen Now — {{ app_name }}{% endblock %}
 
 {% block content %}
-<div class="space-y-6">
-  <div id="health-alerts" class="hidden space-y-2"></div>
-
-  <div class="flex flex-wrap items-center justify-between gap-4">
-    <div class="flex items-center gap-3">
-      <h1 class="text-2xl font-bold tracking-[-0.03em]">Sync Monitor</h1>
-      <span id="status-pill" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-white/10 text-[#A1A1A6]">
-        <span id="status-dot" class="w-2 h-2 rounded-full bg-[#8E8E93]"></span>
-        <span id="status-label">Connecting</span>
-      </span>
+<div class="space-y-9">
+  <header class="flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <p id="today-label" class="text-[13px] font-semibold uppercase tracking-wide text-ink-2"></p>
+      <h1 class="large-title">Listen Now</h1>
     </div>
-    <div class="flex flex-wrap items-center gap-3 text-[13px] text-[#A1A1A6] tabular">
-      <span>Queued <strong id="stat-pending" class="text-[#F5F5F7] font-semibold">0</strong></span>
-      <span>Synced <strong id="stat-synced" class="text-[#F5F5F7] font-semibold">0</strong></span>
-      <span id="stat-lfm-wrap" class="hidden">Last.fm <strong id="stat-lfm" class="text-[#F5F5F7] font-semibold">0</strong></span>
-      <span id="adblock-badge" class="hidden text-[#30D158] font-medium">uBOL active</span>
-      <button type="button" id="pause-btn" class="btn-secondary !py-1 !px-3 !text-xs">Pause Sync</button>
-    </div>
-  </div>
+    <span id="status-chip" class="badge hidden"><span id="status-dot" class="w-2 h-2 rounded-full bg-ink-3"></span><span id="status-label"></span></span>
+  </header>
 
-  <section class="panel p-6">
-    <div id="view-setup" class="hidden flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-      <div>
-        <h2 class="text-base font-semibold">Connect your music source and Spotify</h2>
-        <p class="text-sm text-[#A1A1A6] mt-1">Add Apple Music, Last.fm, or ListenBrainz along with your Spotify sp_dc cookie to start syncing without Spotify Premium.</p>
-      </div>
-      <a href="/settings" class="btn-accent shrink-0">Open Settings</a>
-    </div>
+  <div id="banners" class="space-y-2.5"></div>
 
-    <div id="view-idle" class="hidden flex items-center gap-4">
-      <div class="w-14 h-14 rounded-2xl bg-white/[0.05] border border-white/[0.08] flex items-center justify-center shrink-0 text-[#A1A1A6]">
-        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M9 18V5l12-2v13"></path>
-          <circle cx="6" cy="18" r="3"></circle>
-          <circle cx="18" cy="16" r="3"></circle>
-        </svg>
+  <section aria-labelledby="np-heading">
+    <h2 id="np-heading" class="sr-only">Now Playing</h2>
+    <div id="np-card" class="card overflow-hidden relative">
+      <div id="np-backdrop" class="absolute inset-0 opacity-0 transition-opacity duration-700 pointer-events-none" aria-hidden="true">
+        <img id="np-backdrop-img" src="" alt="" class="w-full h-full object-cover scale-125 blur-3xl saturate-150 opacity-40 dark:opacity-30">
       </div>
-      <div>
-        <p class="text-[15px] font-semibold text-[#F5F5F7]">Waiting for playback</p>
-        <p id="idle-detail" class="text-[13px] text-[#A1A1A6] mt-0.5">Listening for new tracks from your configured source.</p>
-      </div>
-    </div>
-
-    <div id="view-error" class="hidden flex items-start gap-3.5">
-      <div class="w-10 h-10 rounded-xl bg-red-500/15 border border-red-500/25 flex items-center justify-center shrink-0 text-red-400">
-        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="10"></circle>
-          <line x1="12" y1="8" x2="12" y2="12"></line>
-          <line x1="12" y1="16" x2="12.01" y2="16"></line>
-        </svg>
-      </div>
-      <div>
-        <p class="text-sm font-semibold text-red-300">Worker paused on error</p>
-        <p id="error-detail" class="text-[13px] text-red-200/80 mt-0.5"></p>
-      </div>
-    </div>
-
-    <div id="view-playing" class="hidden flex flex-col sm:flex-row items-start sm:items-center gap-5">
-      <img id="np-art" src="" alt="" class="w-20 h-20 rounded-2xl bg-white/[0.06] border border-white/10 object-cover shrink-0">
-      <div class="flex-1 min-w-0 w-full">
-        <div class="flex items-center justify-between gap-2 text-xs text-[#A1A1A6] mb-1">
-          <div class="flex items-center gap-2">
-            <span id="np-source" class="px-2.5 py-0.5 rounded-full bg-white/10 font-medium text-[#F5F5F7]"></span>
-            <span id="np-detail"></span>
-          </div>
-          <button type="button" id="skip-btn" class="btn-secondary !py-1 !px-3 !text-xs">Skip</button>
+      <div class="relative p-5 sm:p-7 flex flex-col sm:flex-row gap-5 sm:gap-7 sm:items-center">
+        <img id="np-art" src="" alt="" class="artwork w-full max-w-[220px] sm:w-[168px] aspect-square self-center sm:self-auto shadow-xl hidden">
+        <div id="np-empty-art" class="artwork w-[120px] sm:w-[168px] aspect-square self-center sm:self-auto flex items-center justify-center text-ink-3">
+          <svg class="w-12 h-12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>
         </div>
-        <h2 id="np-track" class="text-lg font-semibold tracking-[-0.02em] truncate"></h2>
-        <p id="np-artist" class="text-sm text-[#A1A1A6] truncate"></p>
-        <div class="mt-3 flex items-center gap-3">
-          <div class="flex-1 h-1.5 bg-white/10 rounded-full overflow-hidden">
-            <div id="np-bar" class="h-full bg-[#30D158] rounded-full transition-all duration-300" style="width: 0%"></div>
+        <div class="flex-1 min-w-0">
+          <p id="np-kicker" class="text-[13px] font-semibold uppercase tracking-wide text-accent">Not Playing</p>
+          <p id="np-track" class="mt-1 text-[28px] leading-[34px] font-bold tracking-[-0.02em] truncate">Nothing right now</p>
+          <p id="np-artist" class="text-[17px] text-ink-2 truncate">Play something and it shows up here instantly.</p>
+          <div id="np-progress-wrap" class="mt-5 hidden">
+            <div class="progress"><span id="np-bar" style="width: 0%"></span></div>
+            <div class="flex justify-between mt-1.5 text-[12px] font-medium text-ink-3 tabular">
+              <span id="np-elapsed">0:00</span><span id="np-remaining">-0:00</span>
+            </div>
           </div>
-          <span id="np-timer" class="text-xs font-medium text-[#A1A1A6] tabular shrink-0">0s / 42s</span>
+          <div class="mt-4 flex flex-wrap items-center gap-2">
+            <span id="np-source" class="badge hidden"></span>
+            <span id="np-discord" class="badge hidden"></span>
+          </div>
         </div>
       </div>
     </div>
   </section>
 
-  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-    <section class="panel overflow-hidden">
-      <div class="px-5 py-3.5 border-b border-white/[0.08] flex items-center justify-between">
-        <h2 class="text-sm font-semibold">Up Next Queue</h2>
-        <button id="clear-queue-btn" type="button" class="text-xs font-medium text-[#A1A1A6] hover:text-[#F5F5F7] hidden">Clear pending</button>
-      </div>
-      <div id="queue-list" class="divide-y divide-white/[0.06]">
-        <div class="px-5 py-8 text-center text-[13px] text-[#A1A1A6]">No tracks waiting in queue.</div>
-      </div>
-    </section>
+  <section aria-label="Listening summary" class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+    <div class="card p-4">
+      <p class="text-[13px] font-medium text-ink-2">Today</p>
+      <p class="mt-1 text-[28px] font-bold tracking-[-0.02em] tabular"><span id="sum-today">0</span></p>
+      <p class="text-[13px] text-ink-3">scrobbles</p>
+    </div>
+    <div class="card p-4">
+      <p class="text-[13px] font-medium text-ink-2">This Week</p>
+      <p class="mt-1 text-[28px] font-bold tracking-[-0.02em] tabular"><span id="sum-week">0</span></p>
+      <p class="text-[13px] text-ink-3">minutes listened</p>
+    </div>
+    <div class="card p-4">
+      <p class="text-[13px] font-medium text-ink-2">All Time</p>
+      <p class="mt-1 text-[28px] font-bold tracking-[-0.02em] tabular"><span id="sum-total">0</span></p>
+      <p class="text-[13px] text-ink-3">scrobbles</p>
+    </div>
+    <a href="/pipeline#dlq" class="card p-4 block hover:bg-fill transition-colors">
+      <p class="text-[13px] font-medium text-ink-2">Waiting to Retry</p>
+      <p class="mt-1 text-[28px] font-bold tracking-[-0.02em] tabular"><span id="sum-dlq">0</span></p>
+      <p id="sum-dlq-note" class="text-[13px] text-ink-3">all delivered</p>
+    </a>
+  </section>
 
-    <section class="panel overflow-hidden">
-      <div class="px-5 py-3.5 border-b border-white/[0.08] flex items-center justify-between">
-        <h2 class="text-sm font-semibold">Recent Activity</h2>
-        <span id="updated-ts" class="text-xs text-[#8E8E93] tabular"></span>
+  <section aria-labelledby="recent-heading">
+    <div class="flex items-baseline justify-between mb-3">
+      <h2 id="recent-heading" class="title-2">Recently Scrobbled</h2>
+      <a href="/scrobbles" class="btn-plain">See All</a>
+    </div>
+    <div id="recent-list" class="list">
+      <div class="row text-ink-3">Loading…</div>
+    </div>
+  </section>
+
+  <section id="mirror-section" class="hidden" aria-labelledby="mirror-heading">
+    <div class="flex flex-wrap items-baseline justify-between gap-2 mb-3">
+      <h2 id="mirror-heading" class="title-2">Spotify Mirror</h2>
+      <div class="flex items-center gap-2">
+        <span id="adblock-badge" class="badge hidden">Ad blocker on</span>
+        <button type="button" id="skip-btn" class="btn-secondary">Skip</button>
+        <button type="button" id="pause-btn" class="btn-secondary">Pause</button>
       </div>
-      <div id="history-list" class="divide-y divide-white/[0.06]">
-        <div class="px-5 py-8 text-center text-[13px] text-[#A1A1A6]">Synced tracks will appear here.</div>
+    </div>
+    <div class="list">
+      <div class="row">
+        <div class="flex-1 min-w-0">
+          <p id="mirror-title" class="font-medium truncate">Idle</p>
+          <p id="mirror-detail" class="text-[13px] text-ink-2 truncate">Waiting for the next song.</p>
+        </div>
+        <span id="mirror-timer" class="text-[13px] text-ink-3 tabular"></span>
       </div>
-    </section>
-  </div>
+      <div class="row">
+        <span class="flex-1">Up Next</span>
+        <span id="queue-count" class="text-ink-2 tabular">0</span>
+        <button id="clear-queue-btn" type="button" class="btn-plain text-[14px] hidden">Clear</button>
+      </div>
+      <div id="queue-list"></div>
+      <div class="row">
+        <span class="flex-1">Mirrored to Spotify</span>
+        <span id="stat-synced" class="text-ink-2 tabular">0</span>
+      </div>
+    </div>
+    <p class="group-footer">Plays each song on a silent Spotify Free session so Blends, Discord, and Instagram stay up to date.</p>
+    <div id="history-wrap" class="mt-5 hidden">
+      <p class="group-header">Mirror Activity</p>
+      <div id="history-list" class="list"></div>
+    </div>
+  </section>
 </div>
 
 <script>
-const $ = id => document.getElementById(id);
-const views = ['view-setup', 'view-idle', 'view-error', 'view-playing'];
+const $ = (id) => document.getElementById(id);
+const { esc, art, sourceName, clock, ago, number, json, toast } = NH;
+let listening = null;
+let listeningAt = 0;
 
-function showView(id) {
-  views.forEach(v => $(v).classList.toggle('hidden', v !== id));
+$('today-label').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+
+function renderNowPlaying() {
+  const l = listening;
+  const has = !!(l && l.track);
+  $('np-art').classList.toggle('hidden', !has);
+  $('np-empty-art').classList.toggle('hidden', has);
+  $('np-backdrop').style.opacity = has ? '1' : '0';
+  $('np-progress-wrap').classList.toggle('hidden', !has);
+  $('np-source').classList.toggle('hidden', !has);
+  if (!has) {
+    $('np-kicker').textContent = 'Not Playing';
+    $('np-track').textContent = 'Nothing right now';
+    $('np-artist').textContent = 'Play something and it shows up here instantly.';
+    return;
+  }
+  const src = art(l);
+  if ($('np-art').dataset.src !== src) {
+    $('np-art').src = src;
+    $('np-backdrop-img').src = src;
+    $('np-art').dataset.src = src;
+    $('np-art').alt = `${l.album || l.track} artwork`;
+  }
+  $('np-kicker').textContent = l.playing === false ? 'Paused' : 'Now Playing';
+  $('np-track').textContent = l.track;
+  $('np-artist').textContent = l.album ? `${l.artist} — ${l.album}` : l.artist;
+  $('np-source').textContent = sourceName(l.source);
+  const elapsed = Math.max(0, (l.elapsed || 0) + (l.playing === false ? 0 : (Date.now() - listeningAt) / 1000));
+  const dur = Number(l.duration || 0);
+  if (dur > 0) {
+    const e = Math.min(elapsed, dur);
+    $('np-bar').style.width = (e / dur * 100).toFixed(2) + '%';
+    $('np-elapsed').textContent = clock(e);
+    $('np-remaining').textContent = '-' + clock(dur - e);
+  } else {
+    $('np-bar').style.width = '0%';
+    $('np-elapsed').textContent = clock(elapsed);
+    $('np-remaining').textContent = '';
+  }
 }
 
-function escapeHtml(s) {
-  return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function renderDiscord(d) {
+  const el = $('np-discord');
+  if (!d || !d.enabled) { el.classList.add('hidden'); return; }
+  el.classList.remove('hidden');
+  if (d.connected) {
+    el.className = 'badge bg-[#5865F2]/15 text-[#5865F2]';
+    el.textContent = d.user ? `On Discord as ${d.user}` : 'Showing on Discord';
+  } else {
+    el.className = 'badge';
+    el.textContent = 'Discord not connected';
+    el.title = d.error || '';
+  }
 }
 
-function sourceLabel(src) {
-  if (src === 'apple_music') return 'Apple Music';
-  if (src === 'lastfm') return 'Last.fm';
-  if (src === 'listenbrainz') return 'ListenBrainz';
-  return 'Webhook';
+async function loadNow() {
+  try {
+    const d = await json('/api/now');
+    listening = d.listening;
+    listeningAt = Date.now();
+    renderNowPlaying();
+    renderDiscord(d.discord);
+  } catch (e) {}
+}
+
+function statusRow(item) {
+  const states = Object.entries(item.clients || {});
+  const icons = states.map(([c, st]) => {
+    const color = st === 'scrobbled' ? 'text-green' : st === 'queued' ? 'text-orange' : st === 'failed' ? 'text-red' : 'text-ink-3';
+    const name = { lastfm: 'Last.fm', listenbrainz: 'ListenBrainz', maloja: 'Maloja' }[c] || c;
+    return `<span class="${color}" title="${esc(name)}: ${esc(st)}">●</span>`;
+  }).join('');
+  return icons ? `<span class="text-[10px] tracking-[2px]" aria-label="${esc(states.map(([c, s]) => c + ' ' + s).join(', '))}">${icons}</span>` : '';
+}
+
+function renderRecent(items) {
+  const el = $('recent-list');
+  if (!items.length) {
+    el.innerHTML = `<div class="row py-8 justify-center text-center text-ink-2"><div><p class="font-medium text-ink">No scrobbles yet</p><p class="text-[13px] mt-1">Once you play a song past the halfway mark, it appears here.</p></div></div>`;
+    return;
+  }
+  el.innerHTML = items.map((it) => `
+    <a href="/scrobbles?q=${encodeURIComponent(it.track)}" class="row">
+      <img src="${esc(art(it))}" alt="" loading="lazy" class="artwork w-11 h-11 rounded-[6px]">
+      <div class="flex-1 min-w-0">
+        <p class="font-medium truncate">${esc(it.track)}</p>
+        <p class="text-[13px] text-ink-2 truncate">${esc(it.artist)}</p>
+      </div>
+      <div class="text-right shrink-0">
+        <p class="text-[13px] text-ink-3">${esc(ago(it.played_at))}</p>
+        ${statusRow(it)}
+      </div>
+    </a>`).join('');
+}
+
+function renderBanners(sum, status) {
+  const out = [];
+  if (sum && !sum.setup_completed && !(sum.sources_active || []).length) {
+    out.push(`<a href="/setup" class="card p-4 flex items-center gap-4 hover:bg-fill transition-colors">
+      <span class="w-10 h-10 rounded-[10px] bg-accent text-white flex items-center justify-center shrink-0"><svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span>
+      <span class="flex-1"><span class="block font-semibold">Finish Setting Up</span><span class="block text-[13px] text-ink-2">Connect where you listen and where to scrobble. Takes about two minutes.</span></span>
+      <span class="chevron"></span></a>`);
+  }
+  const names = { apple_music: 'Apple Music', lastfm: 'Last.fm', listenbrainz: 'ListenBrainz', spotify: 'Spotify' };
+  Object.entries((status && status.token_health) || {}).filter(([, v]) => !v.ok).forEach(([svc, info]) => {
+    out.push(`<div class="card p-4 flex items-center gap-4">
+      <span class="w-10 h-10 rounded-[10px] bg-orange text-white flex items-center justify-center shrink-0 font-bold">!</span>
+      <span class="flex-1 min-w-0"><span class="block font-semibold">${esc(names[svc] || svc)} needs attention</span><span class="block text-[13px] text-ink-2 truncate">${esc(info.message)}</span></span>
+      <a href="/setup" class="btn-tinted shrink-0">Fix</a></div>`);
+  });
+  $('banners').innerHTML = out.join('');
+}
+
+let lastSummary = null;
+let lastStatus = null;
+
+async function loadSummary() {
+  try {
+    const s = await json('/api/summary');
+    lastSummary = s;
+    $('sum-today').textContent = number(s.today_plays);
+    $('sum-week').textContent = number(s.week_minutes);
+    $('sum-total').textContent = number(s.total);
+    $('sum-dlq').textContent = number(s.dlq);
+    $('sum-dlq-note').textContent = s.dlq ? 'retrying automatically' : 'all delivered';
+    renderRecent(s.recent || []);
+    $('mirror-section').classList.toggle('hidden', !s.spotify_enabled);
+    renderBanners(s, lastStatus);
+  } catch (e) {}
 }
 
 function renderStatus(d) {
-  const pill = $('status-pill');
-  const dot = $('status-dot');
-  const label = $('status-label');
-
+  lastStatus = d;
   const states = {
-    syncing: ['Syncing', 'bg-[#30D158]/15 text-[#30D158]', 'bg-[#30D158]'],
-    idle: ['Idle', 'bg-white/10 text-[#A1A1A6]', 'bg-[#86868B]'],
-    sleeping: ['Sleeping', 'bg-white/10 text-[#A1A1A6]', 'bg-[#8E8E93]'],
-    paused: ['Paused', 'bg-amber-500/15 text-amber-300', 'bg-amber-400'],
-    starting: ['Starting', 'bg-amber-500/15 text-amber-300', 'bg-amber-400'],
-    not_configured: ['Setup needed', 'bg-amber-500/15 text-amber-300', 'bg-amber-400'],
-    error: ['Error', 'bg-red-500/15 text-red-300', 'bg-red-400'],
+    syncing: ['Mirroring', 'bg-green'], idle: ['Ready', 'bg-green'], sleeping: ['Ready', 'bg-green'],
+    paused: ['Paused', 'bg-orange'], starting: ['Starting', 'bg-orange'], error: ['Error', 'bg-red'],
   };
-  const cfg = states[d.state] || ['Offline', 'bg-white/10 text-[#A1A1A6]', 'bg-[#8E8E93]'];
-  label.textContent = cfg[0];
-  pill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ' + cfg[1];
-  dot.className = 'w-2 h-2 rounded-full ' + cfg[2];
-  $('pause-btn').textContent = d.sync_paused ? 'Resume Sync' : 'Pause Sync';
+  const st = states[d.state];
+  $('status-chip').classList.toggle('hidden', !st || !(lastSummary && lastSummary.spotify_enabled));
+  if (st) {
+    $('status-label').textContent = 'Spotify ' + st[0];
+    $('status-dot').className = 'w-2 h-2 rounded-full ' + st[1];
+  }
+  $('pause-btn').textContent = d.sync_paused ? 'Resume' : 'Pause';
   $('pause-btn').dataset.paused = d.sync_paused ? '1' : '0';
-
-  if (d.stats) {
-    $('stat-pending').textContent = (d.stats.pending || 0) + (d.stats.playing || 0);
-    $('stat-synced').textContent = d.stats.synced || 0;
-    const lfmCount = d.stats.scrobbled_lastfm || 0;
-    $('stat-lfm').textContent = lfmCount;
-    $('stat-lfm-wrap').classList.toggle('hidden', lfmCount === 0);
-  }
   $('adblock-badge').classList.toggle('hidden', !(d.adblock_extensions > 0));
-
-  const alertsEl = $('health-alerts');
-  const broken = Object.entries(d.token_health || {}).filter(([, v]) => !v.ok);
-  if (broken.length) {
-    alertsEl.classList.remove('hidden');
-    alertsEl.innerHTML = broken.map(([svc, info]) => `
-      <div class="px-4 py-3 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex items-center justify-between gap-4 text-[13px]">
-        <div class="text-amber-200"><strong class="font-semibold">${escapeHtml(sourceLabel(svc) === 'Webhook' ? svc : sourceLabel(svc))}</strong>: ${escapeHtml(info.message)}</div>
-        <a href="/settings" class="font-semibold text-amber-200 underline underline-offset-2 shrink-0">Fix in Settings</a>
-      </div>
-    `).join('');
-  } else {
-    alertsEl.classList.add('hidden');
-  }
-
-  if (!d.configured && d.state === 'not_configured') {
-    showView('view-setup');
-  } else if (d.state === 'syncing') {
-    showView('view-playing');
-    $('np-source').textContent = sourceLabel(d.source);
-    $('np-detail').textContent = d.detail || '';
-    $('np-track').textContent = d.track || '';
-    $('np-artist').textContent = d.artist || '';
-    const art = $('np-art');
-    if (d.artwork) { art.src = d.artwork; art.classList.remove('hidden'); }
-    else { art.classList.add('hidden'); }
-    const elapsed = Number(d.elapsed || 0);
-    const target = Math.max(1, Number(d.target || 42));
-    const pct = Math.min(100, Math.round((elapsed / target) * 100));
-    $('np-bar').style.width = pct + '%';
-    const fmt = s => s >= 60 ? Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : s + 's';
-    $('np-timer').textContent = fmt(elapsed) + ' / ' + fmt(target);
+  $('stat-synced').textContent = number((d.stats || {}).synced);
+  if (d.state === 'syncing') {
+    $('mirror-title').textContent = `${d.track || ''} — ${d.artist || ''}`;
+    $('mirror-detail').textContent = d.detail || 'Playing on Spotify';
+    $('mirror-timer').textContent = clock(d.elapsed || 0);
   } else if (d.state === 'error') {
-    showView('view-error');
-    $('error-detail').textContent = d.error || 'Unknown error.';
+    $('mirror-title').textContent = 'Something went wrong';
+    $('mirror-detail').textContent = d.error || '';
+    $('mirror-timer').textContent = '';
   } else {
-    showView('view-idle');
-    $('idle-detail').textContent = d.detail || 'Listening for new tracks from your configured source.';
+    $('mirror-title').textContent = d.state === 'sleeping' ? 'Sleeping to save memory' : d.state === 'paused' ? 'Paused' : 'Ready';
+    $('mirror-detail').textContent = d.detail || 'Waiting for the next song.';
+    $('mirror-timer').textContent = '';
   }
-
-  if (d.updated) {
-    const secs = Math.max(0, Math.round((Date.now() - new Date(d.updated).getTime()) / 1000));
-    $('updated-ts').textContent = secs < 5 ? 'Updated just now' : 'Updated ' + secs + 's ago';
-  }
+  $('skip-btn').disabled = d.state !== 'syncing';
+  renderBanners(lastSummary, d);
 }
 
 function renderQueue(items) {
-  const el = $('queue-list');
-  const pendingCount = items.filter(i => i.status === 'pending').length;
-  $('clear-queue-btn').classList.toggle('hidden', pendingCount === 0);
-
-  if (!items.length) {
-    el.innerHTML = '<div class="px-5 py-8 text-center text-[13px] text-[#A1A1A6]">No tracks waiting in queue.</div>';
-    return;
-  }
-  el.innerHTML = items.map(item => `
-    <div class="px-5 py-3 flex items-center justify-between gap-3">
-      <div class="min-w-0">
-        <div class="flex items-center gap-2">
-          <p class="text-[13px] font-medium truncate">${escapeHtml(item.track)}</p>
-          ${item.status === 'playing' ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#30D158]/15 text-[#30D158]">Playing</span>' : ''}
-        </div>
-        <p class="text-xs text-[#A1A1A6] truncate">${escapeHtml(item.artist)} · ${escapeHtml(sourceLabel(item.source))}</p>
-      </div>
-      ${item.status === 'pending' ? `<button type="button" onclick="removeItem(${item.id})" class="text-xs text-[#8E8E93] hover:text-red-400 shrink-0">Remove</button>` : ''}
-    </div>
-  `).join('');
+  const pending = items.filter((i) => i.status === 'pending');
+  $('queue-count').textContent = pending.length;
+  $('clear-queue-btn').classList.toggle('hidden', !pending.length);
+  $('queue-list').innerHTML = pending.slice(0, 5).map((it) => `
+    <div class="row row-sep pl-8">
+      <div class="flex-1 min-w-0"><p class="text-[14px] truncate">${esc(it.track)}</p><p class="text-[12px] text-ink-2 truncate">${esc(it.artist)}</p></div>
+      <button type="button" class="btn-plain text-[14px] text-red" onclick="removeItem(${it.id})">Remove</button>
+    </div>`).join('');
 }
 
 function renderHistory(items) {
-  const el = $('history-list');
-  if (!items.length) {
-    el.innerHTML = '<div class="px-5 py-8 text-center text-[13px] text-[#A1A1A6]">Synced tracks will appear here.</div>';
-    return;
-  }
-  const badge = {
-    synced: 'bg-[#30D158]/15 text-[#30D158]',
-    skipped: 'bg-white/10 text-[#A1A1A6]',
-    unreleased: 'bg-amber-500/15 text-amber-300',
-    failed: 'bg-red-500/15 text-red-300',
-  };
-  el.innerHTML = items.map(item => `
-    <div class="px-5 py-3 flex items-center justify-between gap-3">
-      <div class="min-w-0">
-        <p class="text-[13px] font-medium truncate">${escapeHtml(item.track)}</p>
-        <p class="text-xs text-[#A1A1A6] truncate">${escapeHtml(item.artist)}${item.error ? ' · ' + escapeHtml(item.error) : ''}</p>
-      </div>
-      <div class="flex items-center gap-2 shrink-0">
-        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium ${badge[item.status] || 'bg-white/10 text-[#A1A1A6]'}">${escapeHtml(item.status)}</span>
-        ${(item.status === 'unreleased' || item.status === 'skipped') ? `<button type="button" onclick="mapTrack(${item.id}, '${escapeHtml(item.track).replace(/'/g, "\\'")}', '${escapeHtml(item.artist).replace(/'/g, "\\'")}')" class="text-xs font-medium text-[#FF6B47] hover:underline">Map URL</button>` : ''}
-        ${item.status !== 'synced' ? `<button type="button" onclick="retryItem(${item.id})" class="text-xs font-medium text-[#F5F5F7] hover:underline">Retry</button>` : ''}
-      </div>
-    </div>
-  `).join('');
-}
-
-async function retryItem(id) {
-  await fetch('/api/queue/' + id + '/retry', { method: 'POST' });
-  refreshAll();
-}
-
-async function removeItem(id) {
-  await fetch('/api/queue/' + id, { method: 'DELETE' });
-  refreshAll();
-}
-
-$('clear-queue-btn').addEventListener('click', async () => {
-  await fetch('/api/queue/clear', { method: 'POST' });
-  refreshAll();
-});
-
-$('pause-btn').addEventListener('click', async () => {
-  const currentlyPaused = $('pause-btn').dataset.paused === '1';
-  await fetch('/api/control/pause', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({ paused: !currentlyPaused }),
+  $('history-wrap').classList.toggle('hidden', !items.length);
+  const label = { synced: ['Mirrored', 'text-green'], skipped: ['Skipped', 'text-ink-3'], unreleased: ['Not on Spotify', 'text-orange'], failed: ['Failed', 'text-red'] };
+  $('history-list').innerHTML = items.slice(0, 8).map((it) => {
+    const [txt, color] = label[it.status] || [it.status, 'text-ink-3'];
+    const t = esc(it.track).replace(/'/g, '&#39;');
+    return `<div class="row">
+      <div class="flex-1 min-w-0"><p class="text-[14px] truncate">${esc(it.track)}</p><p class="text-[12px] text-ink-2 truncate">${esc(it.artist)}</p></div>
+      <span class="text-[13px] font-medium ${color}">${txt}</span>
+      ${it.status === 'unreleased' || it.status === 'skipped' ? `<button type="button" class="btn-plain text-[14px]" data-map="${it.id}">Match</button>` : ''}
+      ${it.status !== 'synced' ? `<button type="button" class="btn-plain text-[14px]" onclick="retryItem(${it.id})">Retry</button>` : ''}
+    </div>`;
+  }).join('');
+  $('history-list').querySelectorAll('[data-map]').forEach((btn) => {
+    const item = items.find((i) => String(i.id) === btn.dataset.map);
+    btn.addEventListener('click', () => mapTrack(item));
   });
-  refreshAll();
-});
+}
 
-$('skip-btn').addEventListener('click', async () => {
-  await fetch('/api/control/skip', { method: 'POST' });
-  refreshAll();
-});
+async function retryItem(id) { await fetch('/api/queue/' + id + '/retry', { method: 'POST' }); refreshMirror(); }
+async function removeItem(id) { await fetch('/api/queue/' + id, { method: 'DELETE' }); refreshMirror(); }
 
-async function mapTrack(itemId, track, artist) {
-  const url = prompt('Paste the Spotify track URL for "' + track + ' — ' + artist + '":');
+async function mapTrack(item) {
+  const url = prompt(`Paste the Spotify link for “${item.track}” by ${item.artist}:`);
   if (!url) return;
-  const r = await fetch('/api/override', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({ item_id: itemId, track, artist, spotify_url: url.trim() }),
-  });
-  const j = await r.json();
-  if (!j.ok) alert(j.error || 'Invalid Spotify URL.');
-  refreshAll();
+  const j = await json('/api/override', { method: 'POST', body: { item_id: item.id, track: item.track, artist: item.artist, spotify_url: url.trim() } });
+  toast(j.ok ? 'Matched. It will play on Spotify next time.' : (j.error || 'That link didn’t work.'), !!j.ok);
+  refreshMirror();
 }
 
-async function refreshAll() {
+$('clear-queue-btn').addEventListener('click', async () => { await fetch('/api/queue/clear', { method: 'POST' }); refreshMirror(); });
+$('pause-btn').addEventListener('click', async () => {
+  const paused = $('pause-btn').dataset.paused === '1';
+  await json('/api/control/pause', { method: 'POST', body: { paused: !paused } });
+  refreshMirror();
+});
+$('skip-btn').addEventListener('click', async () => { await fetch('/api/control/skip', { method: 'POST' }); refreshMirror(); });
+
+async function refreshMirror() {
   try {
-    const [stRes, qRes, hRes] = await Promise.all([
-      fetch('/api/status'),
-      fetch('/api/queue'),
-      fetch('/api/history'),
-    ]);
-    if (stRes.status === 401) { location.href = '/login'; return; }
-    renderStatus(await stRes.json());
-    renderQueue((await qRes.json()).items || []);
-    renderHistory((await hRes.json()).items || []);
-  } catch {
-    $('status-label').textContent = 'Offline';
-  }
+    const [st, q, h] = await Promise.all([json('/api/status'), json('/api/queue'), json('/api/history')]);
+    renderStatus(st);
+    renderQueue(q.items || []);
+    renderHistory(h.items || []);
+  } catch (e) {}
 }
 
-refreshAll();
+loadSummary().then(refreshMirror);
+loadNow();
+setInterval(renderNowPlaying, 1000);
+setInterval(() => { if (!document.hidden) loadNow(); }, 5000);
+setInterval(() => { if (!document.hidden) loadSummary(); }, 30000);
+
 if (window.EventSource) {
   const es = new EventSource('/api/stream');
+  let lastTotal = null;
   es.onmessage = (ev) => {
     try {
       const data = JSON.parse(ev.data);
-      if (data.status) renderStatus(data.status);
+      if (data.status) {
+        renderStatus(data.status);
+        const total = (data.status.stats || {}).scrobbles_total;
+        if (lastTotal !== null && total !== lastTotal) { loadSummary(); loadNow(); }
+        lastTotal = total;
+      }
       if (data.queue) renderQueue(data.queue);
       if (data.history) renderHistory(data.history);
-    } catch {}
+    } catch (e) {}
   };
-  es.onerror = () => {
-    es.close();
-    setInterval(refreshAll, 5000);
-  };
-} else {
-  setInterval(refreshAll, 5000);
+  es.onerror = () => { es.close(); setInterval(refreshMirror, 5000); };
 }
 </script>
 {% endblock %}

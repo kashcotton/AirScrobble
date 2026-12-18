@@ -91,10 +91,10 @@ class AirScrobbleTests(unittest.TestCase):
         client = sources.AppleMusicClient(http=http)
         tok = client.get_developer_token({
             "apple_mode": "portal",
-            "apple_auth_server": "https://airscrobble.pages.dev",
+            "apple_auth_server": "https://nowheard.pages.dev",
         })
         self.assertEqual(tok, "portal.jwt.token")
-        http.get.assert_called_once_with("https://airscrobble.pages.dev/api/token", timeout=12)
+        http.get.assert_called_once_with("https://nowheard.pages.dev/api/token", timeout=12)
 
     def test_lastfm_now_playing_and_catchup(self):
         http = Mock()
@@ -338,8 +338,10 @@ class AirScrobbleTests(unittest.TestCase):
 
         with client.session_transaction() as sess:
             sess["authed"] = True
+            sess["csrf_token"] = "tok"
         ov = client.post(
             "/api/override",
+            headers={"X-CSRF-Token": "tok"},
             json={
                 "track": "Unreleased Track",
                 "artist": "Custom Artist",
@@ -350,7 +352,7 @@ class AirScrobbleTests(unittest.TestCase):
         cached = storage.get_spotify_cache(["norm:custom artist::unreleased track"])
         self.assertEqual(cached, ("7eqoqGkKwgOaWNNHx90uEZ", "spotify:track:7eqoqGkKwgOaWNNHx90uEZ"))
 
-        pause_res = client.post("/api/control/pause", json={"paused": True})
+        pause_res = client.post("/api/control/pause", json={"paused": True}, headers={"X-CSRF-Token": "tok"})
         self.assertTrue(pause_res.json["paused"])
         self.assertEqual(client.get("/api/logs").status_code, 200)
         self.assertGreater(len(storage.create_backup_bytes()), 1000)

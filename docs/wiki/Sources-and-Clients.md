@@ -1,12 +1,12 @@
 # Sources & Clients
 
-AirScrobble acts as a multi-source to multi-client scrobble hub. Every play captured from any source passes through your Metadata Transformers and optional ignore filters, then fans out simultaneously to every enabled destination with automatic loop prevention.
+Nowheard acts as a multi-source to multi-client scrobble hub. Every play captured from any source passes through your Metadata Transformers and optional ignore filters, then fans out simultaneously to every enabled destination with automatic loop prevention.
 
 ## Inbound Sources
 
 ### Apple Music (Headless Cloud History)
 Polls `GET /v1/me/recent/played/tracks` across iPhone, iPad, HomePod, Apple TV, Mac, Android, and Web — no Mac needed.
-- **AirScrobble Auth Portal (Recommended):** Leave Auth Portal URL at `https://airscrobble.pages.dev`, click **Connect Apple Music**, sign in with Apple, and save. Your Music User Token returns via client-side URL fragment (`#apple_user_token=...`) and is never stored on the portal.
+- **Nowheard Auth Portal (Recommended):** Leave Auth Portal URL at `https://nowheard.pages.dev`, click **Connect Apple Music**, sign in with Apple, and save. Your Music User Token returns via client-side URL fragment (`#apple_user_token=...`) and is never stored on the portal.
 - **Own MusicKit Key:** Enter your Apple Developer **Team ID**, **Key ID**, and `.p8` private key in Settings.
 - **Web Token Fallback:** Copy `media-user-token` from cookies on `music.apple.com`.
 
@@ -36,7 +36,7 @@ Enter your ListenBrainz username in **Settings** (no API key required). For self
 Send a `POST` request with your bearer token (or `?token=...`):
 
 ```sh
-curl -X POST https://your-airscrobble-url/api/scrobble \
+curl -X POST https://your-nowheard-url/api/scrobble \
   -H "Authorization: Bearer YOUR_WEBHOOK_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"track": "Chasing Cars", "artist": "Snow Patrol", "source": "shortcut"}'

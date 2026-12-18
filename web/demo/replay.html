@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Replay — Nowheard</title>
+  <meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <meta name="csrf-token" content="demo-csrf-token">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Nowheard">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="icon" type="image/svg+xml" href="/logo.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="/app.css">
+  <script src="/app.js"></script>
+  <script src="/demo/mock-api.js"></script>
+  
+</head>
+<body class="min-h-screen">
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+  
+  <div class="md:flex min-h-screen">
+    <aside class="hidden md:flex md:flex-col w-[232px] shrink-0 sticky top-0 h-screen material border-r border-sep" aria-label="Sidebar">
+      <a href="/demo/" class="flex items-center gap-2.5 px-5 pt-6 pb-5">
+        <img src="/logo.svg" alt="" aria-hidden="true" class="w-7 h-7 object-contain">
+        <span class="text-[19px] font-bold tracking-[-0.02em]">Nowheard</span>
+      </a>
+      <nav class="flex-1 overflow-y-auto px-3 pb-4 space-y-5" aria-label="Main">
+        <div class="space-y-0.5">
+          
+          <a href="/demo/" class="sidebar-link" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.25"/><path d="M10 8.5v7l5.5-3.5z" fill="currentColor" stroke="none"/></svg>Listen Now</a>
+          
+          <a href="/demo/scrobbles" class="sidebar-link" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.25"/><path d="M12 7v5l3.2 2"/></svg>Scrobbles</a>
+          
+          <a href="/demo/replay" class="sidebar-link" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.6l2.5 5.1 5.6.8-4 4 .9 5.6-5-2.7-5 2.7.9-5.6-4-4 5.6-.8z"/></svg>Replay</a>
+          
+          <a href="/demo/insights" class="sidebar-link" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V11M10 20V5M15 20v-7M20 20V8"/></svg>Insights</a>
+          
+        </div>
+        <div>
+          <p class="px-2.5 pb-1 text-[11px] font-semibold text-ink-3">Library</p>
+          <div class="space-y-0.5">
+            
+            <a href="/demo/library" class="sidebar-link" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>Library</a>
+            
+            <a href="/demo/blends" class="sidebar-link" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h11M4 11h11M4 16h7"/><path d="M18 9v8.2"/><circle cx="16.3" cy="17.6" r="1.9"/><path d="M18 9l3-1"/></svg>Playlists &amp; Blends</a>
+            
+          </div>
+        </div>
+        <div>
+          <p class="px-2.5 pb-1 text-[11px] font-semibold text-ink-3">Manage</p>
+          <div class="space-y-0.5">
+            
+            <a href="/demo/pipeline" class="sidebar-link" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M7.6 8l3.2 7.6M16.4 8l-3.2 7.6M8.5 6h7"/></svg>Connections</a>
+            
+            <a href="/demo/setup" class="sidebar-link" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19L15 9M14 5l1 2 2 1-2 1-1 2-1-2-2-1 2-1zM19 12l.6 1.4L21 14l-1.4.6L19 16l-.6-1.4L17 14l1.4-.6z"/></svg>Setup Guide</a>
+            
+            <a href="/demo/settings" class="sidebar-link" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Settings</a>
+            
+            <a href="/demo/logs" class="sidebar-link" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M7.5 10l2.5 2-2.5 2M12.5 15h4"/></svg>Logs</a>
+            
+            <a href="/demo/account" class="sidebar-link" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg>Account</a>
+            
+          </div>
+        </div>
+      </nav>
+      <div class="px-3 pb-5 pt-3 border-t border-sep">
+        <a href="/demo/logout" class="sidebar-link text-ink-2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a2 2 0 012 2v12a2 2 0 01-2 2h-4M10 16l-4-4 4-4M6 12h10"/></svg>Sign Out</a>
+      </div>
+    </aside>
+
+    <header class="md:hidden sticky top-0 z-40 material border-b border-sep" style="padding-top: env(safe-area-inset-top)">
+      <div class="h-11 px-4 flex items-center justify-center relative">
+        <a href="/demo/" class="flex items-center gap-2 text-[17px] font-semibold">
+          <img src="/logo.svg" alt="" aria-hidden="true" class="w-5 h-5 object-contain">Nowheard
+        </a>
+      </div>
+    </header>
+
+    <main id="main-content" tabindex="-1" class="flex-1 min-w-0 focus:outline-none">
+      <div class="w-full max-w-[1040px] mx-auto px-4 sm:px-8 pt-6 md:pt-10 pb-28 md:pb-14">
+        
+<div class="space-y-9">
+  <header class="flex flex-wrap items-end justify-between gap-3">
+    <h1 class="large-title">Replay</h1>
+    <div class="flex items-center gap-2">
+      <label class="sr-only" for="period">Period</label>
+      <select id="period" class="field !w-auto !py-1.5 !text-[14px] font-medium"></select>
+      <button type="button" id="share-btn" class="btn-tinted">Share</button>
+    </div>
+  </header>
+
+  <section id="hero" class="relative overflow-hidden rounded-[22px] text-white p-7 sm:p-10 min-h-[260px] flex flex-col justify-end"
+           style="background: linear-gradient(160deg, #FF5A2B 0%, #F33809 45%, #C42A04 100%);">
+    <div class="absolute -right-10 -top-10 w-72 h-72 rounded-full bg-white/10 blur-2xl" aria-hidden="true"></div>
+    <img src="/logo.svg" alt="" aria-hidden="true" class="absolute right-7 top-7 w-10 h-10 object-contain brightness-0 invert opacity-90">
+    <p id="hero-label" class="text-[15px] font-semibold uppercase tracking-[0.08em] text-white/80">Replay</p>
+    <p class="mt-2 text-[64px] sm:text-[88px] leading-none font-extrabold tracking-[-0.04em] tabular"><span id="hero-minutes">0</span></p>
+    <p class="text-[20px] font-semibold text-white/90">minutes listened</p>
+    <div class="mt-6 grid grid-cols-3 gap-4 max-w-md text-white/90">
+      <div><p class="text-[24px] font-bold tabular" id="hero-plays">0</p><p class="text-[13px] text-white/70">scrobbles</p></div>
+      <div><p class="text-[24px] font-bold tabular" id="hero-artists">0</p><p class="text-[13px] text-white/70">artists</p></div>
+      <div><p class="text-[24px] font-bold tabular" id="hero-streak">0</p><p class="text-[13px] text-white/70">day streak</p></div>
+    </div>
+  </section>
+
+  <div id="empty" class="card p-10 text-center hidden">
+    <p class="font-semibold">Nothing to Replay Yet</p>
+    <p class="text-[14px] text-ink-2 mt-1">Listen for a while, or import your Last.fm or ListenBrainz history from Scrobbles.</p>
+    <a href="/demo/scrobbles" class="btn-tinted mt-4">Go to Scrobbles</a>
+  </div>
+
+  <div id="content" class="space-y-9">
+    <section aria-labelledby="artists-h">
+      <h2 id="artists-h" class="title-2 mb-4">Top Artists</h2>
+      <div id="artists" class="grid grid-cols-3 sm:grid-cols-5 gap-x-4 gap-y-6"></div>
+    </section>
+
+    <div class="grid lg:grid-cols-2 gap-9">
+      <section aria-labelledby="songs-h">
+        <h2 id="songs-h" class="title-2 mb-4">Top Songs</h2>
+        <ol id="songs" class="list"></ol>
+      </section>
+      <section aria-labelledby="albums-h">
+        <h2 id="albums-h" class="title-2 mb-4">Top Albums</h2>
+        <div id="albums" class="grid grid-cols-2 gap-4"></div>
+      </section>
+    </div>
+
+    <section aria-labelledby="clock-h">
+      <h2 id="clock-h" class="title-2 mb-1">Listening Clock</h2>
+      <p id="clock-note" class="subhead mb-4"></p>
+      <div class="card p-5">
+        <div id="clock" class="flex items-end gap-[3px] h-36" role="img"></div>
+        <div class="flex justify-between text-[11px] text-ink-3 mt-2 tabular"><span>12 AM</span><span>6 AM</span><span>12 PM</span><span>6 PM</span><span>11 PM</span></div>
+      </div>
+    </section>
+
+    <section aria-labelledby="days-h">
+      <h2 id="days-h" class="title-2 mb-4">Every Day</h2>
+      <div class="card p-5">
+        <div id="days" class="flex items-end gap-[2px] h-24" role="img"></div>
+        <div class="flex justify-between text-[11px] text-ink-3 mt-2"><span id="days-start"></span><span id="days-end"></span></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const { esc, art, number, json, toast } = NH;
+let data = null;
+
+const fmtHour = (h) => (h % 12 || 12) + (h < 12 ? ' AM' : ' PM');
+
+function fillPeriods(periods, selected) {
+  const sel = $('period');
+  const opts = [['30d', 'Last 30 Days'], ['7d', 'Last 7 Days']];
+  (periods.years || []).forEach((y) => opts.push([y, 'Replay ' + y]));
+  (periods.months || []).slice(0, 18).forEach((m) => {
+    const [y, mo] = m.month.split('-').map(Number);
+    opts.push([m.month, new Date(y, mo - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })]);
+  });
+  opts.push(['all', 'All Time']);
+  sel.innerHTML = opts.map(([v, l]) => `<option value="${esc(v)}" ${v === selected ? 'selected' : ''}>${esc(l)}</option>`).join('');
+}
+
+function render(d) {
+  data = d;
+  $('hero-label').textContent = d.label;
+  $('hero-minutes').textContent = number(d.minutes);
+  $('hero-plays').textContent = number(d.plays);
+  $('hero-artists').textContent = number(d.unique_artists);
+  $('hero-streak').textContent = number(d.best_streak);
+  const empty = !d.plays;
+  $('empty').classList.toggle('hidden', !empty);
+  $('content').classList.toggle('hidden', empty);
+  $('share-btn').disabled = empty;
+  if (empty) return;
+
+  $('artists').innerHTML = d.top_artists.slice(0, 10).map((a, i) => `
+    <a href="/demo/scrobbles?q=${encodeURIComponent(a.artist)}" class="group text-center">
+      <img src="${esc(art({ artwork: a.artwork, artist: a.artist, track: a.track }))}" alt="" loading="lazy" class="artwork !rounded-full w-full aspect-square group-hover:opacity-90 transition-opacity">
+      <p class="mt-2 font-semibold text-[14px] truncate">${i + 1}. ${esc(a.artist)}</p>
+      <p class="text-[12px] text-ink-2 tabular">${number(a.minutes)} min</p>
+    </a>`).join('');
+
+  $('songs').innerHTML = d.top_tracks.slice(0, 10).map((t, i) => `
+    <li class="row">
+      <span class="w-6 text-right font-bold text-ink-3 tabular">${i + 1}</span>
+      <img src="${esc(art(t))}" alt="" loading="lazy" class="artwork w-11 h-11 rounded-[6px]">
+      <span class="flex-1 min-w-0"><span class="block font-medium truncate">${esc(t.track)}</span><span class="block text-[13px] text-ink-2 truncate">${esc(t.artist)}</span></span>
+      <span class="text-[13px] text-ink-3 tabular shrink-0">${number(t.plays)} plays</span>
+    </li>`).join('');
+
+  $('albums').innerHTML = d.top_albums.slice(0, 6).map((a) => `
+    <div>
+      <img src="${esc(art({ artwork: a.artwork, artist: a.artist, track: a.album }))}" alt="" loading="lazy" class="artwork w-full aspect-square">
+      <p class="mt-2 font-medium text-[14px] truncate">${esc(a.album)}</p>
+      <p class="text-[13px] text-ink-2 truncate">${esc(a.artist)}</p>
+    </div>`).join('') || '<p class="text-ink-2 text-[14px]">No album info yet.</p>';
+
+  const maxH = Math.max(1, ...d.by_hour);
+  const peak = d.by_hour.indexOf(Math.max(...d.by_hour));
+  $('clock').innerHTML = d.by_hour.map((c, h) => `<div class="flex-1 rounded-t-[3px] ${h === peak ? 'bg-accent' : 'bg-fill-2'}" style="height:${Math.max(3, (c / maxH) * 100)}%" title="${fmtHour(h)}: ${c} scrobbles"></div>`).join('');
+  $('clock').setAttribute('aria-label', `Most listening at ${fmtHour(peak)}`);
+  $('clock-note').textContent = `You listen most around ${fmtHour(peak)}.`;
+
+  const days = d.days || [];
+  const maxD = Math.max(1, ...days.map((x) => x.minutes));
+  $('days').innerHTML = days.slice(-120).map((x) => `<div class="flex-1 rounded-t-[2px] bg-accent/80" style="height:${Math.max(3, (x.minutes / maxD) * 100)}%" title="${esc(x.day)}: ${x.minutes} min"></div>`).join('');
+  $('days').setAttribute('aria-label', `${days.length} days with listening`);
+  const shown = days.slice(-120);
+  $('days-start').textContent = shown.length ? new Date(shown[0].day + 'T12:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
+  $('days-end').textContent = shown.length ? new Date(shown[shown.length - 1].day + 'T12:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
+}
+
+async function load(period) {
+  const d = await json('/api/replay?period=' + encodeURIComponent(period));
+  fillPeriods(d.periods || {}, period);
+  render(d);
+  history.replaceState(null, '', '?period=' + encodeURIComponent(period));
+}
+
+$('period').addEventListener('change', (e) => load(e.target.value));
+
+function loadImage(src) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+async function buildShareImage() {
+  const W = 1080, H = 1350;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  const grad = g.createLinearGradient(0, 0, W, H);
+  grad.addColorStop(0, '#FF5A2B'); grad.addColorStop(0.45, '#F33809'); grad.addColorStop(1, '#C42A04');
+  g.fillStyle = grad; g.fillRect(0, 0, W, H);
+  const font = (w, s) => `${w} ${s}px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", sans-serif`;
+  g.fillStyle = 'rgba(255,255,255,0.8)'; g.font = font(700, 40); g.fillText(data.label.toUpperCase(), 80, 140);
+  g.fillStyle = '#fff'; g.font = font(800, 200); g.fillText(number(data.minutes), 72, 340);
+  g.font = font(700, 54); g.fillText('minutes listened', 80, 420);
+
+  g.font = font(700, 44); g.fillText('Top Artists', 80, 540);
+  g.font = font(700, 40);
+  data.top_artists.slice(0, 5).forEach((a, i) => g.fillText(`${i + 1}  ${a.artist}`.slice(0, 32), 80, 610 + i * 62));
+  g.font = font(700, 44); g.fillText('Top Songs', 80, 960);
+  g.font = font(600, 36);
+  data.top_tracks.slice(0, 5).forEach((t, i) => g.fillText(`${i + 1}  ${t.track}`.slice(0, 38), 80, 1025 + i * 56));
+
+  const top = data.top_tracks[0];
+  if (top) {
+    const img = await loadImage(art(top));
+    let safe = false;
+    if (img) {
+      try {
+        const probe = document.createElement('canvas');
+        probe.width = probe.height = 2;
+        const pg = probe.getContext('2d');
+        pg.drawImage(img, 0, 0, 2, 2);
+        pg.getImageData(0, 0, 1, 1);
+        safe = true;
+      } catch (e) {
+        safe = false;
+      }
+    }
+    if (img && safe) {
+      try {
+        g.save();
+        const x = 690, y = 520, s = 310;
+        g.beginPath(); g.roundRect(x, y, s, s, 28); g.clip();
+        g.drawImage(img, x, y, s, s);
+        g.restore();
+      } catch (e) {}
+    }
+  }
+  g.fillStyle = 'rgba(255,255,255,0.75)'; g.font = font(600, 34); g.fillText('Nowheard', 80, H - 70);
+  return new Promise((resolve) => {
+    try { c.toBlob((b) => resolve(b), 'image/png'); } catch (e) { resolve(null); }
+  });
+}
+
+$('share-btn').addEventListener('click', async () => {
+  if (!data) return;
+  const blob = await buildShareImage();
+  if (!blob) { toast('Couldn’t create the image.', false); return; }
+  const file = new File([blob], `replay-${(data.period || 'nowheard').replace(/[^a-z0-9-]/gi, '')}.png`, { type: 'image/png' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: data.label }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = file.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast('Saved your Replay card');
+});
+
+load(new URLSearchParams(location.search).get('period') || '30d');
+</script>
+
+      </div>
+    </main>
+  </div>
+
+  <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 material border-t border-sep" style="padding-bottom: env(safe-area-inset-bottom)" aria-label="Tabs">
+    <div class="flex h-[52px]">
+      
+      <a href="/demo/" class="tab-link" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.25"/><path d="M10 8.5v7l5.5-3.5z" fill="currentColor" stroke="none"/></svg>Listen Now</a>
+      
+      <a href="/demo/scrobbles" class="tab-link" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.25"/><path d="M12 7v5l3.2 2"/></svg>Scrobbles</a>
+      
+      <a href="/demo/replay" class="tab-link" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.6l2.5 5.1 5.6.8-4 4 .9 5.6-5-2.7-5 2.7.9-5.6-4-4 5.6-.8z"/></svg>Replay</a>
+      
+      <a href="/demo/library" class="tab-link" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>Library</a>
+      
+      
+      <button type="button" class="tab-link" id="more-tab" aria-haspopup="dialog" aria-controls="more-sheet" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18" cy="12" r="1.3" fill="currentColor"/></svg>More</button>
+    </div>
+  </nav>
+
+  <div id="more-sheet" class="md:hidden fixed inset-0 z-50 hidden" role="dialog" aria-modal="true" aria-label="More">
+    <div class="absolute inset-0 bg-black/30" data-close></div>
+    <div class="absolute inset-x-2 sheet p-2 overflow-y-auto max-h-[80vh]" style="bottom: calc(8px + env(safe-area-inset-bottom))">
+      <div class="list !shadow-none">
+        
+        <a href="/demo/insights" class="row chevron [&>svg]:w-6 [&>svg]:h-6 [&>svg]:text-accent" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V11M10 20V5M15 20v-7M20 20V8"/></svg><span class="flex-1">Insights</span></a>
+        
+        <a href="/demo/blends" class="row chevron [&>svg]:w-6 [&>svg]:h-6 [&>svg]:text-accent" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h11M4 11h11M4 16h7"/><path d="M18 9v8.2"/><circle cx="16.3" cy="17.6" r="1.9"/><path d="M18 9l3-1"/></svg><span class="flex-1">Playlists &amp; Blends</span></a>
+        
+        <a href="/demo/pipeline" class="row chevron [&>svg]:w-6 [&>svg]:h-6 [&>svg]:text-accent" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M7.6 8l3.2 7.6M16.4 8l-3.2 7.6M8.5 6h7"/></svg><span class="flex-1">Connections</span></a>
+        
+        <a href="/demo/setup" class="row chevron [&>svg]:w-6 [&>svg]:h-6 [&>svg]:text-accent" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19L15 9M14 5l1 2 2 1-2 1-1 2-1-2-2-1 2-1zM19 12l.6 1.4L21 14l-1.4.6L19 16l-.6-1.4L17 14l1.4-.6z"/></svg><span class="flex-1">Setup Guide</span></a>
+        
+        <a href="/demo/settings" class="row chevron [&>svg]:w-6 [&>svg]:h-6 [&>svg]:text-accent" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span class="flex-1">Settings</span></a>
+        
+        <a href="/demo/logs" class="row chevron [&>svg]:w-6 [&>svg]:h-6 [&>svg]:text-accent" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M7.5 10l2.5 2-2.5 2M12.5 15h4"/></svg><span class="flex-1">Logs</span></a>
+        
+        <a href="/demo/account" class="row chevron [&>svg]:w-6 [&>svg]:h-6 [&>svg]:text-accent" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg><span class="flex-1">Account</span></a>
+        
+        <a href="/demo/logout" class="row chevron [&>svg]:w-6 [&>svg]:h-6 [&>svg]:text-accent" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a2 2 0 012 2v12a2 2 0 01-2 2h-4M10 16l-4-4 4-4M6 12h10"/></svg><span class="flex-1">Sign Out</span></a>
+        
+      </div>
+      <button type="button" data-close class="w-full mt-2 py-3 rounded-[14px] bg-fill text-[17px] font-semibold text-accent">Done</button>
+    </div>
+  </div>
+  
+
+  <div id="toast-host" class="fixed z-[60] left-1/2 -translate-x-1/2 bottom-20 md:bottom-8 flex flex-col items-center gap-2 pointer-events-none" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      const origFetch = window.fetch.bind(window);
+      const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+      const csrfToken = csrfMeta ? csrfMeta.getAttribute('content') : '';
+      window.fetch = (input, init = {}) => {
+        const method = (init.method || 'GET').toUpperCase();
+        if (csrfToken && method !== 'GET' && method !== 'HEAD') {
+          const headers = new Headers(init.headers || {});
+          if (!headers.has('X-CSRF-Token')) headers.set('X-CSRF-Token', csrfToken);
+          init = { ...init, headers };
+        }
+        return origFetch(input, init);
+      };
+
+      window.nhToast = (message, ok = true) => {
+        const host = document.getElementById('toast-host');
+        const el = document.createElement('div');
+        el.className = 'toast material px-4 py-2.5 text-[14px] font-medium flex items-center gap-2 transition-all duration-300 opacity-0 translate-y-2';
+        el.innerHTML = `<span class="w-2 h-2 rounded-full ${ok ? 'bg-green' : 'bg-red'}"></span>`;
+        el.appendChild(document.createTextNode(message));
+        host.appendChild(el);
+        requestAnimationFrame(() => el.classList.remove('opacity-0', 'translate-y-2'));
+        setTimeout(() => {
+          el.classList.add('opacity-0');
+          setTimeout(() => el.remove(), 300);
+        }, 3200);
+      };
+
+      const sheet = document.getElementById('more-sheet');
+      const moreTab = document.getElementById('more-tab');
+      if (sheet && moreTab) {
+        moreTab.addEventListener('click', () => sheet.classList.remove('hidden'));
+        sheet.querySelectorAll('[data-close]').forEach((el) => el.addEventListener('click', () => sheet.classList.add('hidden')));
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') sheet.classList.add('hidden'); });
+      }
+    })();
+  </script>
+</body>
+</html>

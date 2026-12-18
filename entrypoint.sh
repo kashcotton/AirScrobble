@@ -16,4 +16,5 @@ pactl load-module module-null-sink sink_name=virtual_output sink_properties=devi
 pactl set-default-sink virtual_output 2>/dev/null || true
 
 export AIRSCROBBLE_START_WORKERS=1
-exec gunicorn --workers 1 --threads 4 --bind 0.0.0.0:5000 --timeout 120 --access-logfile - app:app
+export MALLOC_ARENA_MAX="${MALLOC_ARENA_MAX:-2}"
+exec gunicorn --workers 1 --worker-class gthread --threads "${GUNICORN_THREADS:-8}" --bind 0.0.0.0:5000 --timeout 120 --access-logfile - app:app

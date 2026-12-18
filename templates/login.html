@@ -1,33 +1,43 @@
 {% extends "base.html" %}
-{% block title %}Sign in — AirScrobble{% endblock %}
+{% block title %}{% if first_run %}Welcome{% else %}Sign In{% endif %} — {{ app_name }}{% endblock %}
 
-{% block content %}
-<div class="min-h-[calc(100vh-8rem)] flex items-center justify-center">
-  <div class="w-full max-w-sm panel p-8">
-    <div class="flex items-center gap-3 mb-7">
-      <img src="{{ url_for('static', filename='logo.svg') }}" alt="AirScrobble" class="w-10 h-10 rounded-[10px]">
-      <div>
-        <h1 class="text-lg font-semibold tracking-[-0.02em]">AirScrobble</h1>
-        <p class="text-xs text-[#A1A1A6]">Sign in to your server</p>
-      </div>
+{% block bare %}
+<div class="min-h-screen flex items-center justify-center px-5 py-12">
+  <div class="w-full max-w-[380px]">
+    <div class="flex flex-col items-center text-center mb-8">
+      <img src="{{ url_for('static', filename='logo.svg') }}" alt="" aria-hidden="true" class="w-16 h-16 object-contain mb-5">
+      {% if first_run %}
+      <h1 class="large-title">Welcome to {{ app_name }}</h1>
+      <p class="subhead mt-2">Create the account you'll use to sign in. You'll connect your music next.</p>
+      {% else %}
+      <h1 class="large-title">Sign In</h1>
+      <p class="subhead mt-2">Your listening, scrobbled everywhere.</p>
+      {% endif %}
     </div>
 
     {% if error %}
-    <div class="mb-5 px-3.5 py-2.5 rounded-xl bg-red-500/10 border border-red-500/25 text-red-300 text-[13px] font-medium">
-      {{ error }}
-    </div>
+    <div class="mb-4 px-4 py-3 rounded-[12px] bg-red/10 text-red text-[14px] font-medium" role="alert">{{ error }}</div>
     {% endif %}
 
-    <form method="POST" class="space-y-4">
-      <div>
-        <label for="username" class="block text-xs font-medium text-[#A1A1A6] mb-1.5">Username</label>
-        <input id="username" type="text" name="username" required autofocus autocomplete="username" class="field">
+    <form method="POST" class="space-y-5">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="list">
+        <label class="row">
+          <span class="w-24 shrink-0 text-[15px]">Username</span>
+          <input id="username" type="text" name="username" required autofocus autocomplete="username" autocapitalize="none" spellcheck="false" class="flex-1 min-w-0 bg-transparent outline-none text-[15px] placeholder:text-ink-3" placeholder="{% if first_run %}Choose a username{% else %}Required{% endif %}">
+        </label>
+        <label class="row">
+          <span class="w-24 shrink-0 text-[15px]">Password</span>
+          <input id="password" type="password" name="password" required minlength="{% if first_run %}8{% else %}1{% endif %}" autocomplete="{% if first_run %}new-password{% else %}current-password{% endif %}" class="flex-1 min-w-0 bg-transparent outline-none text-[15px] placeholder:text-ink-3" placeholder="{% if first_run %}At least 8 characters{% else %}Required{% endif %}">
+        </label>
+        {% if first_run %}
+        <label class="row">
+          <span class="w-24 shrink-0 text-[15px]">Confirm</span>
+          <input id="confirm" type="password" name="confirm" required minlength="8" autocomplete="new-password" class="flex-1 min-w-0 bg-transparent outline-none text-[15px] placeholder:text-ink-3" placeholder="Repeat password">
+        </label>
+        {% endif %}
       </div>
-      <div>
-        <label for="password" class="block text-xs font-medium text-[#A1A1A6] mb-1.5">Password</label>
-        <input id="password" type="password" name="password" required autocomplete="current-password" class="field">
-      </div>
-      <button type="submit" class="btn-accent w-full mt-2">Sign in</button>
+      <button type="submit" class="btn-accent w-full !min-h-[50px] !text-[17px] !rounded-[14px]">{% if first_run %}Create Account{% else %}Sign In{% endif %}</button>
     </form>
   </div>
 </div>

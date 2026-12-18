@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% block title %}Pipeline — AirScrobble{% endblock %}
+{% block title %}Connections — {{ app_name }}{% endblock %}
 {% block content %}
 <div class="space-y-8">
   <div class="flex flex-wrap items-end justify-between gap-4">
     <div>
-      <h1 class="text-2xl font-semibold tracking-[-0.025em] text-[#F5F5F7]">Multi-Scrobble Pipeline</h1>
-      <p class="text-sm text-[#A1A1A6] mt-1">Route plays from any media server or streaming app through metadata transformers to every scrobble destination.</p>
+      <h1 class="large-title">Connections</h1>
+      <p class="text-sm text-ink-2 mt-1">Where your music comes from, where it gets sent, and how it gets cleaned up on the way.</p>
     </div>
     <button onclick="loadOverview()" class="btn-secondary text-xs">Refresh</button>
   </div>
@@ -14,16 +14,16 @@
 
   <section class="space-y-3">
     <div class="flex items-center justify-between">
-      <h2 class="text-sm font-semibold text-[#F5F5F7]">Sources</h2>
-      <span class="text-xs text-[#8E8E93]">Inbound polling &amp; webhooks</span>
+      <h2 class="text-sm font-semibold text-ink">Sources</h2>
+      <span class="text-xs text-ink-3">Inbound polling &amp; webhooks</span>
     </div>
     <div id="sourcesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
   </section>
 
   <section class="space-y-3">
     <div class="flex items-center justify-between">
-      <h2 class="text-sm font-semibold text-[#F5F5F7]">Clients</h2>
-      <span class="text-xs text-[#8E8E93]">Simultaneous fan-out destinations</span>
+      <h2 class="text-sm font-semibold text-ink">Clients</h2>
+      <span class="text-xs text-ink-3">Simultaneous fan-out destinations</span>
     </div>
     <div id="clientsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
   </section>
@@ -32,18 +32,18 @@
   <section class="surface p-6 space-y-5">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h2 class="text-base font-semibold text-[#F5F5F7]">Media Servers &amp; Clients</h2>
-        <p class="text-xs text-[#A1A1A6] mt-0.5">Connect Plex, Jellyfin, Navidrome / Subsonic, and Maloja. All tokens are encrypted with AES-256-GCM.</p>
+        <h2 class="text-base font-semibold text-ink">Media Servers &amp; Clients</h2>
+        <p class="text-xs text-ink-2 mt-0.5">Connect Plex, Jellyfin, Navidrome / Subsonic, and Maloja. All tokens are encrypted with AES-256-GCM.</p>
       </div>
       <button onclick="saveIntegrations()" class="btn-primary text-xs">Save Connections</button>
     </div>
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-      <div class="rounded-xl bg-black/40 border border-white/[0.08] p-4 space-y-3">
+      <div class="rounded-xl bg-fill border border-sep/[0.08] p-4 space-y-3">
         <div class="flex items-center justify-between">
-          <span class="text-sm font-semibold text-[#F5F5F7]">Plex Media Server</span>
-          <label class="flex items-center gap-2 text-xs text-[#A1A1A6] cursor-pointer">
-            <input id="plexEnabled" type="checkbox" class="accent-[#F33809]">
+          <span class="text-sm font-semibold text-ink">Plex Media Server</span>
+          <label class="flex items-center gap-2 text-xs text-ink-2 cursor-pointer">
+            <input id="plexEnabled" type="checkbox" class="accent-accent">
             Poll enabled
           </label>
         </div>
@@ -55,11 +55,11 @@
         </div>
       </div>
 
-      <div class="rounded-xl bg-black/40 border border-white/[0.08] p-4 space-y-3">
+      <div class="rounded-xl bg-fill border border-sep/[0.08] p-4 space-y-3">
         <div class="flex items-center justify-between">
-          <span class="text-sm font-semibold text-[#F5F5F7]">Jellyfin</span>
-          <label class="flex items-center gap-2 text-xs text-[#A1A1A6] cursor-pointer">
-            <input id="jellyfinEnabled" type="checkbox" class="accent-[#F33809]">
+          <span class="text-sm font-semibold text-ink">Jellyfin</span>
+          <label class="flex items-center gap-2 text-xs text-ink-2 cursor-pointer">
+            <input id="jellyfinEnabled" type="checkbox" class="accent-accent">
             Poll enabled
           </label>
         </div>
@@ -71,11 +71,11 @@
         </div>
       </div>
 
-      <div class="rounded-xl bg-black/40 border border-white/[0.08] p-4 space-y-3">
+      <div class="rounded-xl bg-fill border border-sep/[0.08] p-4 space-y-3">
         <div class="flex items-center justify-between">
-          <span class="text-sm font-semibold text-[#F5F5F7]">Navidrome / Subsonic</span>
-          <label class="flex items-center gap-2 text-xs text-[#A1A1A6] cursor-pointer">
-            <input id="subsonicEnabled" type="checkbox" class="accent-[#F33809]">
+          <span class="text-sm font-semibold text-ink">Navidrome / Subsonic</span>
+          <label class="flex items-center gap-2 text-xs text-ink-2 cursor-pointer">
+            <input id="subsonicEnabled" type="checkbox" class="accent-accent">
             Poll enabled
           </label>
         </div>
@@ -87,11 +87,11 @@
         </div>
       </div>
 
-      <div class="rounded-xl bg-black/40 border border-white/[0.08] p-4 space-y-3">
+      <div class="rounded-xl bg-fill border border-sep/[0.08] p-4 space-y-3">
         <div class="flex items-center justify-between">
-          <span class="text-sm font-semibold text-[#F5F5F7]">Maloja (Outbound Client)</span>
-          <label class="flex items-center gap-2 text-xs text-[#A1A1A6] cursor-pointer">
-            <input id="malojaEnabled" type="checkbox" class="accent-[#F33809]">
+          <span class="text-sm font-semibold text-ink">Maloja (Outbound Client)</span>
+          <label class="flex items-center gap-2 text-xs text-ink-2 cursor-pointer">
+            <input id="malojaEnabled" type="checkbox" class="accent-accent">
             Scrobble enabled
           </label>
         </div>
@@ -100,33 +100,44 @@
           <input id="malojaKey" type="password" class="field text-xs" placeholder="API Key (leave blank to keep)">
           <button type="button" onclick="testService('maloja')" class="btn-secondary text-xs shrink-0">Test</button>
         </div>
-        <p class="text-[11px] text-[#8E8E93]">Receives scrobbles from Apple Music, Plex, Jellyfin, Navidrome, and WebScrobbler.</p>
+        <p class="text-[11px] text-ink-3">Receives scrobbles from Apple Music, Plex, Jellyfin, Navidrome, and WebScrobbler.</p>
       </div>
     </div>
 
-    <div class="pt-3 border-t border-white/[0.08] space-y-2.5">
-      <div class="text-xs font-medium text-[#A1A1A6]">Webhook Endpoints (authenticated via your encrypted webhook token)</div>
+    <div class="pt-3 border-t border-sep/[0.08] space-y-2.5">
+      <div class="text-xs font-medium text-ink-2">Webhook Endpoints (authenticated via your encrypted webhook token)</div>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
-        <div class="flex items-center justify-between gap-2 rounded-lg bg-black/50 border border-white/[0.07] px-3 py-2">
-          <span class="text-[#A1A1A6] shrink-0">WebScrobbler</span>
-          <code id="whWebscrobbler" class="text-[#F5F5F7] truncate font-mono text-[11px]"></code>
-          <button type="button" onclick="copyText('whWebscrobbler')" class="text-[#F33809] font-medium shrink-0">Copy</button>
+        <div class="flex items-center justify-between gap-2 rounded-lg bg-fill border border-sep/[0.07] px-3 py-2">
+          <span class="text-ink-2 shrink-0">WebScrobbler</span>
+          <code id="whWebscrobbler" class="text-ink truncate font-mono text-[11px]"></code>
+          <button type="button" onclick="copyText('whWebscrobbler')" class="text-accent font-medium shrink-0">Copy</button>
         </div>
-        <div class="flex items-center justify-between gap-2 rounded-lg bg-black/50 border border-white/[0.07] px-3 py-2">
-          <span class="text-[#A1A1A6] shrink-0">Plex Webhook</span>
-          <code id="whPlex" class="text-[#F5F5F7] truncate font-mono text-[11px]"></code>
-          <button type="button" onclick="copyText('whPlex')" class="text-[#F33809] font-medium shrink-0">Copy</button>
+        <div class="flex items-center justify-between gap-2 rounded-lg bg-fill border border-sep/[0.07] px-3 py-2">
+          <span class="text-ink-2 shrink-0">Plex Webhook</span>
+          <code id="whPlex" class="text-ink truncate font-mono text-[11px]"></code>
+          <button type="button" onclick="copyText('whPlex')" class="text-accent font-medium shrink-0">Copy</button>
         </div>
-        <div class="flex items-center justify-between gap-2 rounded-lg bg-black/50 border border-white/[0.07] px-3 py-2">
-          <span class="text-[#A1A1A6] shrink-0">Jellyfin Webhook</span>
-          <code id="whJellyfin" class="text-[#F5F5F7] truncate font-mono text-[11px]"></code>
-          <button type="button" onclick="copyText('whJellyfin')" class="text-[#F33809] font-medium shrink-0">Copy</button>
+        <div class="flex items-center justify-between gap-2 rounded-lg bg-fill border border-sep/[0.07] px-3 py-2">
+          <span class="text-ink-2 shrink-0">Jellyfin Webhook</span>
+          <code id="whJellyfin" class="text-ink truncate font-mono text-[11px]"></code>
+          <button type="button" onclick="copyText('whJellyfin')" class="text-accent font-medium shrink-0">Copy</button>
         </div>
-        <div class="flex items-center justify-between gap-2 rounded-lg bg-black/50 border border-white/[0.07] px-3 py-2">
-          <span class="text-[#A1A1A6] shrink-0">Generic / iOS</span>
-          <code id="whGeneric" class="text-[#F5F5F7] truncate font-mono text-[11px]"></code>
-          <button type="button" onclick="copyText('whGeneric')" class="text-[#F33809] font-medium shrink-0">Copy</button>
+        <div class="flex items-center justify-between gap-2 rounded-lg bg-fill border border-sep/[0.07] px-3 py-2">
+          <span class="text-ink-2 shrink-0">Generic / iOS</span>
+          <code id="whGeneric" class="text-ink truncate font-mono text-[11px]"></code>
+          <button type="button" onclick="copyText('whGeneric')" class="text-accent font-medium shrink-0">Copy</button>
         </div>
+        <div class="flex items-center justify-between gap-2 rounded-lg bg-fill border border-sep/[0.07] px-3 py-2">
+          <span class="text-ink-2 shrink-0">ListenBrainz API URL</span>
+          <code id="whLbUrl" class="text-ink truncate font-mono text-[11px]"></code>
+          <button type="button" onclick="copyText('whLbUrl')" class="text-accent font-medium shrink-0">Copy</button>
+        </div>
+        <div class="flex items-center justify-between gap-2 rounded-lg bg-fill border border-sep/[0.07] px-3 py-2">
+          <span class="text-ink-2 shrink-0">ListenBrainz Token</span>
+          <code id="whLbToken" class="text-ink truncate font-mono text-[11px]"></code>
+          <button type="button" onclick="copyText('whLbToken')" class="text-accent font-medium shrink-0">Copy</button>
+        </div>
+        <p class="text-[11px] text-ink-3 leading-relaxed">Any app that can scrobble to a custom ListenBrainz server (Navidrome, Pano Scrobbler, Finale, Marvis, Rockbox, Strawberry, foobar2000, mpd scrobblers and more) can send plays here.</p>
       </div>
     </div>
   </section>
@@ -135,23 +146,26 @@
   <section class="surface p-6 space-y-5">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h2 class="text-base font-semibold text-[#F5F5F7]">Discord Rich Presence</h2>
-        <p class="text-xs text-[#A1A1A6] mt-0.5">Show native "Listening to AirScrobble" status on Discord with album artwork, live timestamps, and up to two custom link buttons.</p>
+        <h2 class="text-base font-semibold text-ink">Discord Status</h2>
+        <p class="text-xs text-ink-2 mt-0.5">Show native "Listening to {{ app_name }}" status on Discord with album artwork, live timestamps, and up to two custom link buttons.</p>
       </div>
       <div class="flex items-center gap-2">
-        <a href="/api/discord/companion.py" class="btn-secondary text-xs">Download Companion (.py)</a>
+        <button type="button" onclick="testDiscordRpc()" class="btn-tinted text-xs">Send a Test</button>
+        <a href="/api/discord/companion.py" class="btn-secondary text-xs">Download Helper</a>
         {% if current_user and current_user.role == 'admin' %}
         <button onclick="saveDiscordRpc()" class="btn-primary text-xs">Save Discord</button>
         {% endif %}
       </div>
     </div>
 
+    <div id="dcTestResult" class="hidden text-sm rounded-xl bg-fill p-4"></div>
+
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-      <div class="rounded-xl bg-black/40 border border-white/[0.08] p-4 space-y-3">
+      <div class="rounded-xl bg-fill border border-sep/[0.08] p-4 space-y-3">
         <div class="flex items-center justify-between">
-          <span class="text-sm font-semibold text-[#F5F5F7]">Connection</span>
-          <label class="flex items-center gap-2 text-xs text-[#A1A1A6] cursor-pointer">
-            <input id="dcEnabled" type="checkbox" class="accent-[#F33809]" {% if not (current_user and current_user.role == 'admin') %}disabled{% endif %}>
+          <span class="text-sm font-semibold text-ink">Connection</span>
+          <label class="flex items-center gap-2 text-xs text-ink-2 cursor-pointer">
+            <input id="dcEnabled" type="checkbox" class="accent-accent" {% if not (current_user and current_user.role == 'admin') %}disabled{% endif %}>
             Enabled
           </label>
         </div>
@@ -159,21 +173,21 @@
         <select id="dcDisplayMode" class="field text-xs" {% if not (current_user and current_user.role == 'admin') %}disabled{% endif %}>
           <option value="artist">Status header: Listening to Artist</option>
           <option value="song">Status header: Listening to Song</option>
-          <option value="app">Status header: Listening to AirScrobble</option>
+          <option value="app">Status header: Listening to {{ app_name }}</option>
         </select>
-        <p class="text-[11px] text-[#8E8E93] leading-relaxed">
-          Create an app named <span class="text-[#A1A1A6]">AirScrobble</span> at <a href="https://discord.com/developers/applications" target="_blank" rel="noopener" class="text-[#F5F5F7] underline">discord.com/developers/applications</a> and paste its Application ID here. Run <code class="text-[#A1A1A6]">python3 airscrobble-rpc.py</code> on your Mac/PC (zero packages required) or mount your local Discord IPC socket.
+        <p class="text-[11px] text-ink-3 leading-relaxed">
+          Create an app named <span class="text-ink-2">{{ app_name }}</span> at <a href="https://discord.com/developers/applications" target="_blank" rel="noopener" class="text-ink underline">discord.com/developers/applications</a> and paste its Application ID here. Run <code class="text-ink-2">python3 nowheard-discord.py</code> on your Mac/PC (zero packages required) or mount your local Discord IPC socket.
         </p>
       </div>
 
-      <div class="rounded-xl bg-black/40 border border-white/[0.08] p-4 space-y-3">
+      <div class="rounded-xl bg-fill border border-sep/[0.08] p-4 space-y-3">
         <div class="flex items-center justify-between">
-          <span class="text-sm font-semibold text-[#F5F5F7]">Custom Buttons</span>
-          <span class="text-[11px] text-[#8E8E93]">Max 2 buttons</span>
+          <span class="text-sm font-semibold text-ink">Custom Buttons</span>
+          <span class="text-[11px] text-ink-3">Max 2 buttons</span>
         </div>
         <div class="space-y-2">
-          <label class="flex items-center gap-2 text-xs text-[#A1A1A6] cursor-pointer">
-            <input id="dcBtn1Enabled" type="checkbox" class="accent-[#F33809]" {% if not (current_user and current_user.role == 'admin') %}disabled{% endif %}>
+          <label class="flex items-center gap-2 text-xs text-ink-2 cursor-pointer">
+            <input id="dcBtn1Enabled" type="checkbox" class="accent-accent" {% if not (current_user and current_user.role == 'admin') %}disabled{% endif %}>
             Button 1: Song link
           </label>
           <div class="grid grid-cols-2 gap-2">
@@ -189,14 +203,14 @@
             </select>
           </div>
         </div>
-        <div class="space-y-2 pt-2 border-t border-white/[0.06]">
-          <label class="flex items-center gap-2 text-xs text-[#A1A1A6] cursor-pointer">
-            <input id="dcBtn2Enabled" type="checkbox" class="accent-[#F33809]" {% if not (current_user and current_user.role == 'admin') %}disabled{% endif %}>
+        <div class="space-y-2 pt-2 border-t border-sep/[0.06]">
+          <label class="flex items-center gap-2 text-xs text-ink-2 cursor-pointer">
+            <input id="dcBtn2Enabled" type="checkbox" class="accent-accent" {% if not (current_user and current_user.role == 'admin') %}disabled{% endif %}>
             Button 2: Custom / GitHub link
           </label>
           <div class="grid grid-cols-2 gap-2">
-            <input id="dcBtn2Label" type="text" maxlength="32" class="field text-xs" placeholder="AirScrobble on GitHub" {% if not (current_user and current_user.role == 'admin') %}disabled{% endif %}>
-            <input id="dcBtn2Url" type="url" class="field text-xs" placeholder="https://github.com/kashcotton/AirScrobble" {% if not (current_user and current_user.role == 'admin') %}disabled{% endif %}>
+            <input id="dcBtn2Label" type="text" maxlength="32" class="field text-xs" placeholder="Nowheard on GitHub" {% if not (current_user and current_user.role == 'admin') %}disabled{% endif %}>
+            <input id="dcBtn2Url" type="url" class="field text-xs" placeholder="https://github.com/kashcotton/Nowheard" {% if not (current_user and current_user.role == 'admin') %}disabled{% endif %}>
           </div>
         </div>
       </div>
@@ -205,27 +219,27 @@
 
   <section class="surface p-6 space-y-5">
     <div>
-      <h2 class="text-base font-semibold text-[#F5F5F7]">Metadata Transformers</h2>
-      <p class="text-xs text-[#A1A1A6] mt-0.5">Clean messy track titles, artist names, and albums before scrobbling.</p>
+      <h2 class="text-base font-semibold text-ink">Metadata Transformers</h2>
+      <p class="text-xs text-ink-2 mt-0.5">Clean messy track titles, artist names, and albums before scrobbling.</p>
     </div>
 
-    <div class="flex flex-wrap gap-5 text-xs text-[#F5F5F7]">
+    <div class="flex flex-wrap gap-5 text-xs text-ink">
       <label class="flex items-center gap-2 cursor-pointer">
-        <input id="tfVideo" type="checkbox" class="accent-[#F33809]" onchange="savePresets()" {% if not (current_user and current_user.role == 'admin') %}disabled{% endif %}>
-        Strip YouTube / video tags <span class="text-[#8E8E93]">(Official Video, Audio, HD)</span>
+        <input id="tfVideo" type="checkbox" class="accent-accent" onchange="savePresets()" {% if not (current_user and current_user.role == 'admin') %}disabled{% endif %}>
+        Strip YouTube / video tags <span class="text-ink-3">(Official Video, Audio, HD)</span>
       </label>
       <label class="flex items-center gap-2 cursor-pointer">
-        <input id="tfRemaster" type="checkbox" class="accent-[#F33809]" onchange="savePresets()" {% if not (current_user and current_user.role == 'admin') %}disabled{% endif %}>
+        <input id="tfRemaster" type="checkbox" class="accent-accent" onchange="savePresets()" {% if not (current_user and current_user.role == 'admin') %}disabled{% endif %}>
         Strip Remaster &amp; Deluxe tags
       </label>
       <label class="flex items-center gap-2 cursor-pointer">
-        <input id="tfFeat" type="checkbox" class="accent-[#F33809]" onchange="savePresets()" {% if not (current_user and current_user.role == 'admin') %}disabled{% endif %}>
-        Strip featuring credits <span class="text-[#8E8E93]">(feat. / ft.)</span>
+        <input id="tfFeat" type="checkbox" class="accent-accent" onchange="savePresets()" {% if not (current_user and current_user.role == 'admin') %}disabled{% endif %}>
+        Strip featuring credits <span class="text-ink-3">(feat. / ft.)</span>
       </label>
     </div>
 
     {% if current_user and current_user.role == 'admin' %}
-    <form id="addRuleForm" class="grid grid-cols-1 md:grid-cols-12 gap-2.5 pt-3 border-t border-white/[0.08]">
+    <form id="addRuleForm" class="grid grid-cols-1 md:grid-cols-12 gap-2.5 pt-3 border-t border-sep/[0.08]">
       <input id="ruleName" type="text" class="field text-xs md:col-span-3" placeholder="Rule name">
       <select id="ruleField" class="field text-xs md:col-span-2">
         <option value="track">Track</option>
@@ -239,46 +253,75 @@
     </form>
     {% endif %}
 
-    <div id="rulesList" class="divide-y divide-white/[0.06]"></div>
+    <div id="rulesList" class="divide-y divide-sep/[0.06]"></div>
 
-    <div class="pt-4 border-t border-white/[0.08] space-y-2.5">
-      <div class="text-xs font-medium text-[#A1A1A6]">Live Transformer Playground</div>
+    <div class="pt-4 border-t border-sep/[0.08] space-y-2.5">
+      <div class="text-xs font-medium text-ink-2">Live Transformer Playground</div>
       <div class="grid grid-cols-1 md:grid-cols-10 gap-2.5">
         <input id="testTrack" type="text" class="field text-xs md:col-span-4" value="Nights (2016 Remastered) (Official Audio)">
         <input id="testArtist" type="text" class="field text-xs md:col-span-3" value="Frank Ocean">
         <input id="testAlbum" type="text" class="field text-xs md:col-span-2" value="Blonde (Deluxe Edition)">
         <button type="button" onclick="runTransformTest()" class="btn-secondary text-xs md:col-span-1">Test</button>
       </div>
-      <div id="testResult" class="hidden rounded-lg bg-black/50 border border-white/[0.07] px-3.5 py-2.5 text-xs font-mono text-[#30D158]"></div>
+      <div id="testResult" class="hidden rounded-lg bg-fill border border-sep/[0.07] px-3.5 py-2.5 text-xs font-mono text-green"></div>
     </div>
   </section>
 
   <section class="surface p-6 space-y-4">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h2 class="text-base font-semibold text-[#F5F5F7]">Dead Letter Queue</h2>
-        <p class="text-xs text-[#A1A1A6] mt-0.5">Failed scrobble deliveries are preserved here and retried automatically with exponential backoff.</p>
+        <h2 class="text-base font-semibold text-ink">Dead Letter Queue</h2>
+        <p class="text-xs text-ink-2 mt-0.5">Failed scrobble deliveries are preserved here and retried automatically with exponential backoff.</p>
       </div>
       {% if current_user and current_user.role == 'admin' %}
       <div class="flex items-center gap-2">
         <button onclick="retryAllDlq()" class="btn-primary text-xs">Retry All</button>
-        <button onclick="clearDlq()" class="btn-secondary text-xs text-red-400">Clear</button>
+        <button onclick="clearDlq()" class="btn-secondary text-xs text-red">Clear</button>
       </div>
       {% endif %}
     </div>
-    <div id="dlqList" class="divide-y divide-white/[0.06]"></div>
+    <div id="dlqList" class="divide-y divide-sep/[0.06]"></div>
+  </section>
+
+  <section class="surface p-6 space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="text-base font-semibold text-ink">Recent Deliveries</h2>
+        <p class="text-xs text-ink-2 mt-0.5">Where your latest scrobbles were sent. Edit or resend them in Scrobbles.</p>
+      </div>
+      <div class="flex items-center gap-3"><span id="scrobbleTotal" class="text-xs text-ink-3"></span><a href="/scrobbles" class="btn-plain text-sm">See All</a></div>
+    </div>
+    <div id="nowPlayingList" class="space-y-2"></div>
+    <div id="scrobbleList" class="divide-y divide-sep/[0.06]"></div>
   </section>
 </div>
 
 <script>
 const isAdmin = {{ 'true' if current_user and current_user.role == 'admin' else 'false' }};
 
+async function testDiscordRpc() {
+  const box = document.getElementById('dcTestResult');
+  box.classList.remove('hidden');
+  box.textContent = 'Sending a test status…';
+  try {
+    const r = await fetch('/api/discord/test', { method: 'POST' });
+    const d = await r.json();
+    if (d.ok) {
+      box.innerHTML = '<span class="text-green font-semibold">Sent.</span> Check Discord' + (d.user ? ', ' + NH.esc(d.user) : '') + '.';
+    } else {
+      box.innerHTML = '<span class="text-red font-semibold">' + NH.esc(d.error || 'Discord didn’t respond.') + '</span>' + (d.hint ? '<br><span class="text-ink-2">' + NH.esc(d.hint) + '</span>' : '');
+    }
+  } catch {
+    box.textContent = 'Couldn’t reach the server.';
+  }
+}
+
 function showToast(msg, ok = true) {
   const el = document.getElementById('toast');
   el.textContent = msg;
   el.className = 'rounded-xl px-4 py-3 text-sm border ' + (ok
-    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-    : 'bg-red-500/10 border-red-500/30 text-red-300');
+    ? 'bg-green/10 border-green/30 text-green'
+    : 'bg-red/10 border-red/30 text-red');
   setTimeout(() => el.classList.add('hidden'), 4500);
 }
 
@@ -300,7 +343,7 @@ async function loadOverview() {
   document.getElementById('sourcesGrid').innerHTML = d.sources.map(s => {
     const active = s.configured && s.enabled;
     const isErr = s.stat && s.stat.status === 'error';
-    const dot = isErr ? 'bg-red-500' : (active ? 'bg-[#30D158]' : 'bg-[#48484A]');
+    const dot = isErr ? 'bg-red' : (active ? 'bg-green' : 'bg-ink-3');
     const captured = (s.stat && s.stat.captured_count) || 0;
     const last = (s.stat && s.stat.last_event) || (active ? 'Listening' : 'Not configured');
     return `
@@ -308,14 +351,14 @@ async function loadOverview() {
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
             <span class="w-2 h-2 rounded-full ${dot} shrink-0"></span>
-            <span class="text-sm font-semibold text-[#F5F5F7] truncate">${esc(s.name)}</span>
+            <span class="text-sm font-semibold text-ink truncate">${esc(s.name)}</span>
           </div>
-          <span class="text-[10px] uppercase tracking-wider text-[#8E8E93] shrink-0">${esc(s.mode)}</span>
+          <span class="text-[10px] uppercase tracking-wider text-ink-3 shrink-0">${esc(s.mode)}</span>
         </div>
-        <div class="text-xs text-[#A1A1A6] truncate">${esc(last)}</div>
-        <div class="flex items-center justify-between text-[11px] text-[#8E8E93] pt-1 border-t border-white/[0.06]">
+        <div class="text-xs text-ink-2 truncate">${esc(last)}</div>
+        <div class="flex items-center justify-between text-[11px] text-ink-3 pt-1 border-t border-sep/[0.06]">
           <span>Captured</span>
-          <span class="font-mono text-[#F5F5F7]">${captured}</span>
+          <span class="font-mono text-ink">${captured}</span>
         </div>
       </div>`;
   }).join('');
@@ -323,7 +366,7 @@ async function loadOverview() {
   document.getElementById('clientsGrid').innerHTML = d.clients.map(c => {
     const active = c.configured && c.enabled;
     const isErr = c.stat && c.stat.status === 'error';
-    const dot = isErr ? 'bg-red-500' : (active ? 'bg-[#30D158]' : 'bg-[#48484A]');
+    const dot = isErr ? 'bg-red' : (active ? 'bg-green' : 'bg-ink-3');
     const delivered = (c.stat && c.stat.delivered_count) || 0;
     const failed = (c.stat && c.stat.failed_count) || 0;
     return `
@@ -331,14 +374,14 @@ async function loadOverview() {
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
             <span class="w-2 h-2 rounded-full ${dot} shrink-0"></span>
-            <span class="text-sm font-semibold text-[#F5F5F7] truncate">${esc(c.name)}</span>
+            <span class="text-sm font-semibold text-ink truncate">${esc(c.name)}</span>
           </div>
-          ${isAdmin ? `<input type="checkbox" class="accent-[#F33809] cursor-pointer" ${c.enabled ? 'checked' : ''} onchange="toggleClient('${c.id}', this.checked)">` : ''}
+          ${isAdmin ? `<input type="checkbox" class="accent-accent cursor-pointer" ${c.enabled ? 'checked' : ''} onchange="toggleClient('${c.id}', this.checked)">` : ''}
         </div>
-        <div class="text-xs text-[#A1A1A6] truncate">${esc((c.stat && c.stat.detail) || (c.configured ? (c.enabled ? 'Ready' : 'Disabled') : 'Not configured'))}</div>
-        <div class="flex items-center justify-between text-[11px] text-[#8E8E93] pt-1 border-t border-white/[0.06]">
-          <span>Delivered: <span class="font-mono text-[#F5F5F7]">${delivered}</span></span>
-          <span>Failed: <span class="font-mono ${failed ? 'text-red-400' : 'text-[#A1A1A6]'}">${failed}</span></span>
+        <div class="text-xs text-ink-2 truncate">${esc((c.stat && c.stat.detail) || (c.configured ? (c.enabled ? 'Ready' : 'Disabled') : 'Not configured'))}</div>
+        <div class="flex items-center justify-between text-[11px] text-ink-3 pt-1 border-t border-sep/[0.06]">
+          <span>Delivered: <span class="font-mono text-ink">${delivered}</span></span>
+          <span>Failed: <span class="font-mono ${failed ? 'text-red' : 'text-ink-2'}">${failed}</span></span>
         </div>
       </div>`;
   }).join('');
@@ -367,6 +410,8 @@ async function loadOverview() {
     document.getElementById('whPlex').textContent = d.webhooks.plex;
     document.getElementById('whJellyfin').textContent = d.webhooks.jellyfin;
     document.getElementById('whGeneric').textContent = d.webhooks.generic;
+    document.getElementById('whLbUrl').textContent = d.webhooks.listenbrainz_url || '';
+    document.getElementById('whLbToken').textContent = d.webhooks.listenbrainz_token || '';
   }
 
   if (d.discord) {
@@ -377,8 +422,8 @@ async function loadOverview() {
     document.getElementById('dcBtn1Label').value = d.discord.button1_label || 'Listen to Track';
     document.getElementById('dcBtn1Platform').value = d.discord.button1_platform || 'spotify';
     document.getElementById('dcBtn2Enabled').checked = !!d.discord.button2_enabled;
-    document.getElementById('dcBtn2Label').value = d.discord.button2_label || 'AirScrobble on GitHub';
-    document.getElementById('dcBtn2Url').value = d.discord.button2_url || 'https://github.com/kashcotton/AirScrobble';
+    document.getElementById('dcBtn2Label').value = d.discord.button2_label || 'Nowheard on GitHub';
+    document.getElementById('dcBtn2Url').value = d.discord.button2_url || 'https://github.com/kashcotton/Nowheard';
   }
 
   document.getElementById('tfVideo').checked = !!d.presets.tf_strip_video_tags;
@@ -387,42 +432,42 @@ async function loadOverview() {
 
   const rulesEl = document.getElementById('rulesList');
   if (!d.transformers.length) {
-    rulesEl.innerHTML = '<div class="py-3 text-xs text-[#8E8E93]">No custom regex rules yet.</div>';
+    rulesEl.innerHTML = '<div class="py-3 text-xs text-ink-3">No custom regex rules yet.</div>';
   } else {
     rulesEl.innerHTML = d.transformers.map(r => `
       <div class="py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
         <div class="space-y-0.5">
           <div class="flex items-center gap-2">
-            <span class="font-semibold text-[#F5F5F7]">${esc(r.name)}</span>
-            <span class="px-2 py-0.5 rounded-full bg-white/[0.06] text-[#A1A1A6] text-[10px] uppercase">${esc(r.field)}</span>
+            <span class="font-semibold text-ink">${esc(r.name)}</span>
+            <span class="px-2 py-0.5 rounded-full bg-fill text-ink-2 text-[10px] uppercase">${esc(r.field)}</span>
           </div>
-          <div class="font-mono text-[11px] text-[#A1A1A6]">/${esc(r.pattern)}/ &rarr; "${esc(r.replacement)}"</div>
+          <div class="font-mono text-[11px] text-ink-2">/${esc(r.pattern)}/ &rarr; "${esc(r.replacement)}"</div>
         </div>
         ${isAdmin ? `
         <div class="flex items-center gap-2">
-          <input type="checkbox" class="accent-[#F33809] cursor-pointer" ${r.enabled ? 'checked' : ''} onchange="toggleRule(${r.id}, this.checked)">
-          <button onclick="deleteRule(${r.id})" class="btn-secondary text-[11px] text-red-400">Delete</button>
+          <input type="checkbox" class="accent-accent cursor-pointer" ${r.enabled ? 'checked' : ''} onchange="toggleRule(${r.id}, this.checked)">
+          <button onclick="deleteRule(${r.id})" class="btn-secondary text-[11px] text-red">Delete</button>
         </div>` : ''}
       </div>`).join('');
   }
 
   const dlqEl = document.getElementById('dlqList');
   if (!d.dlq.length) {
-    dlqEl.innerHTML = '<div class="py-4 text-xs text-[#8E8E93]">Dead Letter Queue is empty. All deliveries are healthy.</div>';
+    dlqEl.innerHTML = '<div class="py-4 text-xs text-ink-3">Dead Letter Queue is empty. All deliveries are healthy.</div>';
   } else {
     dlqEl.innerHTML = d.dlq.map(item => `
       <div class="py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
         <div class="space-y-0.5 min-w-0">
           <div class="flex items-center gap-2">
-            <span class="px-2 py-0.5 rounded-full bg-red-500/15 text-red-300 text-[10px] uppercase font-medium">${esc(item.client)}</span>
-            <span class="font-semibold text-[#F5F5F7] truncate">${esc(item.track)} &mdash; ${esc(item.artist)}</span>
+            <span class="px-2 py-0.5 rounded-full bg-red/15 text-red text-[10px] uppercase font-medium">${esc(item.client)}</span>
+            <span class="font-semibold text-ink truncate">${esc(item.track)} &mdash; ${esc(item.artist)}</span>
           </div>
-          <div class="text-[11px] text-[#A1A1A6] truncate">${esc(item.error)} &middot; Attempts: ${item.attempts}</div>
+          <div class="text-[11px] text-ink-2 truncate">${esc(item.error)} &middot; Attempts: ${item.attempts}</div>
         </div>
         ${isAdmin ? `
         <div class="flex items-center gap-2 shrink-0">
           <button onclick="retryDlq(${item.id})" class="btn-secondary text-[11px]">Retry</button>
-          <button onclick="deleteDlq(${item.id})" class="btn-secondary text-[11px] text-red-400">Dismiss</button>
+          <button onclick="deleteDlq(${item.id})" class="btn-secondary text-[11px] text-red">Dismiss</button>
         </div>` : ''}
       </div>`).join('');
   }
@@ -490,7 +535,7 @@ async function saveDiscordRpc() {
     }),
   });
   const d = await res.json();
-  showToast(d.ok ? 'Discord Rich Presence settings saved.' : (d.error || 'Save failed.'), !!d.ok);
+  showToast(d.ok ? 'Discord settings saved.' : (d.error || 'Save failed.'), !!d.ok);
   loadOverview();
 }
 
@@ -591,6 +636,49 @@ async function clearDlq() {
   loadOverview();
 }
 
+const scrobbleBadge = {
+  scrobbled: 'text-green bg-green/10 border-green/30',
+  duplicate: 'text-ink-2 bg-fill border-sep/[0.08]',
+  queued: 'text-orange bg-orange/10 border-orange/30',
+  failed: 'text-red bg-red/10 border-red/30',
+};
+
+async function loadScrobbles() {
+  try {
+    const res = await fetch('/api/scrobbles?limit=15');
+    if (!res.ok) return;
+    const d = await res.json();
+    document.getElementById('scrobbleTotal').textContent = d.total + ' total';
+    document.getElementById('nowPlayingList').innerHTML = (d.active || []).map(p => {
+      const pct = p.duration ? Math.min(100, Math.round(p.listened / p.duration * 100)) : 0;
+      return `<div class="rounded-lg bg-fill border border-sep/[0.07] px-3 py-2 text-xs flex items-center justify-between gap-3">
+        <span class="truncate text-ink">${p.playing ? '▶' : '❚❚'} ${esc(p.track)} <span class="text-ink-3">— ${esc(p.artist)}</span></span>
+        <span class="shrink-0 text-ink-3">${esc(p.source)} · ${p.scrobbled ? 'scrobbled' : pct + '%'}</span>
+      </div>`;
+    }).join('');
+    const list = document.getElementById('scrobbleList');
+    if (!d.items.length) {
+      list.innerHTML = '<p class="text-xs text-ink-3 py-3">No scrobbles yet.</p>';
+      return;
+    }
+    list.innerHTML = d.items.map(it => {
+      const when = new Date(it.played_at * 1000).toLocaleString();
+      const badges = Object.entries(it.clients || {}).map(([c, st]) =>
+        `<span class="px-1.5 py-0.5 rounded border text-[10px] ${scrobbleBadge[st] || scrobbleBadge.duplicate}">${esc(c)}: ${esc(st)}</span>`
+      ).join(' ');
+      return `<div class="py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="min-w-0">
+          <div class="text-ink truncate">${esc(it.track)} <span class="text-ink-3">— ${esc(it.artist)}</span></div>
+          <div class="text-ink-3">${esc(when)} · ${esc(it.source)}</div>
+        </div>
+        <div class="flex flex-wrap gap-1">${badges || '<span class="text-ink-3">local only</span>'}</div>
+      </div>`;
+    }).join('');
+  } catch (e) {}
+}
+
 loadOverview();
+loadScrobbles();
+setInterval(() => { if (!document.hidden) loadScrobbles(); }, 15000);
 </script>
 {% endblock %}

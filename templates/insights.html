@@ -1,26 +1,26 @@
 {% extends "base.html" %}
-{% block title %}Insights &amp; Link Converter — AirScrobble{% endblock %}
+{% block title %}Insights &amp; Link Converter — {{ app_name }}{% endblock %}
 
 {% block content %}
 <div class="space-y-8">
   <section class="space-y-4">
     <div>
-      <h1 class="text-2xl font-bold tracking-[-0.03em]">Universal Link Converter</h1>
-      <p class="text-[13px] text-[#A1A1A6] mt-1">Paste any Spotify, Apple Music, YouTube Music, or SoundCloud track link to convert across every platform.</p>
+      <h1 class="large-title">Universal Link Converter</h1>
+      <p class="subhead mt-1">Paste any Spotify, Apple Music, YouTube Music, or SoundCloud track link to convert across every platform.</p>
     </div>
 
     <form id="convert-form" class="panel p-4 flex flex-col sm:flex-row gap-3">
       <input id="convert-url" type="url" placeholder="Paste Spotify, Apple Music, YouTube Music, or SoundCloud track URL" class="field flex-1" required>
       <button type="submit" id="convert-btn" class="btn-accent shrink-0">Convert Link</button>
     </form>
-    <p id="convert-err" class="text-[13px] font-medium text-red-400 hidden"></p>
+    <p id="convert-err" class="text-[13px] font-medium text-red hidden"></p>
 
     <div id="convert-result" class="hidden panel p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div class="flex items-center gap-4 min-w-0">
-        <img id="conv-art" src="" alt="" class="w-14 h-14 rounded-2xl bg-white/[0.06] border border-white/10 object-cover shrink-0">
+        <img id="conv-art" src="" alt="" class="w-14 h-14 rounded-2xl bg-fill border border-sep object-cover shrink-0">
         <div class="min-w-0">
           <p id="conv-track" class="text-[15px] font-semibold truncate"></p>
-          <p id="conv-artist" class="text-xs text-[#A1A1A6] truncate"></p>
+          <p id="conv-artist" class="text-xs text-ink-2 truncate"></p>
         </div>
       </div>
       <div class="flex flex-wrap items-center gap-2 shrink-0">
@@ -33,11 +33,11 @@
     </div>
   </section>
 
-  <section class="space-y-5 pt-4 border-t border-white/[0.08]">
+  <section class="space-y-5 pt-4 border-t border-sep/[0.08]">
     <div class="flex flex-wrap items-center justify-between gap-4">
       <div>
         <h2 class="text-lg font-semibold tracking-[-0.02em]">Listening Insights</h2>
-        <p class="text-[13px] text-[#A1A1A6] mt-0.5">Private local analytics computed from your own AirScrobble database.</p>
+        <p class="text-[13px] text-ink-2 mt-0.5">Private local analytics computed from your own {{ app_name }} database.</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <select id="range-select" class="field !w-auto text-xs py-1.5">
@@ -52,39 +52,39 @@
 
     <div class="panel p-5 grid grid-cols-2 sm:grid-cols-4 gap-4 tabular">
       <div>
-        <p class="text-xs text-[#A1A1A6]">Synced tracks</p>
+        <p class="text-xs text-ink-2">Synced tracks</p>
         <p id="m-synced" class="text-2xl font-semibold mt-0.5">0</p>
       </div>
       <div>
-        <p class="text-xs text-[#A1A1A6]">Active streak</p>
+        <p class="text-xs text-ink-2">Active streak</p>
         <p id="m-streak" class="text-2xl font-semibold mt-0.5">0d</p>
       </div>
       <div>
-        <p class="text-xs text-[#A1A1A6]">Match accuracy</p>
+        <p class="text-xs text-ink-2">Match accuracy</p>
         <p id="m-rate" class="text-2xl font-semibold mt-0.5">100%</p>
       </div>
       <div>
-        <p class="text-xs text-[#A1A1A6]">Last.fm scrobbles</p>
+        <p class="text-xs text-ink-2">Last.fm scrobbles</p>
         <p id="m-lfm" class="text-2xl font-semibold mt-0.5">0</p>
       </div>
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
       <div class="panel overflow-hidden">
-        <div class="px-5 py-3.5 border-b border-white/[0.08]">
+        <div class="px-5 py-3.5 border-b border-sep/[0.08]">
           <h3 class="text-sm font-semibold">Top Artists</h3>
         </div>
-        <div id="top-artists" class="divide-y divide-white/[0.06]">
-          <div class="px-5 py-8 text-center text-[13px] text-[#A1A1A6]">No listening data yet.</div>
+        <div id="top-artists" class="divide-y divide-sep/[0.06]">
+          <div class="px-5 py-8 text-center text-[13px] text-ink-2">No listening data yet.</div>
         </div>
       </div>
 
       <div class="panel overflow-hidden">
-        <div class="px-5 py-3.5 border-b border-white/[0.08]">
+        <div class="px-5 py-3.5 border-b border-sep/[0.08]">
           <h3 class="text-sm font-semibold">Top Tracks</h3>
         </div>
-        <div id="top-tracks" class="divide-y divide-white/[0.06]">
-          <div class="px-5 py-8 text-center text-[13px] text-[#A1A1A6]">No listening data yet.</div>
+        <div id="top-tracks" class="divide-y divide-sep/[0.06]">
+          <div class="px-5 py-8 text-center text-[13px] text-ink-2">No listening data yet.</div>
         </div>
       </div>
     </div>
@@ -165,13 +165,13 @@ async function loadInsights() {
     <div class="px-5 py-3 space-y-1.5">
       <div class="flex items-center justify-between text-[13px]">
         <span class="font-medium truncate">${escapeHtml(a.artist)}</span>
-        <span class="text-xs text-[#A1A1A6] tabular shrink-0">${a.plays}</span>
+        <span class="text-xs text-ink-2 tabular shrink-0">${a.plays}</span>
       </div>
-      <div class="h-1.5 bg-white/10 rounded-full overflow-hidden">
-        <div class="h-full bg-[#F33809] rounded-full" style="width: ${Math.max(6, Math.round((a.plays / maxArtist) * 100))}%"></div>
+      <div class="h-1.5 bg-fill-2 rounded-full overflow-hidden">
+        <div class="h-full bg-accent rounded-full" style="width: ${Math.max(6, Math.round((a.plays / maxArtist) * 100))}%"></div>
       </div>
     </div>
-  `).join('') : '<div class="px-5 py-8 text-center text-[13px] text-[#A1A1A6]">No listening data for this window yet.</div>';
+  `).join('') : '<div class="px-5 py-8 text-center text-[13px] text-ink-2">No listening data for this window yet.</div>';
 
   const tracks = d.top_tracks || [];
   const maxTrack = tracks.length ? tracks[0].plays : 1;
@@ -180,15 +180,15 @@ async function loadInsights() {
       <div class="flex items-center justify-between gap-3 text-[13px]">
         <div class="min-w-0">
           <p class="font-medium truncate">${escapeHtml(t.track)}</p>
-          <p class="text-xs text-[#A1A1A6] truncate">${escapeHtml(t.artist)}</p>
+          <p class="text-xs text-ink-2 truncate">${escapeHtml(t.artist)}</p>
         </div>
-        <span class="text-xs text-[#A1A1A6] tabular shrink-0">${t.plays}</span>
+        <span class="text-xs text-ink-2 tabular shrink-0">${t.plays}</span>
       </div>
-      <div class="h-1.5 bg-white/10 rounded-full overflow-hidden">
-        <div class="h-full bg-[#30D158] rounded-full" style="width: ${Math.max(6, Math.round((t.plays / maxTrack) * 100))}%"></div>
+      <div class="h-1.5 bg-fill-2 rounded-full overflow-hidden">
+        <div class="h-full bg-green rounded-full" style="width: ${Math.max(6, Math.round((t.plays / maxTrack) * 100))}%"></div>
       </div>
     </div>
-  `).join('') : '<div class="px-5 py-8 text-center text-[13px] text-[#A1A1A6]">No listening data for this window yet.</div>';
+  `).join('') : '<div class="px-5 py-8 text-center text-[13px] text-ink-2">No listening data for this window yet.</div>';
 }
 
 $('range-select').addEventListener('change', loadInsights);

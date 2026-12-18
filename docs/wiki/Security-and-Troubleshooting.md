@@ -2,7 +2,7 @@
 
 ## Security Architecture
 
-- **AES-256-GCM At-Rest Encryption:** Every sensitive secret stored in SQLite (`apple_private_key`, `apple_user_token`, `apple_dev_token`, `spotify_sp_dc`, `spotify_client_secret`, `lastfm_api_secret`, `lastfm_session_key`, `listenbrainz_token`, `webhook_token`, `badge_token`, `notify_webhook_url`, `plex_token`, `jellyfin_api_key`, `subsonic_password`, `maloja_api_key`) is encrypted with `enc:v1:` AES-256-GCM. Supply your own `AIRSCROBBLE_ENCRYPTION_KEY` environment variable or let AirScrobble auto-generate a `0600` 32-byte key in `data/.master.key`.
+- **AES-256-GCM At-Rest Encryption:** Every sensitive secret stored in SQLite (`apple_private_key`, `apple_user_token`, `apple_dev_token`, `spotify_sp_dc`, `spotify_client_secret`, `lastfm_api_secret`, `lastfm_session_key`, `listenbrainz_token`, `webhook_token`, `badge_token`, `notify_webhook_url`, `plex_token`, `jellyfin_api_key`, `subsonic_password`, `maloja_api_key`) is encrypted with `enc:v1:` AES-256-GCM. Supply your own `AIRSCROBBLE_ENCRYPTION_KEY` environment variable or let Nowheard auto-generate a `0600` 32-byte key in `data/.master.key`.
 - **Multi-User & Role-Based Access (`/account`):** Passwords are hashed with salted **scrypt** (`n=16384, r=8, p=1`) and verified in constant time. Admins can create users, assign `admin` or `user` roles, reset passwords, and delete accounts (with last-admin protection). Changing a password increments `session_version` and immediately signs out all other sessions.
 - **Session & HTTP Hardening:** `HttpOnly`, `SameSite=Lax` cookies, automatic `X-CSRF-Token` enforcement on mutating requests, sliding-window IP login rate limiting (5 attempts / 15 min), and strict headers (`X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, HSTS over HTTPS).
 
@@ -15,7 +15,7 @@
 ## Troubleshooting
 
 ### Spotify API returns `HTTP 429`
-Spotify frequently rate-limits `api.spotify.com/v1/search` for web-player tokens. AirScrobble automatically cools down API search for 15 minutes and resolves tracks via Songlink and Spotify Web UI search instead — no action needed.
+Spotify frequently rate-limits `api.spotify.com/v1/search` for web-player tokens. Nowheard automatically cools down API search for 15 minutes and resolves tracks through Deezer ISRC lookups and the Spotify web player search instead — no action needed.
 
 ### Last.fm returns `403 Forbidden` or `error 33`
 Last.fm requires an active **Last.fm Pro** subscription on the API key owner's account to call `user.getRecentTracks`. Switch your inbound source to **ListenBrainz / Koito** (100% free), **Plex**, **Jellyfin**, **Navidrome**, or **WebScrobbler**.

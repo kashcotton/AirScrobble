@@ -1,7 +1,7 @@
 services:
   airscrobble:
-    image: ghcr.io/kashcotton/airscrobble:latest
-    container_name: airscrobble
+    image: ghcr.io/kashcotton/nowheard:latest
+    container_name: nowheard
     restart: unless-stopped
     shm_size: "1gb"
     ports:
@@ -10,9 +10,6 @@ services:
       - browser_data:/app/browser_data
       - app_data:/app/data
     environment:
-      - DASHBOARD_USERNAME=admin
-      - DASHBOARD_PASSWORD=airscrobble
-      - FLASK_SECRET_KEY=change-me-to-something-random
       - PYTHONUNBUFFERED=1
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]

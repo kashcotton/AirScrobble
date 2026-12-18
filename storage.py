@@ -5,6 +5,7 @@ import os
 import secrets
 import sqlite3
 import tempfile
+import threading
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -71,6 +72,9 @@ ENV_MAP = {
     "tf_strip_remaster": "TF_STRIP_REMASTER",
     "tf_strip_feat": "TF_STRIP_FEAT",
     "tf_strip_video_tags": "TF_STRIP_VIDEO_TAGS",
+    "scrobble_percent": "SCROBBLE_PERCENT",
+    "scrobble_max_seconds": "SCROBBLE_MAX_SECONDS",
+    "now_playing_enabled": "NOW_PLAYING_ENABLED",
     "discord_rpc_enabled": "DISCORD_RPC_ENABLED",
     "discord_client_id": "DISCORD_CLIENT_ID",
     "discord_display_mode": "DISCORD_DISPLAY_MODE",
@@ -85,7 +89,7 @@ ENV_MAP = {
 DEFAULTS = {
     "source_mode": "apple_music",
     "apple_mode": "portal",
-    "apple_auth_server": "https://airscrobble.pages.dev",
+    "apple_auth_server": "https://nowheard.pages.dev",
     "lastfm_catchup": "1",
     "apple_to_lastfm": "0",
     "listenbrainz_url": "https://api.listenbrainz.org/1",
@@ -108,6 +112,9 @@ DEFAULTS = {
     "tf_strip_remaster": "0",
     "tf_strip_feat": "0",
     "tf_strip_video_tags": "1",
+    "scrobble_percent": "50",
+    "scrobble_max_seconds": "240",
+    "now_playing_enabled": "1",
     "discord_rpc_enabled": "0",
     "discord_client_id": "",
     "discord_display_mode": "artist",
@@ -115,28 +122,92 @@ DEFAULTS = {
     "discord_button1_label": "Listen to Track",
     "discord_button1_platform": "spotify",
     "discord_button2_enabled": "1",
-    "discord_button2_label": "AirScrobble on GitHub",
-    "discord_button2_url": "https://github.com/kashcotton/AirScrobble",
+    "discord_button2_label": "Nowheard on GitHub",
+    "discord_button2_url": "https://github.com/kashcotton/Nowheard",
 }
+
+
+_local = threading.local()
+_cfg_lock = threading.Lock()
+_cfg_cache: dict[str, Any] = {}
+_db_epoch = 0
+_write_gen = 0
+_status_lock = threading.Lock()
+_status: dict[str, Any] = {}
 
 
 def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def write_generation() -> int:
+    return _write_gen
+
+
+def reset_connections() -> None:
+    global _db_epoch
+    _db_epoch += 1
+    _invalidate_config()
+
+
+def _open_connection() -> sqlite3.Connection:
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(DB_PATH), timeout=15, check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA busy_timeout=15000")
+    conn.execute("PRAGMA synchronous=NORMAL")
+    conn.execute("PRAGMA temp_store=MEMORY")
+    conn.execute("PRAGMA cache_size=-1024")
+    return conn
+
+
+def _thread_connection() -> sqlite3.Connection:
+    key = (str(DB_PATH), _db_epoch)
+    conn = getattr(_local, "conn", None)
+    if conn is not None and getattr(_local, "key", None) == key:
+        return conn
+    if conn is not None:
+        try:
+            conn.close()
+        except Exception:
+            pass
+    conn = _open_connection()
+    _local.conn = conn
+    _local.key = key
+    _local.depth = 0
+    return conn
+
+
 @contextmanager
 def connect_db():
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(DB_PATH), timeout=10)
+    global _write_gen
+    conn = _thread_connection()
+    outer = getattr(_local, "depth", 0) == 0
+    _local.depth = getattr(_local, "depth", 0) + 1
+    before = conn.total_changes if outer else 0
     try:
-        conn.row_factory = sqlite3.Row
-        with conn:
-            yield conn
+        yield conn
+        if outer:
+            conn.commit()
+    except BaseException:
+        if outer:
+            conn.rollback()
+        raise
     finally:
-        conn.close()
+        _local.depth -= 1
+        if outer and conn.total_changes != before:
+            _write_gen += 1
+
+
+RENAMED_DEFAULTS = (
+    ("apple_auth_server", "https://airscrobble.pages.dev", "https://nowheard.pages.dev"),
+    ("discord_button2_url", "https://github.com/kashcotton/AirScrobble", "https://github.com/kashcotton/Nowheard"),
+    ("discord_button2_label", "AirScrobble on GitHub", "Nowheard on GitHub"),
+)
 
 
 def db_init() -> None:
+    reset_connections()
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     with connect_db() as conn:
         conn.execute("PRAGMA journal_mode=WAL")
@@ -180,10 +251,6 @@ def db_init() -> None:
                 conn.execute(ddl)
 
         conn.execute(
-            "INSERT OR IGNORE INTO status (id, state, updated) VALUES (1, 'idle', ?)",
-            (utc_now(),),
-        )
-        conn.execute(
             """
             CREATE TABLE IF NOT EXISTS queue (
                 id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -208,6 +275,8 @@ def db_init() -> None:
         q_cols = {row["name"] for row in conn.execute("PRAGMA table_info(queue)")}
         if "isrc" not in q_cols:
             conn.execute("ALTER TABLE queue ADD COLUMN isrc TEXT NOT NULL DEFAULT ''")
+        if "duration" not in q_cols:
+            conn.execute("ALTER TABLE queue ADD COLUMN duration INTEGER NOT NULL DEFAULT 0")
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS spotify_cache (
@@ -267,9 +336,35 @@ def db_init() -> None:
             )
             """
         )
+        sl_cols = {row["name"] for row in conn.execute("PRAGMA table_info(scrobble_log)")}
+        if "client" not in sl_cols:
+            conn.execute("ALTER TABLE scrobble_log ADD COLUMN client TEXT NOT NULL DEFAULT 'lastfm'")
+            conn.execute("UPDATE scrobble_log SET client = 'listenbrainz', status = 'scrobbled' WHERE status = 'lb_scrobbled'")
         conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_scrobble_norm ON scrobble_log(norm_key, scrobbled_at)"
         )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_scrobble_client ON scrobble_log(client, norm_key, scrobbled_at)"
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS plays (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                source      TEXT NOT NULL,
+                track       TEXT NOT NULL,
+                artist      TEXT NOT NULL,
+                album       TEXT NOT NULL DEFAULT '',
+                artwork     TEXT NOT NULL DEFAULT '',
+                norm_key    TEXT NOT NULL,
+                played_at   INTEGER NOT NULL,
+                duration    INTEGER NOT NULL DEFAULT 0,
+                clients     TEXT NOT NULL DEFAULT '{}',
+                created_at  TEXT NOT NULL
+            )
+            """
+        )
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_plays_time ON plays(played_at)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_plays_norm ON plays(norm_key, played_at)")
         conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_scrobble_dedupe ON scrobble_log(dedupe_key)"
         )
@@ -417,22 +512,44 @@ def db_init() -> None:
                 enc = security.encrypt_value(v, DB_PATH.parent)
                 conn.execute("UPDATE config SET value = ? WHERE key = ?", (enc, k))
 
+        for key, old, new in RENAMED_DEFAULTS:
+            conn.execute("UPDATE config SET value = ? WHERE key = ? AND value IN (?, ?)", (new, key, old, old + "/"))
+    _invalidate_config()
+
+
+def _invalidate_config() -> None:
+    with _cfg_lock:
+        _cfg_cache.clear()
+
+
+def _stored_config() -> tuple[dict[str, str], dict[str, str]]:
+    key = (str(DB_PATH), _db_epoch)
+    with _cfg_lock:
+        if _cfg_cache.get("key") == key:
+            return _cfg_cache["raw"], _cfg_cache["plain"]
+    with connect_db() as conn:
+        raw = {r["key"]: r["value"] for r in conn.execute("SELECT key, value FROM config")}
+    plain: dict[str, str] = {}
+    for k, v in raw.items():
+        if v and k in security.SENSITIVE_KEYS:
+            plain[k] = security.decrypt_value(v, DB_PATH.parent)
+        else:
+            plain[k] = v
+    with _cfg_lock:
+        _cfg_cache.update({"key": key, "raw": raw, "plain": plain})
+    return raw, plain
+
 
 def get_config(key: str, default: str = "") -> str:
-    with connect_db() as conn:
-        row = conn.execute(
-            "SELECT value FROM config WHERE key = ?", (key,)
-        ).fetchone()
-        if row and row["value"]:
-            raw = row["value"]
-            if key in security.SENSITIVE_KEYS:
-                return security.decrypt_value(raw, DB_PATH.parent)
-            return raw
+    _, plain = _stored_config()
+    val = plain.get(key, "")
+    if val:
+        return val
     env_key = ENV_MAP.get(key)
     if env_key:
-        val = os.getenv(env_key, "")
-        if val:
-            return val
+        env_val = os.getenv(env_key, "")
+        if env_val:
+            return env_val
     return default or DEFAULTS.get(key, "")
 
 
@@ -442,25 +559,22 @@ def set_config(key: str, value: str) -> None:
         if key in security.SENSITIVE_KEYS and value
         else value
     )
-    with connect_db() as conn:
-        conn.execute(
-            "INSERT INTO config (key, value) VALUES (?, ?) "
-            "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-            (key, stored),
-        )
+    try:
+        with connect_db() as conn:
+            conn.execute(
+                "INSERT INTO config (key, value) VALUES (?, ?) "
+                "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                (key, stored),
+            )
+    finally:
+        _invalidate_config()
 
 
 def get_all_config() -> dict[str, str]:
-    with connect_db() as conn:
-        stored = dict(conn.execute("SELECT key, value FROM config"))
+    _, plain = _stored_config()
     result: dict[str, str] = {}
     for key, env in ENV_MAP.items():
-        raw = stored.get(key)
-        if raw and key in security.SENSITIVE_KEYS:
-            val = security.decrypt_value(raw, DB_PATH.parent)
-        else:
-            val = raw or os.getenv(env) or DEFAULTS.get(key, "")
-        result[key] = val
+        result[key] = plain.get(key) or os.getenv(env) or DEFAULTS.get(key, "")
     return result
 
 
@@ -484,6 +598,10 @@ def has_lastfm_configured(cfg: dict[str, str]) -> bool:
     return bool(cfg.get("lastfm_username")) and bool(
         cfg.get("lastfm_api_key") or cfg.get("apple_auth_server")
     )
+
+
+def has_lastfm_scrobbler_configured(cfg: dict[str, str]) -> bool:
+    return bool(cfg.get("lastfm_api_key") and cfg.get("lastfm_api_secret") and cfg.get("lastfm_session_key"))
 
 
 def has_listenbrainz_configured(cfg: dict[str, str]) -> bool:
@@ -519,35 +637,45 @@ def db_set_status(
     target: int = 42,
     error: Optional[str] = None,
 ) -> None:
-    with connect_db() as conn:
-        conn.execute(
-            """
-            UPDATE status
-            SET state=?, source=?, track=?, artist=?, album=?, artwork=?,
-                spotify_uri=?, detail=?, elapsed=?, target=?, error=?, updated=?
-            WHERE id=1
-            """,
-            (
-                state,
-                source,
-                track,
-                artist,
-                album,
-                artwork,
-                spotify_uri,
-                detail,
-                elapsed,
-                target,
-                error,
-                utc_now(),
-            ),
-        )
+    snapshot = {
+        "id": 1,
+        "state": state,
+        "source": source,
+        "track": track,
+        "artist": artist,
+        "album": album,
+        "artwork": artwork,
+        "spotify_uri": spotify_uri,
+        "detail": detail,
+        "elapsed": elapsed,
+        "target": target,
+        "error": error,
+        "updated": utc_now(),
+    }
+    with _status_lock:
+        _status.clear()
+        _status.update(snapshot)
 
 
 def db_get_status() -> dict[str, Any]:
-    with connect_db() as conn:
-        row = conn.execute("SELECT * FROM status WHERE id = 1").fetchone()
-        return dict(row) if row else {"state": "unknown"}
+    with _status_lock:
+        if _status:
+            return dict(_status)
+    return {
+        "id": 1,
+        "state": "idle",
+        "source": None,
+        "track": None,
+        "artist": None,
+        "album": None,
+        "artwork": None,
+        "spotify_uri": None,
+        "detail": None,
+        "elapsed": 0,
+        "target": 42,
+        "error": None,
+        "updated": utc_now(),
+    }
 
 
 def set_token_health(service: str, ok: bool, message: str = "") -> None:
@@ -615,6 +743,8 @@ def enqueue_track(
     artwork: str = "",
     dedupe_key: str = "",
     isrc: str = "",
+    force: bool = False,
+    duration: int = 0,
 ) -> Optional[int]:
     track = track.strip()
     artist = artist.strip()
@@ -622,7 +752,7 @@ def enqueue_track(
         return None
     now = utc_now()
     with connect_db() as conn:
-        if dedupe_key:
+        if dedupe_key and not force:
             existing = conn.execute(
                 "SELECT id FROM queue WHERE dedupe_key = ? AND status IN ('pending', 'playing')",
                 (dedupe_key,),
@@ -631,10 +761,10 @@ def enqueue_track(
                 return None
         cur = conn.execute(
             """
-            INSERT INTO queue (source, track, artist, album, artwork, isrc, dedupe_key, status, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)
+            INSERT INTO queue (source, track, artist, album, artwork, isrc, duration, dedupe_key, status, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)
             """,
-            (source, track, artist, album.strip(), artwork.strip(), isrc.strip().upper(), dedupe_key, now, now),
+            (source, track, artist, album.strip(), artwork.strip(), isrc.strip().upper(), int(duration or 0), dedupe_key, now, now),
         )
         return int(cur.lastrowid)
 
@@ -717,6 +847,18 @@ def clear_pending_queue() -> int:
     with connect_db() as conn:
         cur = conn.execute("DELETE FROM queue WHERE status = 'pending'")
         return cur.rowcount
+
+
+def recently_enqueued(track: str, artist: str, window_seconds: int = 900) -> bool:
+    cutoff = datetime.fromtimestamp(
+        datetime.now(timezone.utc).timestamp() - window_seconds, tz=timezone.utc
+    ).isoformat()
+    with connect_db() as conn:
+        row = conn.execute(
+            "SELECT 1 FROM queue WHERE created_at >= ? AND LOWER(track) = LOWER(?) AND LOWER(artist) = LOWER(?) LIMIT 1",
+            (cutoff, track.strip(), artist.strip()),
+        ).fetchone()
+        return row is not None
 
 
 def has_pending_tracks() -> bool:
@@ -815,13 +957,13 @@ def delete_blend(blend_id: str) -> bool:
         return cur.rowcount > 0
 
 
-def has_scrobbled_dedupe_key(dedupe_key: str) -> bool:
+def has_scrobbled_dedupe_key(dedupe_key: str, client: str = "lastfm") -> bool:
     if not dedupe_key:
         return False
     with connect_db() as conn:
         row = conn.execute(
-            "SELECT 1 FROM scrobble_log WHERE dedupe_key = ? AND status IN ('scrobbled', 'duplicate') LIMIT 1",
-            (dedupe_key,),
+            "SELECT 1 FROM scrobble_log WHERE dedupe_key = ? AND client = ? AND status IN ('scrobbled', 'duplicate') LIMIT 1",
+            (dedupe_key, client),
         ).fetchone()
         return row is not None
 
@@ -838,6 +980,18 @@ def was_recently_scrobbled(norm_key: str, window_seconds: int = 900) -> bool:
         return row is not None
 
 
+def client_has_scrobble(client: str, norm_key: str, played_at: int, window_seconds: int = 90) -> bool:
+    if not norm_key:
+        return False
+    with connect_db() as conn:
+        row = conn.execute(
+            "SELECT 1 FROM scrobble_log WHERE client = ? AND norm_key = ? AND scrobbled_at BETWEEN ? AND ? "
+            "AND status IN ('scrobbled', 'duplicate') LIMIT 1",
+            (client, norm_key, int(played_at) - window_seconds, int(played_at) + window_seconds),
+        ).fetchone()
+        return row is not None
+
+
 def record_scrobble(
     dedupe_key: str,
     norm_key: str,
@@ -846,24 +1000,87 @@ def record_scrobble(
     status: str,
     detail: str = "",
     scrobbled_at: Optional[int] = None,
+    client: str = "lastfm",
 ) -> None:
     ts = scrobbled_at if scrobbled_at is not None else int(datetime.now(timezone.utc).timestamp())
     with connect_db() as conn:
         conn.execute(
             """
-            INSERT INTO scrobble_log (dedupe_key, norm_key, track, artist, status, detail, scrobbled_at, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO scrobble_log (dedupe_key, norm_key, track, artist, status, detail, scrobbled_at, created_at, client)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            (dedupe_key, norm_key, track, artist, status, detail, ts, utc_now()),
+            (dedupe_key, norm_key, track, artist, status, (detail or "")[:300], ts, utc_now(), client),
         )
 
 
-def scrobble_count() -> int:
+def scrobble_count(client: Optional[str] = "lastfm") -> int:
+    with connect_db() as conn:
+        if client:
+            row = conn.execute(
+                "SELECT COUNT(*) AS cnt FROM scrobble_log WHERE status = 'scrobbled' AND client = ?",
+                (client,),
+            ).fetchone()
+        else:
+            row = conn.execute("SELECT COUNT(*) AS cnt FROM scrobble_log WHERE status = 'scrobbled'").fetchone()
+        return int(row["cnt"]) if row else 0
+
+
+def play_exists(norm_key: str, played_at: int, window_seconds: int = 90) -> bool:
     with connect_db() as conn:
         row = conn.execute(
-            "SELECT COUNT(*) AS cnt FROM scrobble_log WHERE status = 'scrobbled'"
+            "SELECT 1 FROM plays WHERE norm_key = ? AND played_at BETWEEN ? AND ? LIMIT 1",
+            (norm_key, int(played_at) - window_seconds, int(played_at) + window_seconds),
         ).fetchone()
-        return int(row["cnt"]) if row else 0
+        return row is not None
+
+
+def record_play(
+    source: str,
+    track: str,
+    artist: str,
+    album: str,
+    artwork: str,
+    norm_key: str,
+    played_at: int,
+    duration: int = 0,
+) -> int:
+    with connect_db() as conn:
+        cur = conn.execute(
+            """
+            INSERT INTO plays (source, track, artist, album, artwork, norm_key, played_at, duration, clients, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, '{}', ?)
+            """,
+            (source, track, artist, album or "", artwork or "", norm_key, int(played_at), int(duration or 0), utc_now()),
+        )
+        return int(cur.lastrowid)
+
+
+def set_play_clients(play_id: int, clients: dict[str, str]) -> None:
+    with connect_db() as conn:
+        conn.execute("UPDATE plays SET clients = ? WHERE id = ?", (json.dumps(clients), int(play_id)))
+
+
+def list_plays(limit: int = 100, offset: int = 0) -> list[dict[str, Any]]:
+    with connect_db() as conn:
+        rows = conn.execute(
+            "SELECT * FROM plays ORDER BY played_at DESC, id DESC LIMIT ? OFFSET ?",
+            (int(limit), int(offset)),
+        ).fetchall()
+    out: list[dict[str, Any]] = []
+    for r in rows:
+        item = dict(r)
+        try:
+            item["clients"] = json.loads(item.get("clients") or "{}")
+        except ValueError:
+            item["clients"] = {}
+        out.append(item)
+    return out
+
+
+def plays_count() -> int:
+    with connect_db() as conn:
+        row = conn.execute("SELECT COUNT(*) AS c FROM plays").fetchone()
+    return int(row["c"] or 0)
 
 
 def upsert_playlist_sync(
@@ -1650,3 +1867,213 @@ def list_endpoint_stats() -> dict[str, dict[str, Any]]:
     with connect_db() as conn:
         rows = conn.execute("SELECT * FROM endpoint_stats").fetchall()
     return {f"{r['kind']}:{r['name']}": dict(r) for r in rows}
+
+
+def user_count() -> int:
+    with connect_db() as conn:
+        row = conn.execute("SELECT COUNT(*) AS c FROM users").fetchone()
+    return int(row["c"] or 0)
+
+
+def get_play(play_id: int) -> Optional[dict[str, Any]]:
+    with connect_db() as conn:
+        row = conn.execute("SELECT * FROM plays WHERE id = ?", (int(play_id),)).fetchone()
+    if not row:
+        return None
+    item = dict(row)
+    try:
+        item["clients"] = json.loads(item.get("clients") or "{}")
+    except ValueError:
+        item["clients"] = {}
+    return item
+
+
+def update_play(play_id: int, track: str, artist: str, album: str, played_at: int, norm_key: str) -> bool:
+    with connect_db() as conn:
+        cur = conn.execute(
+            "UPDATE plays SET track = ?, artist = ?, album = ?, played_at = ?, norm_key = ? WHERE id = ?",
+            (track, artist, album, int(played_at), norm_key, int(play_id)),
+        )
+        return cur.rowcount > 0
+
+
+def delete_play(play_id: int) -> bool:
+    with connect_db() as conn:
+        cur = conn.execute("DELETE FROM plays WHERE id = ?", (int(play_id),))
+        return cur.rowcount > 0
+
+
+def import_plays(rows: list[dict[str, Any]], window_seconds: int = 60) -> int:
+    added = 0
+    now = utc_now()
+    with connect_db() as conn:
+        for r in rows:
+            exists = conn.execute(
+                "SELECT 1 FROM plays WHERE norm_key = ? AND played_at BETWEEN ? AND ? LIMIT 1",
+                (r["norm_key"], int(r["played_at"]) - window_seconds, int(r["played_at"]) + window_seconds),
+            ).fetchone()
+            if exists:
+                continue
+            conn.execute(
+                """
+                INSERT INTO plays (source, track, artist, album, artwork, norm_key, played_at, duration, clients, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, '{}', ?)
+                """,
+                (
+                    r.get("source", "import"),
+                    r["track"],
+                    r["artist"],
+                    r.get("album", ""),
+                    r.get("artwork", ""),
+                    r["norm_key"],
+                    int(r["played_at"]),
+                    int(r.get("duration") or 0),
+                    now,
+                ),
+            )
+            added += 1
+    return added
+
+
+def search_plays(query: str = "", limit: int = 100, offset: int = 0) -> tuple[list[dict[str, Any]], int]:
+    where = ""
+    params: list[Any] = []
+    q = (query or "").strip()
+    if q:
+        where = "WHERE track LIKE ? OR artist LIKE ? OR album LIKE ?"
+        like = f"%{q}%"
+        params = [like, like, like]
+    with connect_db() as conn:
+        total = conn.execute(f"SELECT COUNT(*) AS c FROM plays {where}", params).fetchone()["c"]
+        rows = conn.execute(
+            f"SELECT * FROM plays {where} ORDER BY played_at DESC, id DESC LIMIT ? OFFSET ?",
+            params + [int(limit), int(offset)],
+        ).fetchall()
+    out: list[dict[str, Any]] = []
+    for r in rows:
+        item = dict(r)
+        try:
+            item["clients"] = json.loads(item.get("clients") or "{}")
+        except ValueError:
+            item["clients"] = {}
+        out.append(item)
+    return out, int(total or 0)
+
+
+ASSUMED_TRACK_SECONDS = 210
+
+
+def replay_periods() -> dict[str, Any]:
+    with connect_db() as conn:
+        rows = conn.execute(
+            "SELECT strftime('%Y-%m', played_at, 'unixepoch', 'localtime') AS ym, COUNT(*) AS c "
+            "FROM plays GROUP BY ym ORDER BY ym DESC"
+        ).fetchall()
+    months = [{"month": r["ym"], "plays": int(r["c"])} for r in rows if r["ym"]]
+    years = sorted({m["month"][:4] for m in months}, reverse=True)
+    return {"years": years, "months": months}
+
+
+def replay_stats(start_ts: int, end_ts: int, limit: int = 10) -> dict[str, Any]:
+    secs = f"CASE WHEN duration > 0 THEN duration ELSE {ASSUMED_TRACK_SECONDS} END"
+    rng = "played_at >= ? AND played_at < ?"
+    p = (int(start_ts), int(end_ts))
+    with connect_db() as conn:
+        head = conn.execute(
+            f"SELECT COUNT(*) AS plays, COALESCE(SUM({secs}), 0) AS secs, "
+            f"COUNT(DISTINCT LOWER(artist)) AS artists, COUNT(DISTINCT norm_key) AS tracks, "
+            f"MIN(played_at) AS first_ts, MAX(played_at) AS last_ts FROM plays WHERE {rng}",
+            p,
+        ).fetchone()
+        artists = conn.execute(
+            f"SELECT artist, COUNT(*) AS plays, SUM({secs}) AS secs, "
+            f"(SELECT artwork FROM plays p2 WHERE LOWER(p2.artist) = LOWER(plays.artist) AND p2.artwork != '' "
+            f"ORDER BY p2.played_at DESC LIMIT 1) AS artwork, "
+            f"(SELECT track FROM plays p3 WHERE LOWER(p3.artist) = LOWER(plays.artist) "
+            f"GROUP BY p3.norm_key ORDER BY COUNT(*) DESC LIMIT 1) AS top_track "
+            f"FROM plays WHERE {rng} GROUP BY LOWER(artist) ORDER BY secs DESC, plays DESC LIMIT ?",
+            p + (limit,),
+        ).fetchall()
+        tracks = conn.execute(
+            f"SELECT track, artist, COUNT(*) AS plays, SUM({secs}) AS secs, MAX(artwork) AS artwork "
+            f"FROM plays WHERE {rng} GROUP BY norm_key ORDER BY plays DESC, secs DESC LIMIT ?",
+            p + (limit,),
+        ).fetchall()
+        albums = conn.execute(
+            f"SELECT album, artist, COUNT(*) AS plays, SUM({secs}) AS secs, MAX(artwork) AS artwork "
+            f"FROM plays WHERE {rng} AND album != '' GROUP BY LOWER(album), LOWER(artist) "
+            f"ORDER BY secs DESC, plays DESC LIMIT ?",
+            p + (limit,),
+        ).fetchall()
+        hours = conn.execute(
+            f"SELECT CAST(strftime('%H', played_at, 'unixepoch', 'localtime') AS INTEGER) AS h, COUNT(*) AS c "
+            f"FROM plays WHERE {rng} GROUP BY h",
+            p,
+        ).fetchall()
+        days = conn.execute(
+            f"SELECT strftime('%Y-%m-%d', played_at, 'unixepoch', 'localtime') AS d, COUNT(*) AS c, SUM({secs}) AS secs "
+            f"FROM plays WHERE {rng} GROUP BY d ORDER BY d",
+            p,
+        ).fetchall()
+        sources_rows = conn.execute(
+            f"SELECT source, COUNT(*) AS c FROM plays WHERE {rng} GROUP BY source ORDER BY c DESC",
+            p,
+        ).fetchall()
+
+    by_hour = [0] * 24
+    for r in hours:
+        if r["h"] is not None:
+            by_hour[int(r["h"])] = int(r["c"])
+    day_list = [{"day": r["d"], "plays": int(r["c"]), "minutes": round((r["secs"] or 0) / 60)} for r in days]
+    streak = best = 0
+    prev = None
+    for d in day_list:
+        cur = datetime.strptime(d["day"], "%Y-%m-%d").date()
+        streak = streak + 1 if prev is not None and (cur - prev).days == 1 else 1
+        best = max(best, streak)
+        prev = cur
+    src_counts: dict[str, int] = {}
+    for r in sources_rows:
+        base = (r["source"] or "unknown").split(":")[0]
+        src_counts[base] = src_counts.get(base, 0) + int(r["c"])
+    return {
+        "plays": int(head["plays"] or 0),
+        "minutes": round((head["secs"] or 0) / 60),
+        "unique_artists": int(head["artists"] or 0),
+        "unique_tracks": int(head["tracks"] or 0),
+        "first_ts": head["first_ts"],
+        "last_ts": head["last_ts"],
+        "top_artists": [
+            {
+                "artist": r["artist"],
+                "plays": int(r["plays"]),
+                "minutes": round((r["secs"] or 0) / 60),
+                "artwork": r["artwork"] or "",
+                "track": r["top_track"] or "",
+            }
+            for r in artists
+        ],
+        "top_tracks": [
+            {"track": r["track"], "artist": r["artist"], "plays": int(r["plays"]), "minutes": round((r["secs"] or 0) / 60), "artwork": r["artwork"] or ""}
+            for r in tracks
+        ],
+        "top_albums": [
+            {"album": r["album"], "artist": r["artist"], "plays": int(r["plays"]), "minutes": round((r["secs"] or 0) / 60), "artwork": r["artwork"] or ""}
+            for r in albums
+        ],
+        "by_hour": by_hour,
+        "days": day_list,
+        "best_streak": best,
+        "sources": src_counts,
+    }
+
+
+def backfill_artwork(norm_key: str, artwork: str) -> None:
+    if not norm_key or not artwork:
+        return
+    with connect_db() as conn:
+        conn.execute("UPDATE plays SET artwork = ? WHERE norm_key = ? AND artwork = ''", (artwork, norm_key))
+
+
+def recent_plays(limit: int = 12) -> list[dict[str, Any]]:
+    return list_plays(limit=limit)

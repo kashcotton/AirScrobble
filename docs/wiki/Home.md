@@ -1,8 +1,8 @@
-# AirScrobble Wiki
+# Nowheard Wiki
 
 **Keep Spotify's social features without using Spotify.**
 
-AirScrobble is built for people who prefer Apple Music, Plex, Jellyfin, Navidrome, YouTube Music, Tidal, SoundCloud, or any other player — but still want **Spotify Blends**, **Discord**, **Instagram**, and **Tunesimo** because everyone and everything uses Spotify. It runs headless in a low-RAM Docker container (`linux/amd64` and `linux/arm64`) with no Spotify Premium and no 24/7 Mac required.
+Nowheard is built for people who prefer Apple Music, Plex, Jellyfin, Navidrome, YouTube Music, Tidal, SoundCloud, or any other player — but still want **Spotify Blends**, **Discord**, **Instagram**, and **Tunesimo** because everyone and everything uses Spotify. It runs headless in a low-RAM Docker container (`linux/amd64` and `linux/arm64`) with no Spotify Premium and no 24/7 Mac required.
 
 ## Guides
 
@@ -27,7 +27,7 @@ Sources: Apple Music · Plex · Jellyfin · Navidrome/Subsonic
           ┌─────────────────────┴─────────────────────┐
           ▼                                           ▼
   Spotify Free Engine                        Scrobble Clients
-  (Cache → Songlink/API → Web UI)            · Last.fm (API 2.0)
+  (Cache → ISRC/Search/Deezer → Web player)  · Last.fm (API 2.0)
   Headless Chrome (amd64/arm64 +             · ListenBrainz / Koito
    Widevine DRM + uBlock Origin Lite)        · Maloja
   Silent PulseAudio Null-Sink                └─► Dead Letter Queue
@@ -38,4 +38,4 @@ Sources: Apple Music · Plex · Jellyfin · Navidrome/Subsonic
 
 ## Legal & Account Responsibility
 
-AirScrobble is an independent, community-maintained open-source project provided **"AS IS"** without warranty of any kind. It is not affiliated with, endorsed by, or connected with Apple Inc., Spotify AB, Last.fm Ltd., MetaBrainz Foundation, Discord Inc., Meta Platforms, Inc., Plex Inc., Jellyfin, Navidrome, Maloja, Koito, WebScrobbler, Google LLC, SoundCloud, Tidal, Qobuz, Cloudflare, Inc., or uBlock Origin. You are solely responsible for your self-hosted deployment, credentials, and compliance with third-party Terms of Service.
+Nowheard is an independent, community-maintained open-source project provided **"AS IS"** without warranty of any kind. It is not affiliated with, endorsed by, or connected with Apple Inc., Spotify AB, Last.fm Ltd., MetaBrainz Foundation, Discord Inc., Meta Platforms, Inc., Plex Inc., Jellyfin, Navidrome, Maloja, Koito, WebScrobbler, Google LLC, SoundCloud, Tidal, Qobuz, Cloudflare, Inc., or uBlock Origin. You are solely responsible for your self-hosted deployment, credentials, and compliance with third-party Terms of Service.

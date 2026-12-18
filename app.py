@@ -12,6 +12,7 @@ import os
 import secrets
 import shutil
 import sqlite3
+import sys
 import tempfile
 import threading
 import time
@@ -21,6 +22,7 @@ from functools import wraps
 from pathlib import Path
 from typing import Optional
 
+import requests
 from dotenv import load_dotenv
 from flask import (
     Flask,
@@ -37,6 +39,7 @@ from flask import (
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 import discord_rpc
+import importer
 import pipeline
 import security
 import sources
@@ -45,9 +48,35 @@ import storage
 
 load_dotenv()
 
-DASHBOARD_USER = os.getenv("DASHBOARD_USERNAME", "admin")
-DASHBOARD_PASS = os.getenv("DASHBOARD_PASSWORD", "airscrobble")
-FLASK_SECRET = os.getenv("FLASK_SECRET_KEY", "change-me-to-something-random")
+DASHBOARD_USER = os.getenv("DASHBOARD_USERNAME") or "admin"
+DASHBOARD_PASS = os.getenv("DASHBOARD_PASSWORD", "")
+APP_NAME = "Nowheard"
+_PLACEHOLDER_SECRETS = {"", "change-me-to-something-random", "replace-with-a-long-random-string"}
+
+
+def _load_secret_key() -> str:
+    env_val = os.getenv("FLASK_SECRET_KEY", "").strip()
+    if env_val not in _PLACEHOLDER_SECRETS:
+        return env_val
+    path = storage.DB_PATH.parent / ".flask_secret"
+    try:
+        if path.exists():
+            existing = path.read_text().strip()
+            if len(existing) >= 32:
+                return existing
+        path.parent.mkdir(parents=True, exist_ok=True)
+        val = secrets.token_hex(32)
+        path.write_text(val)
+        try:
+            os.chmod(path, 0o600)
+        except OSError:
+            pass
+        return val
+    except OSError:
+        return secrets.token_hex(32)
+
+
+FLASK_SECRET = _load_secret_key()
 
 _log_buffer: collections.deque = collections.deque(maxlen=300)
 
@@ -99,18 +128,71 @@ _subsonic_client = sources.SubsonicSourceClient()
 _maloja_client = sources.MalojaClient()
 _discord_ipc = discord_rpc.DiscordIPCClient()
 _spotify_player = spotify_worker.SpotifyPlayer()
+_play_tracker = pipeline.PlayTracker()
+
+
+def _current_listening() -> Optional[dict]:
+    pipeline.sync_tracker_listening(_play_tracker)
+    cur = pipeline.get_listening()
+    st = storage.db_get_status()
+    if cur is None and st.get("state") == "syncing" and st.get("track"):
+        cur = {
+            "track": st.get("track"),
+            "artist": st.get("artist"),
+            "album": st.get("album") or "",
+            "artwork": st.get("artwork") or "",
+            "duration": 0,
+            "started_at": time.time() - int(st.get("elapsed") or 0),
+            "source": st.get("source") or "spotify",
+            "playing": True,
+            "elapsed": int(st.get("elapsed") or 0),
+        }
+    if cur is not None and st.get("spotify_uri") and (st.get("track") or "").lower() == (cur.get("track") or "").lower():
+        cur["spotify_uri"] = st.get("spotify_uri")
+    return cur
+
+
+_discord_state: dict = {"ok": False, "error": "", "user": "", "activity": None}
 
 
 def _sync_local_discord_rpc() -> None:
     try:
         cfg = storage.get_all_config()
-        if cfg.get("discord_rpc_enabled") == "1" and cfg.get("discord_client_id"):
-            act = discord_rpc.build_activity_payload(storage.db_get_status(), cfg)
-            _discord_ipc.set_activity(cfg["discord_client_id"], act)
+        cid = discord_rpc.effective_client_id(cfg)
+        if cfg.get("discord_rpc_enabled") == "1" and cid:
+            act = discord_rpc.build_activity_payload(_current_listening(), cfg)
+            ok = _discord_ipc.set_activity(cid, act)
+            _discord_state.update(ok=ok, error=_discord_ipc.last_error, user=_discord_ipc.user, activity=act)
         else:
             _discord_ipc.close()
-    except Exception:
-        pass
+            _discord_state.update(ok=False, error="", activity=None)
+    except Exception as exc:
+        _discord_state.update(ok=False, error=str(exc))
+
+
+_discord_wakeup = threading.Event()
+_discord_thread: Optional[threading.Thread] = None
+_discord_lock = threading.Lock()
+
+
+def _discord_worker() -> None:
+    while True:
+        _discord_wakeup.wait(timeout=15)
+        _discord_wakeup.clear()
+        _sync_local_discord_rpc()
+        time.sleep(1.0)
+
+
+def _kick_discord() -> None:
+    global _discord_thread
+    if _discord_thread is None:
+        if storage.get_config("discord_rpc_enabled") != "1":
+            return
+        with _discord_lock:
+            if _discord_thread is None:
+                _discord_thread = threading.Thread(target=_discord_worker, daemon=True, name="discord-rpc")
+                _discord_thread.start()
+    _discord_wakeup.set()
 
 
 def notify_state_change() -> None:
@@ -118,13 +200,26 @@ def notify_state_change() -> None:
     with _state_cond:
         _state_version += 1
         _state_cond.notify_all()
-    threading.Thread(target=_sync_local_discord_rpc, daemon=True, name="discord-rpc").start()
+    _kick_discord()
 
 
-def _pre_resolve_async(track: str, artist: str, isrc: str = "") -> None:
+def _release_memory() -> None:
+    import gc
+
+    gc.collect()
+    if sys.platform.startswith("linux"):
+        try:
+            import ctypes
+
+            ctypes.CDLL("libc.so.6").malloc_trim(0)
+        except Exception:
+            pass
+
+
+def _pre_resolve_async(track: str, artist: str, isrc: str = "", duration: int = 0, album: str = "") -> None:
     def _run() -> None:
         try:
-            _spotify_player.pre_resolve_track(track, artist, isrc=isrc)
+            _spotify_player.pre_resolve_track(track, artist, isrc=isrc, duration=duration, album=album)
         except Exception:
             pass
 
@@ -150,7 +245,11 @@ def inject_security_context():
     return {
         "csrf_token": _ensure_csrf_token(),
         "current_user": getattr(g, "user", None),
+        "app_name": APP_NAME,
     }
+
+
+_TOKEN_INGEST_PATHS = frozenset({"/1/submit-listens", "/apis/listenbrainz/1/submit-listens"})
 
 
 @app.before_request
@@ -167,7 +266,7 @@ def load_user_and_check_csrf():
         g.user = {"id": 0, "username": DASHBOARD_USER, "role": "admin", "session_version": 1}
 
     if request.method in ("POST", "PUT", "DELETE", "PATCH"):
-        if request.path.startswith("/api/webhook/") or (
+        if request.path.startswith("/api/webhook/") or request.path in _TOKEN_INGEST_PATHS or (
             request.path in ("/api/scrobble", "/api/convert") and request.headers.get("Authorization", "").startswith("Bearer ")
         ):
             return None
@@ -176,7 +275,7 @@ def load_user_and_check_csrf():
         if g.user is not None:
             expected = session.get("csrf_token", "")
             provided = request.headers.get("X-CSRF-Token", "") or request.form.get("csrf_token", "")
-            if expected and provided and not hmac.compare_digest(provided, expected):
+            if not expected or not provided or not hmac.compare_digest(provided, expected):
                 return jsonify({"error": "invalid csrf token"}), 403
     return None
 
@@ -220,33 +319,63 @@ def admin_required(fn):
     return wrapper
 
 
+def _start_session(user: dict) -> None:
+    session.clear()
+    session["authed"] = True
+    session["user_id"] = user["id"]
+    session["session_version"] = user["session_version"]
+    session["csrf_token"] = secrets.token_hex(24)
+    session.permanent = True
+
+
+def _needs_first_account() -> bool:
+    if DASHBOARD_PASS:
+        storage.ensure_default_admin(DASHBOARD_USER, DASHBOARD_PASS)
+        return False
+    return storage.user_count() == 0
+
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if g.user is not None:
         return redirect(url_for("index"))
-    storage.ensure_default_admin(DASHBOARD_USER, DASHBOARD_PASS)
+    first_run = _needs_first_account()
     error = None
     client_ip = request.remote_addr or "unknown"
     if request.method == "POST":
         blocked, retry_after = _login_limiter.is_blocked(client_ip)
         if blocked:
             error = f"Too many failed attempts. Try again in {max(1, retry_after // 60)} minute(s)."
-            return render_template("login.html", error=error), 429
+            return render_template("login.html", error=error, first_run=first_run), 429
         u = request.form.get("username", "")
         p = request.form.get("password", "")
+        if first_run:
+            confirm = request.form.get("confirm", "")
+            if len(u.strip()) < 2:
+                error = "Choose a username with at least 2 characters."
+            elif len(p) < 8:
+                error = "Use a password with at least 8 characters."
+            elif p != confirm:
+                error = "Passwords don't match."
+            else:
+                try:
+                    storage.create_user(u.strip(), p, role="admin")
+                except Exception as exc:
+                    error = str(exc)
+                else:
+                    user = storage.authenticate_user(u, p)
+                    if user:
+                        _start_session(user)
+                        return redirect(url_for("setup_page"))
+            return render_template("login.html", error=error, first_run=True), 400
         user = storage.authenticate_user(u, p)
         if user:
             _login_limiter.clear(client_ip)
-            session.clear()
-            session["authed"] = True
-            session["user_id"] = user["id"]
-            session["session_version"] = user["session_version"]
-            session["csrf_token"] = secrets.token_hex(24)
-            session.permanent = True
+            _start_session(user)
             return redirect(url_for("index"))
         _login_limiter.record_failure(client_ip)
-        error = "Invalid username or password."
-    return render_template("login.html", error=error)
+        error = "Incorrect username or password."
+    return render_template("login.html", error=error, first_run=first_run)
 
 
 @app.route("/logout")
@@ -258,6 +387,14 @@ def logout():
 @app.route("/")
 @login_required
 def index():
+    if (
+        g.user
+        and g.user.get("role") == "admin"
+        and storage.get_config("setup_completed") != "1"
+        and not _active_pollers(storage.get_all_config())
+        and storage.plays_count() == 0
+    ):
+        return redirect(url_for("setup_page"))
     return render_template("index.html", active_nav="dashboard")
 
 
@@ -318,19 +455,66 @@ def health():
     return "ok", 200
 
 
-def _build_status_payload() -> dict:
+_snapshot_lock = threading.Lock()
+_snapshot_cache: dict = {}
+
+
+def _db_snapshot() -> dict:
+    gen = (str(storage.DB_PATH), storage.write_generation())
+    with _snapshot_lock:
+        if _snapshot_cache.get("gen") == gen:
+            return _snapshot_cache["data"]
+    stats = storage.queue_stats()
+    stats["scrobbled_lastfm"] = storage.scrobble_count()
+    stats["scrobbles_total"] = storage.plays_count()
+    stats["dlq_count"] = storage.dlq_count()
+    data = {
+        "stats": stats,
+        "token_health": storage.get_token_health(),
+        "queue": storage.list_queue(limit=50),
+        "history": storage.list_history(limit=50),
+    }
+    with _snapshot_lock:
+        _snapshot_cache["gen"] = gen
+        _snapshot_cache["data"] = data
+    return data
+
+
+def _build_status_payload(snap: Optional[dict] = None) -> dict:
+    snap = snap or _db_snapshot()
     st = storage.db_get_status()
     cfg = storage.get_all_config()
     st["configured"] = storage.is_configured(cfg)
     st["source_mode"] = cfg.get("source_mode", "apple_music")
     st["spotify_mode"] = cfg.get("spotify_mode", "free_web")
     st["sync_paused"] = cfg.get("sync_paused") == "1"
-    st["stats"] = storage.queue_stats()
-    st["stats"]["scrobbled_lastfm"] = storage.scrobble_count()
-    st["stats"]["dlq_count"] = storage.dlq_count()
-    st["token_health"] = storage.get_token_health()
+    st["stats"] = dict(snap["stats"])
+    st["token_health"] = snap["token_health"]
     st["adblock_extensions"] = len(spotify_worker.discover_extensions())
+    st["now_playing"] = _play_tracker.active()
     return st
+
+
+_stream_lock = threading.Lock()
+_stream_cache: dict = {}
+
+
+def _stream_event(ver: int) -> str:
+    snap = _db_snapshot()
+    key = (ver, id(snap))
+    with _stream_lock:
+        if _stream_cache.get("key") == key:
+            return _stream_cache["data"]
+    payload = {
+        "status": _build_status_payload(snap),
+        "queue": snap["queue"],
+        "history": snap["history"],
+    }
+    data = f"data: {json.dumps(payload, separators=(',', ':'))}\n\n"
+    with _stream_lock:
+        _stream_cache["key"] = key
+        _stream_cache["data"] = data
+    return data
 
 
 @app.route("/api/status")
@@ -351,12 +535,7 @@ def api_stream():
                 ver = _state_version
             if ver != last_ver:
                 last_ver = ver
-                payload = {
-                    "status": _build_status_payload(),
-                    "queue": storage.list_queue(limit=50),
-                    "history": storage.list_history(limit=50),
-                }
-                yield f"data: {json.dumps(payload)}\n\n"
+                yield _stream_event(ver)
             else:
                 yield ": keepalive\n\n"
 
@@ -609,7 +788,7 @@ def _fetch_badge_art_data_uri(artwork_url: str, artist: str, track: str) -> str:
         encoded = f"data:{ctype};base64,{base64.b64encode(r.content).decode('ascii')}"
         with _badge_art_lock:
             _badge_art_cache[url] = encoded
-            while len(_badge_art_cache) > 32:
+            while len(_badge_art_cache) > 6:
                 _badge_art_cache.popitem(last=False)
         return encoded
     except Exception:
@@ -894,6 +1073,7 @@ def api_lastfm_auth_url():
     if not api_key or not api_secret:
         return jsonify({"ok": False, "error": "Save your Last.fm API Key and Shared Secret first."}), 400
     cb_url = url_for("api_lastfm_callback", _external=True)
+    session["lastfm_return"] = "setup" if request.args.get("next") == "setup" else "settings"
     return jsonify({"ok": True, "url": _lastfm_client.get_auth_url(api_key, cb_url)})
 
 
@@ -911,10 +1091,15 @@ def api_lastfm_callback():
         if res.get("username"):
             storage.set_config("lastfm_username", res["username"])
         storage.set_config("apple_to_lastfm", "1")
+        storage.set_config("client_lastfm_enabled", "1")
         storage.set_token_health("lastfm", True, "Connected")
         signal_restart()
+        if session.pop("lastfm_return", "") == "setup":
+            return redirect(url_for("setup_page", lastfm_connected="1") + "#send")
         return redirect(url_for("settings_page", lastfm_connected="1"))
     except Exception as exc:
+        if session.pop("lastfm_return", "") == "setup":
+            return redirect(url_for("setup_page", lastfm_error=str(exc)) + "#send")
         return redirect(url_for("settings_page", lastfm_error=str(exc)))
 
 
@@ -1488,15 +1673,45 @@ def _verify_webhook_token() -> bool:
     expected = storage.get_config("webhook_token")
     if not expected:
         return False
-    auth_header = request.headers.get("Authorization", "")
-    provided = auth_header.removeprefix("Bearer ").strip() if auth_header.startswith("Bearer ") else ""
+    auth_header = request.headers.get("Authorization", "").strip()
+    provided = ""
+    for prefix in ("Bearer ", "Token "):
+        if auth_header.startswith(prefix):
+            provided = auth_header[len(prefix):].strip()
+            break
     if not provided:
         provided = request.args.get("token", "").strip()
     if not provided and request.is_json:
-        provided = str((request.json or {}).get("token", "")).strip()
+        provided = str((request.get_json(silent=True) or {}).get("token", "")).strip()
     if not provided:
         provided = str(request.form.get("token", "")).strip()
     return bool(provided) and hmac.compare_digest(provided, expected)
+
+
+def _after_dispatch(results: list[dict]) -> None:
+    if _handle_results(results):
+        _queue_wakeup.set()
+    notify_state_change()
+
+
+def _route_event(st: sources.SourceTrack, source_key: str, cfg: dict) -> list[dict]:
+    if st.event == "scrobble":
+        return [pipeline.scrobble(st, cfg, _lastfm_client, _listenbrainz_client, _maloja_client)]
+    actions = _play_tracker.update(
+        source_key,
+        [st],
+        cfg,
+        authoritative=False,
+        allow_scrobble=source_key != "plex-webhook",
+    )
+    return pipeline.run_actions(actions, cfg, _lastfm_client, _listenbrainz_client, _maloja_client)
+
+
+def _int_field(value, default: int = 0) -> int:
+    try:
+        return int(float(value))
+    except (TypeError, ValueError):
+        return default
 
 
 @app.route("/api/scrobble", methods=["POST"])
@@ -1504,7 +1719,7 @@ def api_scrobble():
     if not _verify_webhook_token():
         return jsonify({"error": "unauthorized"}), 401
 
-    data = request.json or {}
+    data = request.get_json(silent=True) or request.form.to_dict() or {}
     track = str(data.get("track", "")).strip()
     artist = str(data.get("artist", "")).strip()
     if not track or not artist:
@@ -1513,21 +1728,32 @@ def api_scrobble():
     album = str(data.get("album", "")).strip()
     artwork = str(data.get("artwork", "")).strip()
     source_name = str(data.get("source", "webhook")).strip() or "webhook"
+    played_at = _int_field(data.get("timestamp") or data.get("played_at"))
     st = sources.SourceTrack(
         track=track,
         artist=artist,
         album=album,
         artwork=artwork,
         source=source_name,
-        dedupe_key=f"wh:{int(time.time() // 30)}:{artist.lower()}:{track.lower()}",
+        dedupe_key=f"wh:{played_at or int(time.time() // 30)}:{artist.lower()}:{track.lower()}",
+        duration=_int_field(data.get("duration")),
+        played_at=played_at,
     )
     cfg = storage.get_all_config()
-    res = pipeline.dispatch_track(st, cfg, _lastfm_client, _listenbrainz_client, _maloja_client)
-    if res.get("queued_spotify"):
-        _pre_resolve_async(res.get("track", track), res.get("artist", artist))
-        _queue_wakeup.set()
-        notify_state_change()
-    return jsonify({"ok": True, "queued": bool(res.get("queued_spotify")), "clients": res.get("clients", {})})
+    if str(data.get("now_playing", "")).lower() in ("1", "true", "yes"):
+        res = pipeline.now_playing(st, cfg, _lastfm_client, _listenbrainz_client, _maloja_client)
+    else:
+        res = pipeline.scrobble(st, cfg, _lastfm_client, _listenbrainz_client, _maloja_client)
+    _after_dispatch([res])
+    return jsonify(
+        {
+            "ok": True,
+            "queued": bool(res.get("queued_spotify")),
+            "duplicate": bool(res.get("duplicate")),
+            "ignored": bool(res.get("ignored")),
+            "clients": res.get("clients", {}),
+        }
+    )
 
 
 @app.route("/api/webhook/plex", methods=["POST"])
@@ -1536,53 +1762,404 @@ def api_webhook_plex():
         return jsonify({"error": "unauthorized"}), 401
     raw = request.form.get("payload")
     try:
-        payload = json.loads(raw) if raw else (request.json or {})
-    except Exception:
+        payload = json.loads(raw) if raw else (request.get_json(silent=True) or {})
+    except ValueError:
         return jsonify({"ok": False, "error": "invalid payload"}), 400
     cfg = storage.get_all_config()
     st = _plex_client.parse_webhook(payload, user_filter=cfg.get("plex_user", ""))
     if not st:
         return jsonify({"ok": True, "ignored": True})
-    res = pipeline.dispatch_track(st, cfg, _lastfm_client, _listenbrainz_client, _maloja_client)
-    if res.get("queued_spotify"):
-        _pre_resolve_async(res.get("track", track), res.get("artist", artist))
-        _queue_wakeup.set()
-        notify_state_change()
-    return jsonify({"ok": True, "dispatched": True, "clients": res.get("clients", {})})
+    results = _route_event(st, "plex-webhook", cfg)
+    _after_dispatch(results)
+    return jsonify({"ok": True, "event": st.event, "dispatched": len(results)})
 
 
 @app.route("/api/webhook/jellyfin", methods=["POST"])
 def api_webhook_jellyfin():
     if not _verify_webhook_token():
         return jsonify({"error": "unauthorized"}), 401
-    payload = request.json or {}
+    payload = request.get_json(silent=True) or {}
     cfg = storage.get_all_config()
     st = _jellyfin_client.parse_webhook(payload, user_filter=cfg.get("jellyfin_user", ""))
     if not st:
         return jsonify({"ok": True, "ignored": True})
-    res = pipeline.dispatch_track(st, cfg, _lastfm_client, _listenbrainz_client, _maloja_client)
-    if res.get("queued_spotify"):
-        _pre_resolve_async(res.get("track", track), res.get("artist", artist))
-        _queue_wakeup.set()
-        notify_state_change()
-    return jsonify({"ok": True, "dispatched": True, "clients": res.get("clients", {})})
+    results = _route_event(st, "jellyfin-webhook", cfg)
+    _after_dispatch(results)
+    return jsonify({"ok": True, "event": st.event, "dispatched": len(results)})
 
 
 @app.route("/api/webhook/webscrobbler", methods=["POST"])
 def api_webhook_webscrobbler():
     if not _verify_webhook_token():
         return jsonify({"error": "unauthorized"}), 401
-    payload = request.json or {}
+    payload = request.get_json(silent=True) or {}
     st = sources.parse_webscrobbler_webhook(payload)
     if not st:
         return jsonify({"ok": True, "ignored": True})
     cfg = storage.get_all_config()
-    res = pipeline.dispatch_track(st, cfg, _lastfm_client, _listenbrainz_client, _maloja_client)
-    if res.get("queued_spotify"):
-        _pre_resolve_async(res.get("track", track), res.get("artist", artist))
-        _queue_wakeup.set()
-        notify_state_change()
-    return jsonify({"ok": True, "dispatched": True, "clients": res.get("clients", {})})
+    if st.event == "play":
+        results = [pipeline.now_playing(st, cfg, _lastfm_client, _listenbrainz_client, _maloja_client)]
+    else:
+        results = [pipeline.scrobble(st, cfg, _lastfm_client, _listenbrainz_client, _maloja_client)]
+    _after_dispatch(results)
+    return jsonify({"ok": True, "event": st.event, "dispatched": len(results)})
+
+
+def _lb_listen_to_track(listen: dict, now_playing: bool) -> Optional[sources.SourceTrack]:
+    meta = listen.get("track_metadata") or {}
+    info = meta.get("additional_info") or {}
+    track = str(meta.get("track_name") or "").strip()
+    artist = str(meta.get("artist_name") or "").strip()
+    if not track or not artist:
+        return None
+    duration = _int_field(info.get("duration_ms")) // 1000 or _int_field(info.get("duration"))
+    played_at = 0 if now_playing else _int_field(listen.get("listened_at"))
+    client_name = str(info.get("submission_client") or info.get("media_player") or "").strip().lower()
+    source = f"endpoint:{client_name}" if client_name else "endpoint"
+    return sources.SourceTrack(
+        track=track,
+        artist=artist,
+        album=str(meta.get("release_name") or "").strip(),
+        source=source,
+        dedupe_key=f"lbep:{played_at or int(time.time() // 30)}:{artist.lower()}:{track.lower()}",
+        isrc=str(info.get("isrc") or "").strip().upper(),
+        duration=duration,
+        played_at=played_at,
+    )
+
+
+@app.route("/1/validate-token", methods=["GET"])
+@app.route("/apis/listenbrainz/1/validate-token", methods=["GET"])
+def lb_validate_token():
+    if not _verify_webhook_token():
+        return jsonify({"code": 200, "message": "Token invalid.", "valid": False}), 200
+    return jsonify({"code": 200, "message": "Token valid.", "valid": True, "user_name": "airscrobble"})
+
+
+@app.route("/1/submit-listens", methods=["POST"])
+@app.route("/apis/listenbrainz/1/submit-listens", methods=["POST"])
+def lb_submit_listens():
+    if not _verify_webhook_token():
+        return jsonify({"code": 401, "error": "Invalid authorization token."}), 401
+    body = request.get_json(silent=True, force=True) or {}
+    listen_type = str(body.get("listen_type") or "single")
+    listens = body.get("payload") or []
+    if listen_type not in ("single", "import", "playing_now") or not isinstance(listens, list):
+        return jsonify({"code": 400, "error": "Invalid listen_type or payload."}), 400
+    if len(listens) > 1000:
+        return jsonify({"code": 400, "error": "Too many listens."}), 400
+    cfg = storage.get_all_config()
+    results: list[dict] = []
+    for listen in listens:
+        if not isinstance(listen, dict):
+            continue
+        st = _lb_listen_to_track(listen, listen_type == "playing_now")
+        if st is None:
+            continue
+        if listen_type == "playing_now":
+            results.append(pipeline.now_playing(st, cfg, _lastfm_client, _listenbrainz_client, _maloja_client))
+        else:
+            results.append(
+                pipeline.scrobble(
+                    st, cfg, _lastfm_client, _listenbrainz_client, _maloja_client,
+                    spotify=listen_type == "single",
+                )
+            )
+    _after_dispatch(results)
+    return jsonify({"status": "ok"})
+
+
+@app.route("/api/scrobbles")
+@login_required
+def api_scrobbles():
+    try:
+        limit = max(1, min(500, int(request.args.get("limit", "100"))))
+        offset = max(0, int(request.args.get("offset", "0")))
+    except ValueError:
+        limit, offset = 100, 0
+    return jsonify(
+        {
+            "items": storage.list_plays(limit=limit, offset=offset),
+            "total": storage.plays_count(),
+            "active": _play_tracker.active(),
+        }
+    )
+
+
+def _period_range(period: str) -> tuple[int, int, str]:
+    now = datetime.now().astimezone()
+    p = (period or "").strip().lower()
+    if p in ("", "30d"):
+        return int(time.time()) - 30 * 86400, int(time.time()) + 60, "Last 30 Days"
+    if p == "7d":
+        return int(time.time()) - 7 * 86400, int(time.time()) + 60, "Last 7 Days"
+    if p == "all":
+        return 0, int(time.time()) + 60, "All Time"
+    try:
+        if len(p) == 4:
+            y = int(p)
+            start = datetime(y, 1, 1, tzinfo=now.tzinfo)
+            end = datetime(y + 1, 1, 1, tzinfo=now.tzinfo)
+            return int(start.timestamp()), int(end.timestamp()), f"Replay {y}"
+        if len(p) == 7:
+            y, m = int(p[:4]), int(p[5:7])
+            start = datetime(y, m, 1, tzinfo=now.tzinfo)
+            end = datetime(y + (m // 12), (m % 12) + 1, 1, tzinfo=now.tzinfo)
+            return int(start.timestamp()), int(end.timestamp()), start.strftime("%B %Y")
+    except ValueError:
+        pass
+    return int(time.time()) - 30 * 86400, int(time.time()) + 60, "Last 30 Days"
+
+
+_ART_PLACEHOLDER = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#8E8E93" fill-opacity="0.18"/>'
+    '<path d="M27 42V24l14-3v16" fill="none" stroke="#8E8E93" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'
+    '<circle cx="23.5" cy="42" r="3.5" fill="#8E8E93"/><circle cx="37.5" cy="37" r="3.5" fill="#8E8E93"/></svg>'
+)
+
+
+@app.route("/api/artwork")
+@login_required
+def api_artwork():
+    artist = request.args.get("artist", "").strip()[:200]
+    track = request.args.get("track", "").strip()[:200]
+    url = ""
+    if artist and track:
+        url = discord_rpc.lookup_track_meta(artist, track).get("artwork", "")
+        if url:
+            storage.backfill_artwork(sources.normalize_scrobble_key(artist, track), url)
+    if url:
+        resp = redirect(url, code=302)
+    else:
+        resp = Response(_ART_PLACEHOLDER, mimetype="image/svg+xml")
+    resp.headers["Cache-Control"] = "private, max-age=86400"
+    return resp
+
+
+@app.route("/api/summary")
+@login_required
+def api_summary():
+    now = int(time.time())
+    midnight = int(datetime.now().astimezone().replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
+    today = storage.replay_stats(midnight, now + 60, limit=1)
+    week = storage.replay_stats(now - 7 * 86400, now + 60, limit=1)
+    cfg = storage.get_all_config()
+    return jsonify(
+        {
+            "today_plays": today["plays"],
+            "today_minutes": today["minutes"],
+            "week_minutes": week["minutes"],
+            "week_plays": week["plays"],
+            "total": storage.plays_count(),
+            "dlq": storage.dlq_count(),
+            "recent": storage.recent_plays(12),
+            "clients": _enabled_clients(cfg),
+            "spotify_enabled": bool(cfg.get("spotify_sp_dc")) and cfg.get("client_spotify_enabled", "1") != "0",
+            "setup_completed": storage.get_config("setup_completed") == "1",
+            "sources_active": [name for name, _ in _active_pollers(cfg)],
+        }
+    )
+
+
+@app.route("/replay")
+@login_required
+def replay_page():
+    return render_template("replay.html", active_nav="replay")
+
+
+@app.route("/api/replay")
+@login_required
+def api_replay():
+    start, end, label = _period_range(request.args.get("period", "30d"))
+    data = storage.replay_stats(start, end, limit=10)
+    data["label"] = label
+    data["period"] = request.args.get("period", "30d")
+    data["periods"] = storage.replay_periods()
+    return jsonify(data)
+
+
+@app.route("/scrobbles")
+@login_required
+def scrobbles_page():
+    return render_template("scrobbles.html", active_nav="scrobbles")
+
+
+@app.route("/api/scrobbles/search")
+@login_required
+def api_scrobbles_search():
+    try:
+        limit = max(1, min(200, int(request.args.get("limit", "50"))))
+        offset = max(0, int(request.args.get("offset", "0")))
+    except ValueError:
+        limit, offset = 50, 0
+    items, total = storage.search_plays(request.args.get("q", ""), limit=limit, offset=offset)
+    return jsonify({"items": items, "total": total, "clients": _enabled_clients(storage.get_all_config())})
+
+
+def _enabled_clients(cfg: dict) -> list[str]:
+    return [c for c in pipeline.SCROBBLE_CLIENTS if c in pipeline._targets("", cfg)]
+
+
+@app.route("/api/scrobbles/<int:play_id>", methods=["PATCH"])
+@admin_required
+def api_scrobble_edit(play_id: int):
+    play = storage.get_play(play_id)
+    if not play:
+        return jsonify({"ok": False, "error": "Scrobble not found."}), 404
+    data = request.get_json(silent=True) or {}
+    track = str(data.get("track", play["track"])).strip()
+    artist = str(data.get("artist", play["artist"])).strip()
+    album = str(data.get("album", play.get("album") or "")).strip()
+    played_at = _int_field(data.get("played_at"), int(play["played_at"]))
+    if not track or not artist or played_at <= 0:
+        return jsonify({"ok": False, "error": "Track, artist, and time are required."}), 400
+    storage.update_play(play_id, track, artist, album, played_at, sources.normalize_scrobble_key(artist, track))
+    notify_state_change()
+    return jsonify({"ok": True, "item": storage.get_play(play_id)})
+
+
+@app.route("/api/scrobbles/<int:play_id>", methods=["DELETE"])
+@admin_required
+def api_scrobble_delete(play_id: int):
+    ok = storage.delete_play(play_id)
+    notify_state_change()
+    return jsonify({"ok": ok})
+
+
+@app.route("/api/scrobbles/<int:play_id>/resend", methods=["POST"])
+@admin_required
+def api_scrobble_resend(play_id: int):
+    play = storage.get_play(play_id)
+    if not play:
+        return jsonify({"ok": False, "error": "Scrobble not found."}), 404
+    cfg = storage.get_all_config()
+    wanted = (request.get_json(silent=True) or {}).get("clients") or _enabled_clients(cfg)
+    if not wanted:
+        return jsonify({"ok": False, "error": "No scrobble services are connected."}), 400
+    statuses = pipeline.resend_play(play, list(wanted), cfg, _lastfm_client, _listenbrainz_client, _maloja_client)
+    notify_state_change()
+    return jsonify({"ok": True, "clients": statuses})
+
+
+@app.route("/api/import", methods=["GET"])
+@login_required
+def api_import_status():
+    return jsonify(importer.status())
+
+
+@app.route("/api/import", methods=["POST"])
+@admin_required
+def api_import_start():
+    data = request.get_json(silent=True) or {}
+    kind = str(data.get("source", "")).strip().lower()
+    cfg = storage.get_all_config()
+    if kind == "lastfm":
+        user = str(data.get("username") or cfg.get("lastfm_username") or "").strip()
+        key = str(data.get("api_key") or cfg.get("lastfm_api_key") or "").strip()
+        if not user or not key:
+            return jsonify({"ok": False, "error": "A Last.fm username and API key are needed to import history."}), 400
+        started = importer.start("lastfm", lambda: importer.import_lastfm(key, user))
+    elif kind == "listenbrainz":
+        user = str(data.get("username") or cfg.get("listenbrainz_username") or "").strip()
+        if not user:
+            return jsonify({"ok": False, "error": "A ListenBrainz username is needed to import history."}), 400
+        started = importer.start(
+            "listenbrainz",
+            lambda: importer.import_listenbrainz(user, cfg.get("listenbrainz_token", ""), cfg.get("listenbrainz_url", "")),
+        )
+    else:
+        return jsonify({"ok": False, "error": "Choose Last.fm or ListenBrainz."}), 400
+    if not started:
+        return jsonify({"ok": False, "error": "An import is already running."}), 409
+    return jsonify({"ok": True, "status": importer.status()})
+
+
+@app.route("/api/import/cancel", methods=["POST"])
+@admin_required
+def api_import_cancel():
+    importer.cancel()
+    return jsonify({"ok": True})
+
+
+@app.route("/setup")
+@admin_required
+def setup_page():
+    return render_template("setup.html", active_nav="setup")
+
+
+@app.route("/api/setup/state")
+@admin_required
+def api_setup_state():
+    cfg = storage.get_all_config()
+    health = storage.get_token_health()
+    base_url = request.host_url.rstrip("/")
+    return jsonify(
+        {
+            "sources": {
+                "apple_music": storage.has_apple_configured(cfg),
+                "lastfm": storage.has_lastfm_configured(cfg),
+                "listenbrainz": storage.has_listenbrainz_configured(cfg),
+                "plex": storage.has_plex_configured(cfg),
+                "jellyfin": storage.has_jellyfin_configured(cfg),
+                "subsonic": storage.has_subsonic_configured(cfg),
+            },
+            "clients": {
+                "lastfm": storage.has_lastfm_scrobbler_configured(cfg) and cfg.get("client_lastfm_enabled") == "1",
+                "listenbrainz": bool(cfg.get("listenbrainz_token")) and cfg.get("client_listenbrainz_enabled") == "1",
+                "maloja": storage.has_maloja_configured(cfg) and cfg.get("client_maloja_enabled") == "1",
+                "spotify": bool(cfg.get("spotify_sp_dc")) and cfg.get("client_spotify_enabled", "1") != "0",
+            },
+            "discord": {
+                "enabled": cfg.get("discord_rpc_enabled") == "1",
+                "client_id": cfg.get("discord_client_id", ""),
+                "has_default": bool(discord_rpc.DEFAULT_CLIENT_ID),
+            },
+            "values": {
+                "lastfm_username": cfg.get("lastfm_username", ""),
+                "listenbrainz_username": cfg.get("listenbrainz_username", ""),
+                "listenbrainz_url": cfg.get("listenbrainz_url", ""),
+                "plex_url": cfg.get("plex_url", ""),
+                "jellyfin_url": cfg.get("jellyfin_url", ""),
+                "subsonic_url": cfg.get("subsonic_url", ""),
+                "subsonic_user": cfg.get("subsonic_user", ""),
+                "maloja_url": cfg.get("maloja_url", ""),
+                "apple_auth_server": cfg.get("apple_auth_server", ""),
+                "source_mode": cfg.get("source_mode", "apple_music"),
+            },
+            "health": health,
+            "endpoint": {"url": base_url, "token": cfg.get("webhook_token", "")},
+            "lastfm_callback": f"{base_url}/api/lastfm/callback",
+            "completed": storage.get_config("setup_completed") == "1",
+        }
+    )
+
+
+@app.route("/api/setup/save", methods=["POST"])
+@admin_required
+def api_setup_save():
+    data = request.get_json(silent=True) or {}
+    allowed = {
+        "source_mode", "apple_mode", "apple_auth_server", "apple_user_token",
+        "lastfm_username", "lastfm_api_key", "lastfm_api_secret",
+        "listenbrainz_username", "listenbrainz_token", "listenbrainz_url",
+        "plex_url", "plex_token", "plex_user", "jellyfin_url", "jellyfin_api_key", "jellyfin_user",
+        "subsonic_url", "subsonic_user", "subsonic_password", "maloja_url", "maloja_api_key",
+        "spotify_sp_dc", "discord_client_id",
+    }
+    flags = {
+        "client_lastfm_enabled", "client_listenbrainz_enabled", "client_maloja_enabled",
+        "client_spotify_enabled", "discord_rpc_enabled", "setup_completed",
+        "plex_enabled", "jellyfin_enabled", "subsonic_enabled", "maloja_enabled",
+    }
+    for key, value in data.items():
+        if key in allowed:
+            val = str(value or "").strip()
+            if val or key in ("discord_client_id", "listenbrainz_url"):
+                storage.set_config(key, val)
+        elif key in flags:
+            storage.set_config(key, "1" if value in (True, "1", 1, "true", "on") else "0")
+    signal_restart()
+    return jsonify({"ok": True})
 
 
 @app.route("/api/pipeline/overview")
@@ -1720,6 +2297,8 @@ def api_pipeline_overview():
                 "jellyfin": f"{base_url}/api/webhook/jellyfin?token={wh_tok}",
                 "webscrobbler": f"{base_url}/api/webhook/webscrobbler?token={wh_tok}",
                 "generic": f"{base_url}/api/scrobble?token={wh_tok}",
+                "listenbrainz_url": base_url,
+                "listenbrainz_token": wh_tok,
             },
             "presets": {
                 "tf_strip_video_tags": cfg.get("tf_strip_video_tags", "1") == "1",
@@ -1736,8 +2315,8 @@ def api_pipeline_overview():
                 "button1_label": cfg.get("discord_button1_label", "Listen to Track"),
                 "button1_platform": cfg.get("discord_button1_platform", "spotify"),
                 "button2_enabled": cfg.get("discord_button2_enabled", "1") == "1",
-                "button2_label": cfg.get("discord_button2_label", "AirScrobble on GitHub"),
-                "button2_url": cfg.get("discord_button2_url", "https://github.com/kashcotton/AirScrobble"),
+                "button2_label": cfg.get("discord_button2_label", "Nowheard on GitHub"),
+                "button2_url": cfg.get("discord_button2_url", "https://github.com/kashcotton/Nowheard"),
                 "presence_url": f"{base_url}/api/discord/presence?token={cfg.get('badge_token', '')}",
             },
         }
@@ -1752,9 +2331,59 @@ def api_discord_presence():
         return jsonify({"error": "unauthorized"}), 401
     cfg = storage.get_all_config()
     enabled = cfg.get("discord_rpc_enabled") == "1"
-    cid = cfg.get("discord_client_id", "").strip()
-    activity = discord_rpc.build_activity_payload(storage.db_get_status(), cfg) if enabled else None
+    cid = discord_rpc.effective_client_id(cfg)
+    activity = discord_rpc.build_activity_payload(_current_listening(), cfg) if enabled else None
     return jsonify({"enabled": enabled, "client_id": cid, "activity": activity})
+
+
+@app.route("/api/discord/test", methods=["POST"])
+@admin_required
+def api_discord_test():
+    cfg = storage.get_all_config()
+    cid = discord_rpc.effective_client_id(cfg)
+    if not cid:
+        return jsonify({"ok": False, "error": "Add a Discord Application ID first."})
+    listen = _current_listening() or {
+        "track": "Test from Nowheard",
+        "artist": "Discord is connected",
+        "album": "",
+        "duration": 30,
+        "started_at": time.time(),
+        "playing": True,
+    }
+    act = discord_rpc.build_activity_payload(listen, cfg)
+    ok = _discord_ipc.set_activity(cid, act)
+    if ok:
+        _discord_state.update(ok=True, error="", user=_discord_ipc.user, activity=act)
+        if cfg.get("discord_rpc_enabled") != "1":
+            threading.Timer(30, _sync_local_discord_rpc).start()
+        return jsonify({"ok": True, "user": _discord_ipc.user, "mode": "local"})
+    return jsonify(
+        {
+            "ok": False,
+            "error": _discord_ipc.last_error,
+            "local_available": _discord_ipc.available(),
+            "hint": "If Nowheard runs on a server or in Docker, download the companion script and run it on the computer where Discord is open.",
+        }
+    )
+
+
+@app.route("/api/now")
+@login_required
+def api_now():
+    cfg = storage.get_all_config()
+    return jsonify(
+        {
+            "listening": _current_listening(),
+            "discord": {
+                "enabled": cfg.get("discord_rpc_enabled") == "1",
+                "has_client_id": bool(discord_rpc.effective_client_id(cfg)),
+                "connected": bool(_discord_state.get("ok")),
+                "error": _discord_state.get("error", ""),
+                "user": _discord_state.get("user", ""),
+            },
+        }
+    )
 
 
 @app.route("/api/discord/companion.py")
@@ -1765,12 +2394,12 @@ def api_discord_companion():
     script = discord_rpc.generate_companion_script(
         server_url=base_url,
         token=cfg.get("badge_token", ""),
-        client_id=cfg.get("discord_client_id", ""),
+        client_id=discord_rpc.effective_client_id(cfg),
     )
     return Response(
         script,
         mimetype="text/x-python",
-        headers={"Content-Disposition": "attachment; filename=airscrobble-rpc.py"},
+        headers={"Content-Disposition": "attachment; filename=nowheard-discord.py"},
     )
 
 
@@ -1837,8 +2466,12 @@ def api_pipeline_test(service: str):
         else:
             return jsonify({"ok": False, "error": "Unknown service"}), 404
         return jsonify({"ok": ok, "message": msg})
+    except requests.exceptions.ConnectionError:
+        return jsonify({"ok": False, "message": "Couldn't reach the server at that address. Check the URL and that it's running."})
+    except requests.exceptions.Timeout:
+        return jsonify({"ok": False, "message": "The server took too long to answer."})
     except Exception as exc:
-        return jsonify({"ok": False, "message": str(exc)}), 400
+        return jsonify({"ok": False, "message": str(exc)[:200]})
 
 
 @app.route("/api/pipeline/clients", methods=["POST"])
@@ -1971,19 +2604,142 @@ def api_pipeline_dlq_clear():
     return jsonify({"ok": True})
 
 
+def _handle_results(results: list[dict]) -> int:
+    added = 0
+    for res in results:
+        if res.get("queued_spotify"):
+            _pre_resolve_async(res.get("track", ""), res.get("artist", ""))
+            added += 1
+    return added
+
+
+def _feed_tracker(
+    source_key: str,
+    items: list[sources.SourceTrack],
+    cfg: dict,
+    authoritative: bool = True,
+    allow_scrobble: bool = True,
+) -> int:
+    actions = _play_tracker.update(source_key, items, cfg, authoritative=authoritative, allow_scrobble=allow_scrobble)
+    if not actions:
+        return 0
+    results = pipeline.run_actions(actions, cfg, _lastfm_client, _listenbrainz_client, _maloja_client)
+    return _handle_results(results)
+
+
+def _scrobble_items(items: list[sources.SourceTrack], cfg: dict, spotify: bool = True) -> int:
+    added = 0
+    for t in items:
+        res = pipeline.scrobble(t, cfg, _lastfm_client, _listenbrainz_client, _maloja_client, spotify=spotify)
+        if res.get("queued_spotify"):
+            _pre_resolve_async(res.get("track", t.track), res.get("artist", t.artist), t.isrc, int(t.duration or 0), t.album or "")
+            added += 1
+    return added
+
+
+def _poll_apple(cfg: dict) -> int:
+    notify_url = cfg.get("notify_webhook_url", "")
+    try:
+        tracks = _apple_client.poll_new_tracks(cfg)
+        storage.set_token_health("apple_music", True, "Connected")
+        now = int(time.time())
+        added = 0
+        for idx, t in enumerate(tracks):
+            ts = now - max(0, (len(tracks) - 1 - idx) * 60)
+            res = pipeline.scrobble(t, cfg, _lastfm_client, _listenbrainz_client, _maloja_client, timestamp=ts)
+            if res.get("queued_spotify"):
+                _pre_resolve_async(res.get("track", t.track), res.get("artist", t.artist), t.isrc, int(t.duration or 0), t.album or "")
+                added += 1
+        return added
+    except sources.TokenExpiredError as exc:
+        log.warning("Apple Music auth error: %s", exc)
+        storage.set_token_health("apple_music", False, str(exc))
+        storage.record_endpoint_stat("source", "apple_music", status="error", detail=str(exc))
+        sources.send_expiry_alert(notify_url, "Apple Music", str(exc))
+    return 0
+
+
+def _poll_lastfm(cfg: dict) -> int:
+    catchup = cfg.get("lastfm_catchup", "1") != "0"
+    now_item, history = _lastfm_client.poll_state(
+        cfg["lastfm_api_key"],
+        cfg["lastfm_username"],
+        catchup=catchup,
+        auth_server=cfg.get("apple_auth_server", ""),
+    )
+    storage.set_token_health("lastfm", True, "Connected")
+    if now_item and pipeline.is_echo("lastfm", now_item.artist, now_item.track):
+        now_item = None
+    added = _feed_tracker("lastfm", [now_item] if now_item else [], cfg, allow_scrobble=not catchup)
+    return added + _scrobble_items(history, cfg)
+
+
+def _poll_listenbrainz(cfg: dict) -> int:
+    catchup = cfg.get("listenbrainz_catchup", "1") != "0"
+    now_item, history = _listenbrainz_client.poll_state(
+        cfg["listenbrainz_username"],
+        catchup=catchup,
+        base_url=cfg.get("listenbrainz_url", ""),
+        token=cfg.get("listenbrainz_token", ""),
+    )
+    storage.set_token_health("listenbrainz", True, "Connected")
+    if now_item and pipeline.is_echo("listenbrainz", now_item.artist, now_item.track):
+        now_item = None
+    added = _feed_tracker("listenbrainz", [now_item] if now_item else [], cfg, allow_scrobble=not catchup)
+    return added + _scrobble_items(history, cfg)
+
+
+def _poll_plex(cfg: dict) -> int:
+    items = _plex_client.poll_tracks(cfg["plex_url"], cfg["plex_token"], user_filter=cfg.get("plex_user", ""))
+    return _feed_tracker("plex", items, cfg)
+
+
+def _poll_jellyfin(cfg: dict) -> int:
+    items = _jellyfin_client.poll_tracks(
+        cfg["jellyfin_url"], cfg["jellyfin_api_key"], user_filter=cfg.get("jellyfin_user", "")
+    )
+    return _feed_tracker("jellyfin", items, cfg)
+
+
+def _poll_subsonic(cfg: dict) -> int:
+    items = _subsonic_client.poll_tracks(cfg["subsonic_url"], cfg["subsonic_user"], cfg["subsonic_password"])
+    return _feed_tracker("subsonic", items, cfg)
+
+
+def _active_pollers(cfg: dict) -> list[tuple[str, object]]:
+    mode = cfg.get("source_mode", "apple_music")
+    jobs: list[tuple[str, object]] = []
+    if mode in ("apple_music", "both", "all") and storage.has_apple_configured(cfg):
+        jobs.append(("apple_music", _poll_apple))
+    if mode in ("lastfm", "both", "all") and storage.has_lastfm_configured(cfg):
+        jobs.append(("lastfm", _poll_lastfm))
+    if mode in ("listenbrainz", "both", "all") and storage.has_listenbrainz_configured(cfg):
+        jobs.append(("listenbrainz", _poll_listenbrainz))
+    if storage.has_plex_configured(cfg):
+        jobs.append(("plex", _poll_plex))
+    if storage.has_jellyfin_configured(cfg):
+        jobs.append(("jellyfin", _poll_jellyfin))
+    if storage.has_subsonic_configured(cfg):
+        jobs.append(("subsonic", _poll_subsonic))
+    return jobs
+
+
+def _run_poller(name: str, fn, cfg: dict) -> int:
+    try:
+        return int(fn(cfg) or 0)
+    except Exception as exc:
+        log.warning("%s poll failed: %s", name, exc)
+        storage.record_endpoint_stat("source", name, status="error", detail=str(exc)[:200])
+        return 0
+
+
 def source_poller_loop() -> None:
     last_dlq_check = 0.0
+    pool = None
     while True:
         cfg = storage.get_all_config()
-        has_any_source = (
-            storage.has_apple_configured(cfg)
-            or storage.has_lastfm_configured(cfg)
-            or storage.has_listenbrainz_configured(cfg)
-            or storage.has_plex_configured(cfg)
-            or storage.has_jellyfin_configured(cfg)
-            or storage.has_subsonic_configured(cfg)
-        )
-        if not has_any_source:
+        jobs = _active_pollers(cfg)
+        if not jobs:
             _restart_event.wait(timeout=10)
             continue
 
@@ -1992,114 +2748,20 @@ def source_poller_loop() -> None:
         except ValueError:
             interval = 5
 
-        mode = cfg.get("source_mode", "apple_music")
-        notify_url = cfg.get("notify_webhook_url", "")
-        added = 0
+        if len(jobs) == 1:
+            added = _run_poller(jobs[0][0], jobs[0][1], cfg)
+        else:
+            if pool is None:
+                from concurrent.futures import ThreadPoolExecutor
 
-        if mode in ("apple_music", "both", "all") and storage.has_apple_configured(cfg):
-            try:
-                tracks = _apple_client.poll_new_tracks(cfg)
-                storage.set_token_health("apple_music", True, "Connected")
-                for idx, t in enumerate(tracks):
-                    ts = int(time.time()) - max(0, (len(tracks) - 1 - idx) * 60)
-                    res = pipeline.dispatch_track(
-                        t, cfg, _lastfm_client, _listenbrainz_client, _maloja_client, timestamp=ts
-                    )
-                    if res.get("queued_spotify"):
-                        _pre_resolve_async(res.get("track", t.track), res.get("artist", t.artist), t.isrc)
-                        added += 1
-            except sources.TokenExpiredError as exc:
-                log.warning("Apple Music auth error: %s", exc)
-                storage.set_token_health("apple_music", False, str(exc))
-                storage.record_endpoint_stat("source", "apple_music", status="error", detail=str(exc))
-                sources.send_expiry_alert(notify_url, "Apple Music", str(exc))
-            except Exception as exc:
-                log.warning("Apple Music poll failed: %s", exc)
-
-        if mode in ("lastfm", "both", "all") and storage.has_lastfm_configured(cfg):
-            try:
-                catchup = cfg.get("lastfm_catchup", "1") != "0"
-                tracks = _lastfm_client.poll_tracks(
-                    cfg["lastfm_api_key"],
-                    cfg["lastfm_username"],
-                    catchup=catchup,
-                    auth_server=cfg.get("apple_auth_server", ""),
-                )
-                storage.set_token_health("lastfm", True, "Connected")
-                for t in tracks:
-                    res = pipeline.dispatch_track(
-                        t, cfg, _lastfm_client, _listenbrainz_client, _maloja_client
-                    )
-                    if res.get("queued_spotify"):
-                        added += 1
-            except Exception as exc:
-                log.warning("Last.fm poll failed: %s", exc)
-                storage.record_endpoint_stat("source", "lastfm", status="error", detail=str(exc))
-
-        if mode in ("listenbrainz", "both", "all") and storage.has_listenbrainz_configured(cfg):
-            try:
-                lb_catchup = cfg.get("listenbrainz_catchup", "1") != "0"
-                tracks = _listenbrainz_client.poll_tracks(
-                    cfg["listenbrainz_username"],
-                    catchup=lb_catchup,
-                    base_url=cfg.get("listenbrainz_url", ""),
-                    token=cfg.get("listenbrainz_token", ""),
-                )
-                storage.set_token_health("listenbrainz", True, "Connected")
-                for t in tracks:
-                    res = pipeline.dispatch_track(
-                        t, cfg, _lastfm_client, _listenbrainz_client, _maloja_client
-                    )
-                    if res.get("queued_spotify"):
-                        added += 1
-            except Exception as exc:
-                log.warning("ListenBrainz poll failed: %s", exc)
-                storage.record_endpoint_stat("source", "listenbrainz", status="error", detail=str(exc))
-
-        if storage.has_plex_configured(cfg):
-            try:
-                tracks = _plex_client.poll_tracks(
-                    cfg["plex_url"], cfg["plex_token"], user_filter=cfg.get("plex_user", "")
-                )
-                for t in tracks:
-                    res = pipeline.dispatch_track(
-                        t, cfg, _lastfm_client, _listenbrainz_client, _maloja_client
-                    )
-                    if res.get("queued_spotify"):
-                        added += 1
-            except Exception as exc:
-                log.warning("Plex poll failed: %s", exc)
-                storage.record_endpoint_stat("source", "plex", status="error", detail=str(exc))
-
-        if storage.has_jellyfin_configured(cfg):
-            try:
-                tracks = _jellyfin_client.poll_tracks(
-                    cfg["jellyfin_url"], cfg["jellyfin_api_key"], user_filter=cfg.get("jellyfin_user", "")
-                )
-                for t in tracks:
-                    res = pipeline.dispatch_track(
-                        t, cfg, _lastfm_client, _listenbrainz_client, _maloja_client
-                    )
-                    if res.get("queued_spotify"):
-                        added += 1
-            except Exception as exc:
-                log.warning("Jellyfin poll failed: %s", exc)
-                storage.record_endpoint_stat("source", "jellyfin", status="error", detail=str(exc))
-
-        if storage.has_subsonic_configured(cfg):
-            try:
-                tracks = _subsonic_client.poll_tracks(
-                    cfg["subsonic_url"], cfg["subsonic_user"], cfg["subsonic_password"]
-                )
-                for t in tracks:
-                    res = pipeline.dispatch_track(
-                        t, cfg, _lastfm_client, _listenbrainz_client, _maloja_client
-                    )
-                    if res.get("queued_spotify"):
-                        added += 1
-            except Exception as exc:
-                log.warning("Subsonic poll failed: %s", exc)
-                storage.record_endpoint_stat("source", "subsonic", status="error", detail=str(exc))
+                pool = ThreadPoolExecutor(max_workers=3, thread_name_prefix="poll")
+            futures = [pool.submit(_run_poller, name, fn, cfg) for name, fn in jobs]
+            added = 0
+            for fut in futures:
+                try:
+                    added += fut.result(timeout=120)
+                except Exception as exc:
+                    log.warning("Poller error: %s", exc)
 
         if (time.monotonic() - last_dlq_check) >= 60:
             last_dlq_check = time.monotonic()
@@ -2229,7 +2891,9 @@ def playback_worker_loop() -> None:
                 )
                 notify_state_change()
 
-                match = _spotify_player.search_track(track, artist, isrc=isrc)
+                match = _spotify_player.search_track(
+                    track, artist, isrc=isrc, duration=int(item.get("duration") or 0), album=item.get("album") or ""
+                )
                 if not match:
                     log.info("Not on Spotify (unreleased/local): %s — %s", track, artist)
                     storage.finish_queue_item(item["id"], "unreleased", error="Not found on Spotify — click Map URL to override")
@@ -2310,6 +2974,7 @@ def playback_worker_loop() -> None:
             notify_state_change()
         finally:
             _spotify_player.shutdown()
+            _release_memory()
 
         if not _restart_event.is_set() and not (idle_sleep_min > 0 and not storage.has_pending_tracks()):
             _restart_event.wait(timeout=backoff)
@@ -2340,13 +3005,14 @@ def start_background_workers() -> None:
             return
         _workers_started = True
         storage.db_init()
-        storage.ensure_default_admin(DASHBOARD_USER, DASHBOARD_PASS)
+        if DASHBOARD_PASS:
+            storage.ensure_default_admin(DASHBOARD_USER, DASHBOARD_PASS)
         threading.Thread(target=source_poller_loop, daemon=True, name="poller").start()
         threading.Thread(target=playback_worker_loop, daemon=True, name="player").start()
         threading.Thread(target=playlist_sync_loop, daemon=True, name="playlists").start()
 
 
-if os.getenv("AIRSCROBBLE_START_WORKERS") == "1":
+if os.getenv("NOWHEARD_START_WORKERS") == "1" or os.getenv("AIRSCROBBLE_START_WORKERS") == "1":
     start_background_workers()
 
 

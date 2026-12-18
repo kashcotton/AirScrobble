@@ -46,7 +46,7 @@ def _derive_key(raw: bytes) -> bytes:
 
 def get_master_key(data_dir: Path) -> bytes:
     global _cached_key, _cached_key_path
-    env_key = os.getenv("AIRSCROBBLE_ENCRYPTION_KEY", "").strip()
+    env_key = (os.getenv("NOWHEARD_ENCRYPTION_KEY") or os.getenv("AIRSCROBBLE_ENCRYPTION_KEY") or "").strip()
     if env_key:
         return _derive_key(env_key.encode("utf-8"))
 
