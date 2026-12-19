@@ -1,4 +1,5 @@
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -422,6 +423,10 @@ class ArtistImageLookupTests(unittest.TestCase):
 class FeatureEndpointTests(ScrobblerTestBase):
     def setUp(self):
         super().setUp()
+        lookup = patch.object(sources, "lookup_artist_image", return_value="")
+        lookup.start()
+        self.addCleanup(lookup.stop)
+        self.addCleanup(self._join_background)
         self.client = app.app.test_client()
         app._play_tracker = pipeline.PlayTracker()
         user = storage.create_user("owner", "longpassword1", role="admin")
@@ -442,6 +447,11 @@ class FeatureEndpointTests(ScrobblerTestBase):
                  "norm_key": sources.normalize_scrobble_key("Tame Impala", "Let It Happen"), "source": "plex"},
             ]
         )
+
+    def _join_background(self):
+        for t in threading.enumerate():
+            if t.name == "artist-images":
+                t.join(timeout=5)
 
     def test_csrf_required_for_writes(self):
         res = self.client.post("/api/setup/save", json={"lastfm_username": "x"})

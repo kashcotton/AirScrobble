@@ -445,7 +445,7 @@ $('vp-save').addEventListener('click', async () => {
   try {
     const out = await player.record((p) => {
       $('vp-rec-bar').style.width = Math.round(p * 100) + '%';
-      $('vp-rec-label').textContent = `Recording… ${Math.max(0, Math.ceil(player.duration * (1 - p)))}s left. Keep this tab open.`;
+      $('vp-rec-label').textContent = `Making your video… ${Math.min(100, Math.round(p * 100))}%. Keep this tab open.`;
     });
     const name = `nowheard-replay-${(data.period || 'replay').replace(/[^a-z0-9-]/gi, '')}.${out.ext}`;
     await saveFile(out.blob, name, `${data.label} Replay`, 'Saved your Replay video');
