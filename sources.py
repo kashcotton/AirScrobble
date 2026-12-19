@@ -2064,17 +2064,20 @@ def lookup_itunes_track(artist: str, track: str) -> dict[str, Any]:
     try:
         r = requests.get(
             "https://itunes.apple.com/search",
-            params={"media": "music", "entity": "song", "limit": 3, "term": f"{artist} {track}"},
+            params={"media": "music", "entity": "song", "limit": 10, "term": f"{artist} {track}"},
             timeout=6,
         )
         if r.status_code != 200:
             return {}
         results = r.json().get("results") or []
         want = normalize_scrobble_key(artist, track)
-        pick = next(
-            (x for x in results if normalize_scrobble_key(x.get("artistName", ""), x.get("trackName", "")) == want),
-            results[0] if results else None,
-        )
+        want_artist, _, want_track = want.partition("::")
+        keys = [normalize_scrobble_key(x.get("artistName", ""), x.get("trackName", "")).partition("::") for x in results]
+        pick = next((x for x, k in zip(results, keys) if k[0] == want_artist and k[2] == want_track), None)
+        if pick is None:
+            pick = next((x for x, k in zip(results, keys) if k[0] == want_artist and want_track and want_track in k[2]), None)
+        if pick is None:
+            pick = next((x for x, k in zip(results, keys) if k[0] == want_artist), results[0] if results else None)
         if not pick:
             return {}
         art = str(pick.get("artworkUrl100") or "").replace("100x100bb", "600x600bb")

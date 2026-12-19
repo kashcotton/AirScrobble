@@ -84,18 +84,22 @@
     <div class="h-1.5 rounded-full bg-white/20 overflow-hidden"><div id="vp-rec-bar" class="h-full bg-accent rounded-full" style="width:0%"></div></div>
     <p id="vp-rec-label" class="mt-2 text-center text-[13px] text-white/70" aria-live="polite"></p>
   </div>
-  <div id="vp-controls" class="invisible mt-4 flex items-center gap-2 sm:gap-3 whitespace-nowrap">
+  <div id="vp-controls" class="invisible mt-4 flex flex-wrap items-center justify-center gap-2 sm:gap-3 whitespace-nowrap max-w-[360px] sm:max-w-none">
     <button type="button" id="vp-restart" class="w-11 h-11 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center disabled:opacity-40" aria-label="Play from start">
       <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 108-8 8.5 8.5 0 00-6 2.5L4 8"/><path d="M4 3v5h5"/></svg>
     </button>
     <button type="button" id="vp-play" class="w-14 h-14 rounded-full bg-white text-black flex items-center justify-center disabled:opacity-40" aria-label="Pause">
       <svg id="vp-play-icon" class="w-6 h-6" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"></svg>
     </button>
-    <button type="button" id="vp-sound" class="h-11 px-4 rounded-full bg-white/15 hover:bg-white/25 text-[14px] font-medium disabled:opacity-40" aria-pressed="true"><span id="vp-sound-label">Sound On</span></button>
-    <span id="vp-time" class="hidden sm:inline text-[13px] text-white/60 tabular w-24 text-center"></span>
+    <button type="button" id="vp-sound" class="w-11 h-11 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center disabled:opacity-40" aria-pressed="true" aria-label="Mute">
+      <svg id="vp-sound-icon" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg>
+    </button>
+    <span id="vp-time" class="text-[13px] text-white/60 tabular w-[88px] text-center"></span>
+    <span class="basis-full h-0 sm:hidden" aria-hidden="true"></span>
+    <button type="button" id="vp-image" class="h-11 px-5 rounded-full bg-white/15 hover:bg-white/25 text-[15px] font-semibold disabled:opacity-40">Save Image</button>
     <button type="button" id="vp-save" class="btn-accent !min-h-[44px] !px-5 disabled:opacity-50">Save Video</button>
   </div>
-  <p class="mt-3 px-2 text-center text-[12px] text-white/45">Tap the left or right side to skip. Soundtrack is a 30-second Apple Music preview.</p>
+  <p class="mt-3 px-2 text-center text-[12px] text-white/45">Tap the sides to skip. Save Image saves the slide on screen. Music is 30-second Apple Music previews.</p>
 </div>
 
 <script src="{{ url_for('static', filename='replay-video.js') }}"></script>
@@ -274,11 +278,36 @@ function syncControls() {
     : '<path d="M8 5.5v13a1 1 0 001.5.86l10.4-6.5a1 1 0 000-1.72L9.5 4.64A1 1 0 008 5.5z"/>';
   $('vp-sound').classList.toggle('hidden', !player.hasAudio);
   $('vp-sound').setAttribute('aria-pressed', String(player.sound));
-  $('vp-sound-label').textContent = player.sound ? 'Sound On' : 'Sound Off';
+  $('vp-sound').setAttribute('aria-label', player.sound ? 'Mute' : 'Unmute');
+  $('vp-sound-icon').innerHTML = player.sound
+    ? '<path d="M11 5L6 9H3v6h3l5 4z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13"/>'
+    : '<path d="M11 5L6 9H3v6h3l5 4z" fill="currentColor"/><path d="M16 9l5 6M21 9l-5 6"/>';
+}
+
+let audioCtx = null;
+
+function unlockAudio() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return null;
+  if (!audioCtx) { try { audioCtx = new AC(); } catch (e) { return null; } }
+  if (audioCtx.state !== 'running') audioCtx.resume().catch(() => {});
+  return audioCtx;
+}
+
+async function previewFor(item) {
+  if (!item) return '';
+  if (item.preview) return item.preview;
+  try {
+    const pv = await json('/api/preview?' + new URLSearchParams({ artist: item.artist, track: item.track }));
+    return pv.url || '';
+  } catch (e) {
+    return '';
+  }
 }
 
 async function openVideo() {
   if (!data || !data.plays) return;
+  const ctx = unlockAudio();
   const el = sheet();
   el.classList.remove('hidden');
   el.classList.add('flex');
@@ -287,23 +316,36 @@ async function openVideo() {
   $('vp-loading').classList.remove('hidden');
   $('vp-controls').classList.add('invisible');
   if (player) { player.destroy(); player = null; }
-  let previewUrl = '';
-  const top = data.top_tracks[0];
-  if (top) {
-    if (top.preview) previewUrl = top.preview;
-    else {
-      try {
-        const pv = await json('/api/preview?' + new URLSearchParams({ artist: top.artist, track: top.track }));
-        previewUrl = pv.url || '';
-      } catch (e) {}
-    }
-  }
+  const topArtist = data.top_artists[0];
+  const tracks = data.top_tracks || [];
+  const key = (t) => t ? `${t.artist}::${t.track}` : '';
+  const topSong = tracks[0];
+  const artistPick = topArtist && topArtist.track
+    ? (tracks.find((t) => key(t) === key(topArtist)) || { artist: topArtist.artist, track: topArtist.track, preview: topArtist.preview })
+    : null;
+  const pool = [];
+  [topSong, artistPick, ...tracks.filter((t) => topArtist && t.artist === topArtist.artist), ...tracks].forEach((t) => {
+    if (t && !pool.some((p) => key(p) === key(t))) pool.push(t);
+  });
+  const urls = await Promise.all(pool.slice(0, 6).map(previewFor));
+  const found = pool.slice(0, 6).map((t, i) => ({ t, url: urls[i] })).filter((x) => x.url);
+  const used = new Set();
+  const take = (match) => {
+    const hit = found.find((x) => !used.has(x.url) && match(x.t)) || found.find((x) => !used.has(x.url));
+    if (!hit) return '';
+    used.add(hit.url);
+    return hit.url;
+  };
+  const pTop = take((t) => t === topSong);
+  const pArtist = take((t) => topArtist && t.artist === topArtist.artist && t !== topSong);
+  const pSecond = take(() => true);
   player = await NHReplayVideo.prepare(data, {
     appName: '{{ app_name }}',
     logoUrl: '{{ url_for('static', filename='logo.svg') }}',
     artistArt: (a) => NH.artistArt(a),
     art: (t) => art(t),
-    previewUrl,
+    audioContext: ctx,
+    previews: { artist: pArtist, top: pTop, second: pSecond },
   });
   const c = player.canvas;
   c.className = 'block h-full w-full';
@@ -339,11 +381,13 @@ document.addEventListener('keydown', (e) => {
   if (e.key === ' ' && document.activeElement === document.body) { e.preventDefault(); $('vp-play').click(); }
 });
 $('vp-play').addEventListener('click', async () => {
+  unlockAudio();
   if (!player || recording) return;
   if (player.playing) player.pause(); else await player.play();
   syncControls();
 });
 $('vp-restart').addEventListener('click', async () => {
+  unlockAudio();
   if (!player || recording) return;
   player.seek(0);
   await player.play();
@@ -365,12 +409,38 @@ $('vp-stage').addEventListener('click', async (e) => {
   syncControls();
 });
 
+async function saveFile(blob, name, title, done) {
+  const file = new File([blob], name, { type: blob.type });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast(done);
+}
+
+$('vp-image').addEventListener('click', async () => {
+  if (!player || recording) return;
+  const i = player.sceneIndex(player.time);
+  const blob = await player.snapshot(i);
+  syncControls();
+  if (!blob) { toast('Couldn’t save that slide.', false); return; }
+  const slug = (data.period || 'replay').replace(/[^a-z0-9-]/gi, '');
+  await saveFile(blob, `nowheard-replay-${slug}-${i + 1}.png`, `${data.label} Replay`, 'Saved this slide');
+});
+
 $('vp-save').addEventListener('click', async () => {
+  unlockAudio();
   if (!player || recording) return;
   recording = true;
   const btn = $('vp-save');
   btn.disabled = true;
-  ['vp-play', 'vp-restart', 'vp-sound', 'vp-close'].forEach((id) => { $(id).disabled = true; });
+  ['vp-play', 'vp-restart', 'vp-sound', 'vp-close', 'vp-image'].forEach((id) => { $(id).disabled = true; });
   $('vp-rec').classList.remove('hidden');
   try {
     const out = await player.record((p) => {
@@ -378,27 +448,13 @@ $('vp-save').addEventListener('click', async () => {
       $('vp-rec-label').textContent = `Recording… ${Math.max(0, Math.ceil(player.duration * (1 - p)))}s left. Keep this tab open.`;
     });
     const name = `nowheard-replay-${(data.period || 'replay').replace(/[^a-z0-9-]/gi, '')}.${out.ext}`;
-    const file = new File([out.blob], name, { type: out.type });
-    let shared = false;
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: `${data.label} Replay` }); shared = true; } catch (e) { shared = e.name === 'AbortError'; }
-    }
-    if (!shared) {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(out.blob);
-      a.download = name;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-      toast('Saved your Replay video');
-    }
+    await saveFile(out.blob, name, `${data.label} Replay`, 'Saved your Replay video');
   } catch (e) {
     toast(e.message || 'Couldn’t record the video.', false);
   } finally {
     recording = false;
     btn.disabled = false;
-    ['vp-play', 'vp-restart', 'vp-sound', 'vp-close'].forEach((id) => { $(id).disabled = false; });
+    ['vp-play', 'vp-restart', 'vp-sound', 'vp-close', 'vp-image'].forEach((id) => { $(id).disabled = false; });
     $('vp-rec').classList.add('hidden');
     syncControls();
   }

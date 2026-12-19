@@ -150,6 +150,7 @@ def main() -> None:
     for y in snap["replay_all"].get("periods", {}).get("years", []):
         snap[f"replay_{y}"] = client.get(f"/api/replay?period={y}").get_json()
     for m in snap["replay_all"].get("periods", {}).get("months", [])[:12]:
+        m = m.get("month") if isinstance(m, dict) else m
         snap[f"replay_{m}"] = client.get(f"/api/replay?period={m}").get_json()
     previews: dict[str, str] = {}
     images: dict[str, str] = {}
@@ -159,12 +160,14 @@ def main() -> None:
         for a in val.get("top_artists") or []:
             if a.get("image"):
                 images[a["artist"].lower()] = a["image"]
-        top = (val.get("top_tracks") or [None])[0]
-        if top:
-            pk = f'{top["artist"]}::{top["track"]}'
+        wanted = list((val.get("top_tracks") or [])[:6])
+        if val.get("top_artists") and val["top_artists"][0].get("track"):
+            wanted.append(val["top_artists"][0])
+        for item in wanted:
+            pk = f'{item["artist"]}::{item["track"]}'
             if pk not in previews:
-                previews[pk] = (sources.lookup_itunes_track(top["artist"], top["track"]) or {}).get("preview") or ""
-            top["preview"] = previews[pk]
+                previews[pk] = (sources.lookup_itunes_track(item["artist"], item["track"]) or {}).get("preview") or ""
+            item["preview"] = previews[pk]
     snap["artist_images"] = images
     text = json.dumps(snap, separators=(",", ":")).replace("http://localhost", HOST)
     (DEMO / "data.json").write_text(text)
